@@ -251,39 +251,42 @@ static func compass(h: HeliBase, parent: Node3D, pos: Vector3, soviet := false) 
 
 ## 3D extruded avionics stack hardware overlaid cleanly on civil center pedestals (knobs, bezels, buttons, screws).
 static func avionics_stack_3d(h: HeliBase, parent: Node3D, ped_w: float, ped_h: float, variant := "robinson") -> void:
-	# Unit Y-centers in normalized [0..1] from top matching CivilPedestal / R44Pedestal layouts
+	# Exact normalized [center_y_from_top, height] matching CivilPedestal (/520) and R44Pedestal (/560)
 	var rows: Array
 	if variant == "h135":
-		rows = [[0.10, 0.14], [0.26, 0.12], [0.40, 0.10], [0.56, 0.16], [0.73, 0.11]]
+		rows = [[53.0 / 520.0, 78.0 / 520.0], [136.0 / 520.0, 68.0 / 520.0], [209.0 / 520.0, 58.0 / 520.0], [294.0 / 520.0, 92.0 / 520.0], [381.0 / 520.0, 62.0 / 520.0]]
 	elif variant == "bell407":
-		rows = [[0.13, 0.20], [0.32, 0.12], [0.46, 0.11], [0.61, 0.13], [0.76, 0.11]]
+		rows = [[69.0 / 520.0, 110.0 / 520.0], [167.0 / 520.0, 66.0 / 520.0], [242.0 / 520.0, 64.0 / 520.0], [320.0 / 520.0, 72.0 / 520.0], [397.0 / 520.0, 62.0 / 520.0]]
+	elif variant == "r44":
+		rows = [[49.0 / 560.0, 70.0 / 560.0], [124.0 / 560.0, 60.0 / 560.0], [187.0 / 560.0, 46.0 / 560.0], [280.0 / 560.0, 120.0 / 560.0]]
 	else:
-		rows = [[0.09, 0.125], [0.22, 0.105], [0.34, 0.085], [0.50, 0.205]]
+		rows = [[50.0 / 520.0, 72.0 / 520.0], [126.0 / 520.0, 60.0 / 520.0], [192.0 / 520.0, 52.0 / 520.0], [284.0 / 520.0, 112.0 / 520.0]]
 
-	var uw := ped_w * 0.92
+	var uw := ped_w * 0.93
 	for idx in rows.size():
 		var yn: float = rows[idx][0]
 		var hn: float = rows[idx][1]
 		var cy := (0.5 - yn) * ped_h
 		var uh := hn * ped_h
-		# Machined bezel frame around each avionics rack unit
-		var t := 0.0045; var d := 0.007
+		# Machined bezel frame matching the exact 2D unit perimeter
+		var t := 0.0038; var d := 0.0065
 		h.mk(Gfx.box(uw + t * 2, t, d), h.M.gunmetal, 0, cy + uh * 0.5, d * 0.5, parent, false)
 		h.mk(Gfx.box(uw + t * 2, t, d), h.M.gunmetal, 0, cy - uh * 0.5, d * 0.5, parent, false)
 		h.mk(Gfx.box(t, uh, d), h.M.gunmetal, -uw * 0.5, cy, d * 0.5, parent, false)
 		h.mk(Gfx.box(t, uh, d), h.M.gunmetal,  uw * 0.5, cy, d * 0.5, parent, false)
-		# Right-side dual-concentric tuning knob
-		dual_knob(h, parent, Vector3(uw * 0.40, cy, 0.002), clampf(uh * 0.22, 0.0075, 0.0115))
-		# Left-side volume/power knob on COM/GPS/Touch units
-		if idx in [0, 3]:
-			h.mk(Gfx.cyl(0.0065, 0.0072, 0.011, 12), h.M.knurl, -uw * 0.41, cy, 0.007, parent, false).rotation.x = PI / 2
-			h.mk(Gfx.cyl(0.0045, 0.0045, 0.002, 12), h.M.chrome, -uw * 0.41, cy, 0.013, parent, false).rotation.x = PI / 2
-		# Row of crisp backlit-edge tactile buttons along bottom bezel of each radio/GPS unit
-		var nbtn := 6 if idx == 3 else 4
+		# Right-side dual-concentric tuning knob tucked neatly inside right margin
+		dual_knob(h, parent, Vector3(uw * 0.425, cy, 0.002), clampf(uh * 0.18, 0.0068, 0.0102))
+		# Left-side volume/power knob on COM (0) and GPS (3) units, aligned cleanly on left margin
+		if idx in [0, 3] and variant in ["robinson", "r44"]:
+			h.mk(Gfx.cyl(0.0052, 0.0058, 0.010, 12), h.M.knurl, -uw * 0.435, cy - uh * 0.05, 0.006, parent, false).rotation.x = PI / 2
+			h.mk(Gfx.cyl(0.0036, 0.0036, 0.002, 12), h.M.chrome, -uw * 0.435, cy - uh * 0.05, 0.0115, parent, false).rotation.x = PI / 2
+		# Slim tactile bezel buttons mounted flush ON the bottom bezel rail (zero overlap with display text!)
+		var nbtn := 5 if idx == 3 else 4
+		var by := cy - uh * 0.50
 		for b in nbtn:
 			var bx := lerpf(-uw * 0.30, uw * 0.24, float(b) / maxf(1.0, float(nbtn - 1)))
-			h.mk(Gfx.box(0.013, 0.0065, 0.006), h.M.gunmetal, bx, cy - uh * 0.37, 0.005, parent, false)
-			h.mk(Gfx.box(0.008, 0.0022, 0.002), h.M.white_ring, bx, cy - uh * 0.37, 0.0085, parent, false)
+			h.mk(Gfx.box(0.011, 0.0044, 0.0055), h.M.gunmetal, bx, by, d + 0.0018, parent, false)
+			h.mk(Gfx.box(0.007, 0.0016, 0.0018), h.M.white_ring, bx, by, d + 0.0048, parent, false)
 
 ## Riveted metallic aviation placard (Limitations, Vne, Rotor RPM, Emergency Jettison, etc.)
 static func placard(h: HeliBase, parent: Node3D, pos: Vector3, rot: Vector3, w: float, hh: float, header: String, body: String, style := "dark") -> Node3D:

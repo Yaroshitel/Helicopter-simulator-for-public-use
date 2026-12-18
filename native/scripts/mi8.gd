@@ -299,7 +299,7 @@ func _gear() -> void:
 	MM.add_child(ldg_flood); ldg_flood.look_at_from_position(ldg_flood.position, Vector3(0, -5.0, -16))
 	taxi_omni = OmniLight3D.new(); taxi_omni.light_color = Color("ffeed4"); taxi_omni.light_energy = 0; taxi_omni.omni_range = 34; taxi_omni.omni_attenuation = 1.05; taxi_omni.position = Vector3(0, .85, -6.7)
 	MM.add_child(taxi_omni)
-	dome_light = OmniLight3D.new(); dome_light.light_color = Color("ffe8c8"); dome_light.light_energy = 0; dome_light.omni_range = 3.8; dome_light.omni_attenuation = 1.0; dome_light.position = Vector3(0, 2.55, -5.75)
+	dome_light = OmniLight3D.new(); dome_light.light_color = Color("ffe8c8"); dome_light.light_energy = 0; dome_light.light_specular = 0.08; dome_light.omni_range = 3.8; dome_light.omni_attenuation = 1.2; dome_light.position = Vector3(0, 2.55, -5.60)
 	MM.add_child(dome_light)
 
 func _cockpit() -> void:

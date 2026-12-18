@@ -100,7 +100,7 @@ func _init_mats() -> void:
 	M.quilt = surf_mat(Color("5d6861"), Color("3e4741"), 0.86, 0.02, 4.5, 1.5, 2.0, 0.10, 0.045)
 	M.rubber = surf_mat(Color("212328"), Color("131518"), 0.78, 0.04, 22.0, 1.5, 0.0, 0.18, 0.05)
 	M.fabric = surf_mat(Color("7b7a75"), Color("5c5b56"), 0.92, 0.0, 10.0, 1.4, 0.0, 0.08, 0.04)
-	var gg := StandardMaterial3D.new(); gg.albedo_color = Color(.78, .86, .92, .09); gg.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; gg.roughness = .02; gg.metallic_specular = 1.0
+	var gg := StandardMaterial3D.new(); gg.albedo_color = Color(.78, .86, .92, .05); gg.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; gg.roughness = .22; gg.metallic_specular = 0.30
 	M.gglass = gg
 	var vg := StandardMaterial3D.new(); vg.albedo_color = Color(.10, .36, .20, .42); vg.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; vg.roughness = .06; vg.metallic_specular = 0.9; vg.cull_mode = BaseMaterial3D.CULL_DISABLED
 	M.visor_green = vg
@@ -352,33 +352,35 @@ func panel_quad(w: float, h: float, ps: float, p: Node3D, drawer: Control, top_s
 
 ## interior key/fill cockpit lighting rig so switches, bezels, and consoles show rich 3D specular modeling
 func setup_cockpit_lighting(seat_local: Vector3, nvg := false, soviet := false) -> void:
-	# Soft sky-bounce fill aft of brow so metallic switches & dark bezels gleam without glaring off screens
+	# Soft sky-bounce fill aft of brow so metallic switches & dark bezels gleam without glaring off glass
 	ck_fill_light = OmniLight3D.new()
 	ck_fill_light.light_color = Color("dde8f4")
-	ck_fill_light.light_energy = 0.38
+	ck_fill_light.light_energy = 0.28
+	ck_fill_light.light_specular = 0.14
 	ck_fill_light.omni_range = 2.8
-	ck_fill_light.omni_attenuation = 1.45
-	ck_fill_light.position = seat_local + Vector3(0.0, 0.28, -0.12)
+	ck_fill_light.omni_attenuation = 1.50
+	ck_fill_light.position = seat_local + Vector3(0.0, 0.28, -0.10)
 	model.add_child(ck_fill_light)
 
-	# Gentle lower cockpit console & switch-row wash light (warm civil / red Soviet / NVG green modern)
+	# Diffuse-only cockpit wash light (light_specular = 0 eliminates bright point-light blobs on dial glass in Forward+)
 	ck_panel_light = OmniLight3D.new()
-	ck_panel_light.light_color = Color("52ff98") if nvg else (Color("ff6e42") if soviet else Color("ffdfb0"))
-	ck_panel_light.light_energy = 0.18
-	ck_panel_light.omni_range = 1.65
-	ck_panel_light.omni_attenuation = 1.75
-	ck_panel_light.position = seat_local + Vector3(0.0, -0.10, -0.22)
+	ck_panel_light.light_color = Color("52ff98") if nvg else (Color("ff9870") if soviet else Color("ffe4be"))
+	ck_panel_light.light_energy = 0.08
+	ck_panel_light.light_specular = 0.0
+	ck_panel_light.omni_range = 1.80
+	ck_panel_light.omni_attenuation = 1.85
+	ck_panel_light.position = seat_local + Vector3(0.0, -0.10, -0.18)
 	model.add_child(ck_panel_light)
 
 func update_cockpit_lighting(el: bool, dome_on: bool, nvg := false, soviet := false) -> void:
-	var tint := Color("5cff9a") if nvg else (Color("ff8652") if soviet else Color("ffe2b8"))
-	var bl := (0.42 if dome_on else 0.18) if el else 0.0
+	var tint := Color("5cff9a") if nvg else (Color("ff8c5a") if soviet else Color("ffe2b8"))
+	var bl := (0.36 if dome_on else 0.14) if el else 0.0
 	for pm in panel_mats:
 		if pm is ShaderMaterial:
 			pm.set_shader_parameter("backlight_tint", tint)
 			pm.set_shader_parameter("backlight_energy", bl)
 	if ck_panel_light:
-		ck_panel_light.light_energy = (0.50 if dome_on else 0.20) if el else 0.06
+		ck_panel_light.light_energy = (0.28 if dome_on else 0.09) if el else 0.0
 	if ck_fill_light:
-		ck_fill_light.light_energy = 0.56 if dome_on else 0.38
+		ck_fill_light.light_energy = 0.44 if dome_on else 0.28
 

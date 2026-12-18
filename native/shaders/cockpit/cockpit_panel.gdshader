@@ -59,10 +59,10 @@ void fragment() {
 	float fres = pow(1.0 - ndv, 4.0);
 
 	ALBEDO = shaded_col;
-	// Glass/display regions are glossy; painted panel has realistic matte-satin variation
-	ROUGHNESS = clamp(mix(base_roughness + (h0 - 0.5) * 0.14, 0.16, dark_glass * 0.72) - fres * 0.08, 0.08, 0.94);
+	// Anti-reflective instrument glass vs matte powder-coat panel (prevents point-light glare washout)
+	ROUGHNESS = clamp(mix(base_roughness + (h0 - 0.5) * 0.12, 0.32, dark_glass * 0.60) - fres * 0.05, 0.22, 0.94);
 	METALLIC = base_metallic * paint_mask;
-	SPECULAR = mix(0.55, 0.90, dark_glass);
+	SPECULAR = mix(0.32, 0.50, dark_glass);
 	AO = ao;
 
 	// Crisp self-illumination for active screens, warning lamps, dial legends & night backlighting

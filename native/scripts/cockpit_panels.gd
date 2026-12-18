@@ -391,18 +391,18 @@ class CivilPedestal extends Gauges:
 		panel_plate(Color("1e2229"))
 		var sx := size.x / 400.0
 		var sy := size.y / 520.0
-		var unit := func(y: float, hh: float, t: String, tx: String, col: Color):
+		var unit := func(y: float, hh: float, t: String, tx: String, col: Color, pad_l := 26.0):
 			draw_rect(Rect2(Vector2(14 * sx, y * sy), Vector2(372 * sx, hh * sy)), Color("0a0d11"))
 			draw_rect(Rect2(Vector2(14 * sx, y * sy), Vector2(372 * sx, hh * sy)), Color("4a5462"), false, 1.5)
 			txt(t, Vector2(22 * sx, (y + 13) * sy), 11, Color("a2b0be"), HORIZONTAL_ALIGNMENT_LEFT)
 			if on:
-				txt(tx, Vector2(26 * sx, (y + hh * 0.60) * sy), 19, col, HORIZONTAL_ALIGNMENT_LEFT)
+				txt(tx, Vector2(pad_l * sx, (y + hh * 0.56) * sy), 18, col, HORIZONTAL_ALIGNMENT_LEFT)
 
 		if variant == "h135":
 			unit.call(14, 78, "APMS  4-AXIS AUTOPILOT", "HDG   ALT   VS   HOV", Color("5cd4ff"))
 			unit.call(102, 68, "COM 1 / NAV 1", "122.850  ⇄  118.400", Color("ffb84d"))
 			unit.call(180, 58, "TRANSPONDER / ADS-B", "1200   ALT   GPS", Color("48f09c"))
-			unit.call(248, 92, "FADEC  ENG 1  /  ENG 2", "OFF   ·   IDLE   ·   FLIGHT", Color("eef4f8"))
+			unit.call(248, 92, "FADEC  ENG 1  /  ENG 2", "OFF  ·  IDLE  ·  FLIGHT", Color("eef4f8"))
 			unit.call(350, 62, "AUDIO / INTERCOM", "VHF1  VHF2  PA  HEMS", Color("b4d0e6"))
 		elif variant == "bell407":
 			unit.call(14, 110, "GARMIN GTC 570H TOUCH", "NAV · COM · MAP · SYS", Color("5ec8ff"))
@@ -411,9 +411,9 @@ class CivilPedestal extends Gauges:
 			unit.call(284, 72, "FADEC / FUEL VALVE", "RUN  ·  MANUAL  ·  OFF", Color("ffb84d"))
 			unit.call(366, 62, "ECS / DEFOG / LTS", "NORM   PANEL   NVG", Color("b4d0e6"))
 		else:
-			unit.call(14, 72, "COM / NAV  GTR 225", "122.850 ⇄ 121.500", Color("ffb84d"))
+			unit.call(14, 72, "COM / NAV  GTR 225", "122.850 ⇄ 121.500", Color("ffb84d"), 56.0)
 			unit.call(96, 60, "XPDR  GTX 335", "1200   ALT", Color("48f09c"))
 			unit.call(166, 52, "AUDIO  GMA 350", "COM  ICS  AUX", Color("d0dce8"))
-			unit.call(228, 112, "GPS  GTN 650Xi", "DTK 000°  GS 0 KT", Color("5ec8ff"))
+			unit.call(228, 112, "GPS  GTN 650Xi", "DTK 000°  GS 0 KT", Color("5ec8ff"), 56.0)
 			txt("MIXTURE        CARB HEAT", Vector2(200 * sx, 380 * sy), 12.5, Color("dce4ec"))
 			txt("PULL = CUT-OFF      PULL = HOT", Vector2(200 * sx, 468 * sy), 11, Color("b8c4d0"))

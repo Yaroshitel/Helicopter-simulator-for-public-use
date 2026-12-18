@@ -183,8 +183,8 @@ func _setup_lights() -> void:
 	var sov: bool = str(spec.id) == "mi24"
 	dome_light = OmniLight3D.new()
 	dome_light.light_color = Color("70ffa8") if nvg else Color("ffe8c8")
-	dome_light.light_energy = 0.0; dome_light.omni_range = 3.2; dome_light.omni_attenuation = 1.0
-	dome_light.position = seat_l + Vector3(0.0, 0.26, -0.32)
+	dome_light.light_energy = 0.0; dome_light.light_specular = 0.08; dome_light.omni_range = 3.2; dome_light.omni_attenuation = 1.2
+	dome_light.position = seat_l + Vector3(0.0, 0.34, -0.08)
 	model.add_child(dome_light)
 	setup_cockpit_lighting(seat_l, nvg, sov)
 
@@ -737,7 +737,7 @@ func animate(dt: float, t: float) -> void:
 	if ldg_lens: ldg_lens.emission_energy_multiplier = 9.0 if ldg_on else 0.15
 	var dome_on: bool = (el or S.batt) and S.get("dome", false)
 	if dome_light:
-		dome_light.light_energy = 1.25 if dome_on else (0.22 if el else 0.0)
+		dome_light.light_energy = 0.85 if dome_on else 0.0
 	if dome_lens_mat:
 		dome_lens_mat.emission_energy_multiplier = 3.5 if dome_on else 0.20
 	var is_nvg := str(spec.id) in ["mi35", "ah64", "ah1"]

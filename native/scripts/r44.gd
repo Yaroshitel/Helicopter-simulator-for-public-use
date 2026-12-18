@@ -176,7 +176,7 @@ func _body() -> void:
 	model.add_child(ldg_flood); ldg_flood.look_at_from_position(ldg_flood.position, Vector3(0, -4.8, -12))
 	taxi_omni = OmniLight3D.new(); taxi_omni.light_color = Color("ffeed4"); taxi_omni.light_energy = 0; taxi_omni.omni_range = 32; taxi_omni.omni_attenuation = 1.05; taxi_omni.position = Vector3(0, .82, -2.6)
 	model.add_child(taxi_omni)
-	dome_light = OmniLight3D.new(); dome_light.light_color = Color("ffe8c8"); dome_light.light_energy = 0; dome_light.omni_range = 3.2; dome_light.omni_attenuation = 1.0; dome_light.position = Vector3(0, 1.85, -.95)
+	dome_light = OmniLight3D.new(); dome_light.light_color = Color("ffe8c8"); dome_light.light_energy = 0; dome_light.light_specular = 0.08; dome_light.omni_range = 3.2; dome_light.omni_attenuation = 1.2; dome_light.position = Vector3(0, 1.85, -.82)
 	model.add_child(dome_light)
 	mk(Gfx.cyl(.004, .008, .35, 6), M.black, 0, 2.12, -.9).rotation.x = -.5
 
@@ -355,7 +355,7 @@ func _cockpit() -> void:
 	var pd := R44Pedestal.new(); pd.heli = self; pd.PS = 1400
 	ped_vp = panel_quad(.3, .4, 1400, ped, pd, 0.22, 0.45)
 	mk(rbox(.33, .43, .3, .02), M.crinkle, 0, 0, -.151, ped)
-	CockpitDetail.avionics_stack_3d(self, ped, .3, .4, "robinson")
+	CockpitDetail.avionics_stack_3d(self, ped, .3, .4, "r44")
 
 	# Gleaming machined toggle switches with hex lock-nuts, luminous tips, red hinged clutch guard & status LEDs
 	for sw in SWX:
