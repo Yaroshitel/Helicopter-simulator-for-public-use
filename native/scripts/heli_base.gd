@@ -239,18 +239,21 @@ func _blur_tex() -> ImageTexture:
 	var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
 	for y in 256:
 		for x in 256:
-			var d := Vector2(x - 128, y - 128).length() / 128.0
-			var a := 0.0; var c := Color(.12, .12, .12)
-			if d < .12: a = lerpf(0, .5, d / .12)
-			elif d < .9: a = lerpf(.5, .35, (d - .12) / .78)
-			elif d < .97: a = lerpf(.35, .5, (d - .9) / .07); c = c.lerp(Color(.78, .16, .12), (d - .9) / .07)
-			elif d < 1: a = lerpf(.5, 0, (d - .97) / .03); c = Color(.78, .16, .12)
+			var dx := float(x - 128) / 128.0; var dy := float(y - 128) / 128.0
+			var d := sqrt(dx * dx + dy * dy)
+			var ang := atan2(dy, dx)
+			var streak := 0.82 + 0.18 * cos(ang * 2.0)
+			var a := 0.0; var c := Color(.16, .17, .19)
+			if d < .12: a = lerpf(0.0, .28, d / .12)
+			elif d < .90: a = lerpf(.28, .20, (d - .12) / .78) * streak
+			elif d < .97: a = lerpf(.20, .30, (d - .90) / .07); c = c.lerp(Color(.42, .42, .44), (d - .90) / .07)
+			elif d < 1.0: a = lerpf(.30, 0.0, (d - .97) / .03); c = Color(.42, .42, .44)
 			c.a = a; img.set_pixel(x, y, c)
 	return Gfx.tex(img)
 
 func blur_disk(r: float, p: Node3D) -> MeshInstance3D:
 	var m := StandardMaterial3D.new(); m.albedo_texture = _blur_tex(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	m.roughness = .75; m.metallic = .1; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	m.albedo_color = Color(1, 1, 1, 0)
 	var q := PlaneMesh.new(); q.size = Vector2(2 * r, 2 * r)
 	return mk(q, m, 0, 0, 0, p, false)

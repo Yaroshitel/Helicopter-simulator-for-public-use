@@ -6,16 +6,22 @@ A browser-based helicopter flying simulator built with three.js. Learn what ever
 
 **🖥 Desktop app (Windows / macOS / Linux, no browser needed, updates itself):** download once from the [latest release](https://github.com/Yaroshitel/Helicopter-simulator-for-public-use/releases/latest), see [DESKTOP.md](DESKTOP.md).
 
-## Helicopters
+## Helicopters (Desktop Edition — 10 Aircraft)
 
-| | Robinson R44 | Mil Mi-8MTV |
-|---|---|---|
-| Weight | ~1 t | ~10.5 t |
-| Engine | 1 × Lycoming O-540 piston | 2 × TV3-117 turboshaft + AI-9V APU |
-| Main rotor | 2 blades, teetering, 10 m, turns counter-clockwise | 5 blades, articulated, 21 m, turns clockwise |
-| Start | key, magnetos, belt clutch, governor | APU → air starter → ignition, condition levers, correction grip |
-| Landing gear | skids | wheels with parking brake |
-| Instruments | knots, feet, ft/min | km/h, metres, m/s (Soviet style) |
+| Aircraft | Category | Engine(s) | Main Rotor | Tail / Gear |
+|---|---|---|---|---|
+| **Robinson R22 Beta II** | Civil / Light | 1 × Lycoming O-360 (145 hp) | 2-blade teetering · 7.67 m · CCW | 2-blade · Fixed skids |
+| **Robinson R44 Raven II** | Civil / Light | 1 × Lycoming IO-540 (245 hp) | 2-blade teetering · 10.06 m · CCW | 2-blade · Fixed skids |
+| **Robinson R66 Turbine** | Civil / Light | 1 × Rolls-Royce RR300 (300 shp) | 2-blade teetering · 10.06 m · CCW | 2-blade · Fixed skids |
+| **Bell 407GXi** | Civil / Executive | 1 × Rolls-Royce 250-C47E (862 shp) | 4-blade composite · 10.67 m · CCW | 2-blade · High skids |
+| **Airbus H135** | Civil / HEMS | 2 × Safran Arrius 2B2+ (2 × 633 shp) | 4-blade bearingless · 10.40 m · CW | 10-blade Fenestron · Skids |
+| **Mil Mi-8MTV** | Heavy Transport | 2 × Klimov TV3-117VM (2 × 2,200 shp) | 5-blade articulated · 21.29 m · CW | 3-blade · Fixed tricycle |
+| **Mil Mi-24V Hind** | Attack / Gunship | 2 × Klimov TV3-117V (2 × 2,200 shp) | 5-blade articulated · 17.30 m · CW | 3-blade · Retractable tricycle |
+| **Mil Mi-35M** | Attack / Gunship | 2 × Klimov VK-2500 (2 × 2,400 shp) | 5-blade composite · 17.30 m · CW | 4-blade X-scissor · Fixed tricycle |
+| **Boeing AH-64D Apache** | Attack / Gunship | 2 × GE T700-GE-701C (2 × 1,890 shp) | 4-blade + Longbow radar · 14.63 m · CCW | 4-blade X-scissor · Tailwheel |
+| **Bell AH-1W SuperCobra** | Attack / Gunship | 2 × GE T700-GE-401 (2 × 1,690 shp) | 2-blade wide-chord · 14.63 m · CCW | 2-blade · Fixed skids |
+
+*(The browser version includes the R44 and Mi-8; all 10 aircraft with Blender-authored `.glb` exteriors in `tools/blender/` and tailored analog/glass 3D cockpits are in `native/`.)*
 
 ## Features
 

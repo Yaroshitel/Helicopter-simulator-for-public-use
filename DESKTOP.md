@@ -52,8 +52,12 @@ xattr -dr com.apple.quarantine "/Applications/Helicopter Flying Simulator.app"
 
 Everything from the web version, ported to native code:
 
-- Robinson R44 and Mil Mi-8MTV with the same flight model (rotor RPM, governors, ground effect, translational lift,
-  torque, vortex ring state, turbine lag, autorotation, dynamic inflow, optional SAS)
+- **10 flyable helicopters** sharing the full physics flight model (rotor RPM, governors, ground effect, translational lift,
+  torque, vortex ring state, turbine lag, autorotation, dynamic inflow, optional SAS):
+  - **Civil & Utility:** Robinson R22 Beta II, Robinson R44 Raven II, Robinson R66 Turbine, Bell 407GXi, Airbus H135 (Fenestron)
+  - **Heavy Transport & Attack:** Mil Mi-8MTV, Mil Mi-24V Hind (retractable gear), Mil Mi-35M (X-scissor tail rotor, NVG glass cockpit), Boeing AH-64D Apache Longbow, Bell AH-1W SuperCobra
+  - Exterior 3D models for the expanded fleet are built procedurally in Blender 4.2 (`tools/blender/`) and exported to `native/models/*.glb`, paired with interactive 3D analog and dual-MFD glass cockpits.
+- **Thermal-friendly performance:** VSync + configurable FPS cap (`60 / 90 / 120 / Uncapped`) on the Hangar screen and in-flight drawer, event-driven sky radiance updates, and optimized foliage/water/grass shaders.
 - Heavy, deliberate handling: small stick movements do little and the last part of the travel gives the real
   authority; a held stick settles at a held attitude; the airframe's inertia makes rates build and stop gradually.
   The tail rotor's sideways push is cancelled by the rotor rigging, and only changes in torque (a quick collective

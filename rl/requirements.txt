@@ -1,0 +1,10 @@
+# For compact CPU-only PyTorch (recommended for small SB3 MLP policies):
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+numpy
+gymnasium
+pytest
+torch
+stable-baselines3
+matplotlib
+tensorboard
+

@@ -45,9 +45,10 @@ func conc_img() -> Image:
 				var t: float = tone[(y / 64) * 8 + x / 64]
 				var v := (.58 + .16 * nz.get_pixel(x, y).r + .08 * nf.get_pixel(x, y).r) * t
 				img.set_pixel(x, y, Color(v, v * .985, v * .955))
-		var j := Color(.3, .29, .27)
+		var j := Color(.46, .45, .43)
 		for i in 9:
-			img.fill_rect(Rect2i(i * 64 - 1, 0, 2, 512), j); img.fill_rect(Rect2i(0, i * 64 - 1, 512, 2), j)
+			var p0 := clampi(i * 64, 0, 511)
+			img.fill_rect(Rect2i(p0, 0, 1, 512), j); img.fill_rect(Rect2i(0, p0, 512, 1), j)
 		for c in 14:
 			var p := Vector2(r.randf() * 512, r.randf() * 512); var d := Vector2.from_angle(r.randf() * TAU)
 			for k in r.randi_range(20, 70):
@@ -172,11 +173,14 @@ func _airfield() -> void:
 	var cn := Gfx.nmap(corr, 6)
 	var hw := Gfx.mat(Gfx.hexc(0xb8bcc0), .55, .35); hw.normal_enabled = true; hw.normal_texture = cn; hw.uv1_scale = Vector3(8, 2, 1)
 	Gfx.mi(root, Gfx.box(30, 7, 22), hw, Vector3(-48, 3.5, 40))
-	var hr := Gfx.mat(Gfx.hexc(0x8d9399), .45, .6); hr.normal_enabled = true; hr.normal_texture = cn; hr.uv1_scale = Vector3(1, 20, 1)
-	var roof := Gfx.cyl(11.5, 11.5, 30, 64); Gfx.mi(root, roof, hr, Vector3(-48, 7, 40), Vector3(0, 0, PI / 2)).scale = Vector3(1, 1, 1)
-	Gfx.mi(root, Gfx.box(26, 6.4, .2), Gfx.mat(Gfx.hexc(0x3a4048), .5, .4), Vector3(-48, 3.2, 28.9))
-	Gfx.mi(root, Gfx.box(10, 4, 8), Gfx.mat(Gfx.hexc(0xe6e2d8)), Vector3(40, 2, 45))
-	Gfx.mi(root, Gfx.box(10.4, .3, 8.4), Gfx.mat(Gfx.hexc(0x7a3a2a)), Vector3(40, 4.1, 45))
+	var hr := Gfx.mat(Gfx.hexc(0x8a9096), .48, .55); hr.normal_enabled = true; hr.normal_texture = cn; hr.uv1_scale = Vector3(1, 16, 1)
+	var h_arch := Gfx.arch_roof(11.3, 30.6, 28)
+	var h_arch_mi := Gfx.mi(root, h_arch, hr, Vector3(-48, 7.0, 40)); h_arch_mi.scale = Vector3(1.0, 0.38, 1.0)
+	# hangar sliding door frame & guide beam
+	Gfx.mi(root, Gfx.box(25.6, 6.2, .25), Gfx.mat(Gfx.hexc(0x3a424b), .55, .45), Vector3(-48, 3.1, 28.95))
+	Gfx.mi(root, Gfx.box(26.6, .35, .45), Gfx.mat(Gfx.hexc(0x282d33), .5, .6), Vector3(-48, 6.35, 28.9))
+	Gfx.mi(root, Gfx.box(10, 4, 8), Gfx.mat(Gfx.hexc(0xdcd7cb), .88), Vector3(40, 2, 45))
+	Gfx.mi(root, Gfx.box(10.5, .35, 8.5), Gfx.mat(Gfx.hexc(0x6b3a2c), .85), Vector3(40, 4.15, 45))
 	var sock := Node3D.new(); sock.name = "Sock"; sock.position = Vector3(24, 0, -16); root.add_child(sock)
 	Gfx.mi(sock, Gfx.cyl(.05, .07, 6, 10), Gfx.mat(Color(.87, .87, .87), .4, .6), Vector3(0, 3, 0))
 	var arm := Node3D.new(); arm.name = "Arm"; arm.position.y = 6; sock.add_child(arm)
@@ -206,15 +210,20 @@ func _airfield() -> void:
 	var head := Gfx.mi(root, Gfx.box(1.2, .25, .6), Gfx.mat(Gfx.hexc(0x2a2d30), .4, .6), Vector3(-30.3, 11.1, 26.3)); head.look_at_from_position(head.position, Vector3.ZERO)
 	night_light(Color(.72, .66, .56), [Vector3(-30.15, 10.95, 26.15)], .2)
 	# control tower, fuel tank, staff cars
-	var FH := facade(Color(.95, .94, .92), 2, 3, {door = 1, frame = Color(.96, .96, .95)})
-	var tw := Gfx.mi(root, Gfx.ubox(6, 9, 6, 9, 6), null, Vector3(62, 0, 22)); tw.set_surface_override_material(0, FH); tw.set_surface_override_material(1, roof_m())
-	var glass := StandardMaterial3D.new(); glass.albedo_color = Color(.62, .75, .82, .45); glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; glass.roughness = .03; glass.metallic = .2
+	var FT := facade(Color("d8d5cd"), 3, 3, {door = 1, frame = Color("5a5e63"), lit_rate = 0.25})
+	var tw := Gfx.mi(root, Gfx.ubox(6, 9, 6, 6, 9), null, Vector3(62, 0, 22)); tw.set_surface_override_material(0, FT); tw.set_surface_override_material(1, roof_m())
+	var glass := StandardMaterial3D.new(); glass.albedo_color = Color(.24, .34, .40, .58); glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; glass.roughness = .04; glass.metallic = .35
 	Gfx.mi(root, Gfx.cyl(4.2, 3.6, 3.2, 8, true), glass, Vector3(62, 10.6, 22), Vector3.ZERO, false)
-	Gfx.mi(root, Gfx.cyl(3.7, 3.7, .6, 8), Gfx.mat(Gfx.hexc(0xdedbd2), .6), Vector3(62, 9.2, 22))
+	# ATC cab mullions
+	for i in 8:
+		var a := i * TAU / 8.0
+		Gfx.mi(root, Gfx.line_tube(Vector3(62 + cos(a) * 3.6, 9.2, 22 + sin(a) * 3.6), Vector3(62 + cos(a) * 4.2, 12.2, 22 + sin(a) * 4.2), .06, 6), Gfx.mat(Gfx.hexc(0x2d3238), .5, .6))
+	Gfx.mi(root, Gfx.cyl(3.8, 3.7, .65, 8), Gfx.mat(Gfx.hexc(0xd6d2c8), .75), Vector3(62, 9.2, 22))
 	Gfx.mi(root, Gfx.cyl(4.8, 4.4, .5, 8), Gfx.mat(Gfx.hexc(0x3a3d40), .6, .4), Vector3(62, 12.4, 22))
+	Gfx.mi(root, Gfx.sphere(.75, 16, 10), Gfx.mat(Gfx.hexc(0xe8e8e4), .4, .1), Vector3(62, 13.1, 22))
 	Gfx.mi(root, Gfx.box(.15, 3, .15), Gfx.mat(Color(.13, .13, .13)), Vector3(62, 14, 22))
 	night_light(Color(1, .13, .06), [Vector3(62, 15.6, 22)], .2)
-	Gfx.mi(root, Gfx.capsule(1.6, 7), Gfx.mat(Gfx.hexc(0xeeeeea), .3, .3), Vector3(-20, 2.1, 50), Vector3(0, 0, PI / 2))
+	Gfx.mi(root, Gfx.capsule(1.6, 7), Gfx.mat(Gfx.hexc(0xe2e2dc), .35, .25), Vector3(-20, 2.1, 50), Vector3(0, 0, PI / 2))
 	for x in [-23, -17]: Gfx.mi(root, Gfx.box(.4, 1, 3), Gfx.mat(Color(.33, .33, .33)), Vector3(x, .5, 50))
 	var cars := []
 	for q in [[52, 30, .1], [56, 30, .05], [60, 31, -.05], [48, 52, 1.6]]: cars.append({x = q[0], y = 0.0, z = q[1], ry = q[2], c = pick(CARC)})
@@ -222,7 +231,10 @@ func _airfield() -> void:
 
 func roof_m() -> StandardMaterial3D:
 	if not _T.has("roofm"):
-		var m := Gfx.mat(Gfx.hexc(0x57544f), .95); _T.roofm = m
+		var rimg := Gfx.noise_img(256, .08, 73, 4, .28, .44)
+		for y in range(0, 256, 32): rimg.fill_rect(Rect2i(0, y, 256, 1), Color(.22, .21, .20))
+		var m := Gfx.textured(rimg, .94, 1.8, Color("7e7a73")); m.uv1_scale = Vector3(1, 1, 1)
+		_T.roofm = m
 	return _T.roofm
 
 # ---------------- water ----------------
@@ -255,45 +267,84 @@ func _water() -> void:
 # ---------------- town ----------------
 const CARC := [Color("e8e8e8"), Color("b8bcc0"), Color("202428"), Color("9a1c1c"), Color("1d3d7a"), Color("d8cfa8"), Color("4c5a3c"), Color("6b6f74"), Color("f2f2f0")]
 
-## concrete-panel / plaster facade with framed windows, curtains, balconies + a matching emission map of windows lit at night
+## realistic architectural facade with weathered concrete/plaster panels, recessed frames, subtle curtains,
+## balconies, ground-floor plinth, and natural non-blazing night window lighting (with mullions & interior gradients)
 func facade(base: Color, floors: int, bays: int, o := {}) -> StandardMaterial3D:
 	var bw := 64; var fh := 64; var W := bays * bw; var H := floors * fh
 	var img := Image.create(W, H, false, Image.FORMAT_RGBA8); img.fill(base)
 	var em := Image.create(W, H, false, Image.FORMAT_RGBA8); em.fill(Color.BLACK)
+	var rimg := Image.create(W, H, false, Image.FORMAT_RGBA8); rimg.fill(Color(.90, .90, .90))
 	for f in floors:
 		for b in bays:
-			var tint := base.lerp(Color(rnd(), rnd(), rnd()), rnd() * .06)
+			var d := R(-0.04, 0.04)
+			var tint := base.lightened(d) if d > 0 else base.darkened(-d)
+			# darker ground-floor plinth band on multi-story buildings
+			if floors >= 4 and f == floors - 1:
+				tint = tint.darkened(.16)
 			img.fill_rect(Rect2i(b * bw, f * fh, bw, fh), tint)
-	var seam := base.darkened(.25)
-	for f in floors + 1: img.fill_rect(Rect2i(0, f * fh - 1, W, 1), seam)
-	for b in bays + 1: img.fill_rect(Rect2i(b * bw - 1, 0, 1, H), seam)
-	var rimg := Image.create(W, H, false, Image.FORMAT_RGBA8); rimg.fill(Color(.88, .88, .88))
-	var frame: Color = o.get("frame", Color(.92, .92, .9))
-	var lit := [Color("ffc884"), Color("ffe0aa"), Color("fff2d8"), Color("b8d0ff"), Color("ffb46c")]
+	# concrete panel joints and floor drip ledges
+	var seam := base.darkened(.22)
+	var ledge := base.darkened(.14)
+	for f in floors + 1:
+		var yy := clampi(f * fh - 1, 0, H - 1)
+		img.fill_rect(Rect2i(0, yy, W, 2), seam)
+		if f > 0 and f < floors:
+			img.fill_rect(Rect2i(0, f * fh + 1, W, 2), ledge)
+	for b in bays + 1:
+		var xx := clampi(b * bw - 1, 0, W - 1)
+		img.fill_rect(Rect2i(xx, 0, 1, H), seam)
+	var frame: Color = o.get("frame", Color("c8c6be"))
+	var lit_rate: float = o.get("lit_rate", 0.21)
+	var lit := [Color("e8b26a"), Color("f0ca8c"), Color("d99a54"), Color("e8d6b8"), Color("8ca6cc")]
 	for f in floors:
 		for b in bays:
 			var door: bool = o.has("door") and f == floors - 1 and b == o.door
-			var x := b * bw + (20 if door else 14); var y := f * fh + (15 if door else 16); var ww := 24 if door else 36; var wh := 49 if door else 31
+			var x := b * bw + (20 if door else 13); var y := f * fh + (14 if door else 15); var ww := 24 if door else 38; var wh := 50 if door else 32
+			# recessed shadow border + sill
+			img.fill_rect(Rect2i(x - 3, y - 3, ww + 6, wh + 6), base.darkened(.28))
 			img.fill_rect(Rect2i(x - 2, y - 2, ww + 4, wh + 4), frame)
-			img.fill_rect(Rect2i(x, y, ww, wh), Color(.29, .23, .17) if door else Color(.17, .22, .27))
-			img.fill_rect(Rect2i(x, y + wh / 2, ww, wh / 2), Color(.25, .2, .15) if door else Color(.3, .36, .42))
-			rimg.fill_rect(Rect2i(x, y, ww, wh), Color(.45, .45, .45) if door else Color(.05, .05, .05))
+			img.fill_rect(Rect2i(x - 4, y + wh + 2, ww + 8, 3), base.darkened(.18))
+			# dark interior glass with subtle sky reflection gradient
+			img.fill_rect(Rect2i(x, y, ww, wh), Color(.22, .18, .14) if door else Color(.11, .15, .20))
+			img.fill_rect(Rect2i(x, y + wh / 2, ww, wh / 2), Color(.18, .15, .12) if door else Color(.18, .23, .29))
+			rimg.fill_rect(Rect2i(x, y, ww, wh), Color(.55, .55, .55) if door else Color(.08, .08, .08))
 			if door: continue
-			img.fill_rect(Rect2i(x + ww / 2 - 1, y, 2, wh), frame); img.fill_rect(Rect2i(x, y + 10, ww, 1), frame)
-			if rnd() < .45: img.fill_rect(Rect2i(x + 1, y + 12, ww / 2 - 3, wh - 13), pick([Color(.88, .8, .65), Color(.67, .24, .22), Color(.96, .96, .92), Color(.37, .49, .67)]))
+			# mullions (darkened on night map so glowing windows stay crisply framed!)
+			img.fill_rect(Rect2i(x + ww / 2 - 1, y, 2, wh), frame); img.fill_rect(Rect2i(x, y + 10, ww, 2), frame)
+			var has_curtain := rnd() < .42
+			if has_curtain:
+				var cc: Color = pick([Color(.76, .72, .62), Color(.64, .56, .48), Color(.82, .81, .78), Color(.46, .52, .58)])
+				img.fill_rect(Rect2i(x + 1, y + 12, ww / 2 - 3, wh - 13), cc)
 			if o.has("bal") and f < floors - 1 and b % int(o.bal) == 1:
-				img.fill_rect(Rect2i(x - 8, y + wh - 5, ww + 16, 15), pick([base, Color(.85, .83, .78), Color(.73, .65, .54), Color(.6, .64, .65)]))
-				img.fill_rect(Rect2i(x - 8, y + wh - 5, ww + 16, 1), Color(.12, .12, .12))
-			if rnd() < .4: em.fill_rect(Rect2i(x, y, ww, wh), pick(lit))
-	# rain streaks + dirt at the base
-	for i in W * H / 2500:
-		img.fill_rect(Rect2i(rng.randi() % W, rng.randi() % H, 1 + rng.randi() % 2, 10 + rng.randi() % 50), base.darkened(.08 + rnd() * .08))
-	var m := StandardMaterial3D.new(); m.albedo_texture = Gfx.tex(img); m.roughness = .85
+				var bc: Color = pick([base.darkened(.06), Color("9a968e"), Color("877e72"), Color("7a8284")])
+				img.fill_rect(Rect2i(x - 7, y + wh - 6, ww + 14, 15), bc)
+				img.fill_rect(Rect2i(x - 7, y + wh - 6, ww + 14, 2), Color(.16, .16, .17))
+			# realistic night interior glow: sparse (~21%), vertical lamp gradient, dimmed behind curtains, NEVER over mullions
+			if rnd() < lit_rate:
+				var lc: Color = pick(lit) * R(.45, .95)
+				for py in range(y + 1, y + wh - 1):
+					var vy := float(py - y) / float(wh)
+					var grad := 0.55 + 0.45 * (1.0 - absf(vy - 0.35) * 1.4)
+					for px in range(x + 1, x + ww - 1):
+						if absi(px - (x + ww / 2)) <= 1 or absi(py - (y + 11)) <= 1:
+							continue
+						var k := grad
+						if has_curtain and px < x + ww / 2 - 1 and py >= y + 12:
+							k *= 0.45
+						em.set_pixel(px, py, lc * k)
+	# subtle weathering streaks and base grime
+	for i in W * H / 2200:
+		img.fill_rect(Rect2i(rng.randi() % W, rng.randi() % H, 1 + rng.randi() % 2, 12 + rng.randi() % 48), base.darkened(.06 + rnd() * .07))
+	for y in range(maxi(0, H - 24), H):
+		var a := float(y - (H - 24)) / 24.0 * 0.22
+		for x in W:
+			img.set_pixel(x, y, img.get_pixel(x, y).darkened(a))
+	var m := StandardMaterial3D.new(); m.albedo_texture = Gfx.tex(img); m.roughness = 1.0
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	m.emission_enabled = true; m.emission_texture = Gfx.tex(em); m.emission = Color.BLACK; m.emission_energy_multiplier = 0
-	m.normal_enabled = true; m.normal_texture = Gfx.nmap(img, 1.5)
-	m.roughness_texture = Gfx.tex(rimg); m.roughness = 1.0; m.metallic_specular = .6
-	night_windows.append([m, 1.5])
+	m.normal_enabled = true; m.normal_texture = Gfx.nmap(img, 1.4)
+	m.roughness_texture = Gfx.tex(rimg); m.metallic_specular = .5
+	night_windows.append([m, 0.82])
 	return m
 
 func road_y(x: float, z: float) -> float:
@@ -337,14 +388,21 @@ func strip(pts: Array, width: float, y_off: float, m: Material, step := 4.0, off
 
 func park(L: Array) -> void:
 	if not _T.has("car"):
-		var paint := Gfx.mat(Color.WHITE, .22, .35); paint.clearcoat_enabled = true; paint.clearcoat = .6
-		var glass := Gfx.mat(Gfx.hexc(0x101418), .06, .4)
-		_T.car = [Gfx.car_meshes(), paint, glass, Gfx.mat(Gfx.hexc(0x1a1b1d), .8, .1)]
+		var paint := Gfx.mat(Color.WHITE, .24, .35); paint.clearcoat_enabled = true; paint.clearcoat = .65
+		var glass := Gfx.mat(Gfx.hexc(0x121820), .05, .45)
+		var trim := Gfx.mat(Gfx.hexc(0x181a1d), .85, .1)
+		var rim := Gfx.mat(Gfx.hexc(0xb8bec6), .28, .85)
+		var hl := Gfx.mat(Color("e6e4d8"), .12, .2)
+		var tl := Gfx.mat(Color("8a1414"), .15, .2)
+		_T.car = [Gfx.car_meshes(), paint, glass, trim, rim, hl, tl]
 	var cm: Array = _T.car[0]
 	var plain := L.map(func(q): return {x = q.x, y = q.y, z = q.z, ry = q.ry})
-	Gfx.multi(root, cm[0], _T.car[1], L).visibility_range_end = 1800
-	Gfx.multi(root, cm[1], _T.car[2], plain).visibility_range_end = 1800
+	Gfx.multi(root, cm[0], _T.car[1], L).visibility_range_end = 1500
+	Gfx.multi(root, cm[1], _T.car[2], plain, false).visibility_range_end = 1500
 	Gfx.multi(root, cm[2], _T.car[3], plain, false).visibility_range_end = 900
+	Gfx.multi(root, cm[3], _T.car[4], plain, false).visibility_range_end = 600
+	Gfx.multi(root, cm[4], _T.car[5], plain, false).visibility_range_end = 450
+	Gfx.multi(root, cm[5], _T.car[6], plain, false).visibility_range_end = 450
 
 func _town() -> void:
 	var A1 := 1000.0; var A2 := 1260.0; var CS := [-820.0, -580.0, -340.0, -100.0, 140.0, 380.0]; var ZN := -1000.0; var ZS := 1000.0
@@ -386,11 +444,23 @@ func _town() -> void:
 	var under := []
 	for q in wag + tank: under.append({x = q.x, y = q.y - .4, z = q.z})
 	Gfx.multi(root, Gfx.merge([[Gfx.box(2.2, .5, 13.2), Gfx.xf(Vector3(0, .25, 0))]]), Gfx.mat(Gfx.hexc(0x1b1b1b), .7, .5), under)
-	# ---- town blocks and private houses
-	var F5 := [facade(Color("c9c2b2"), 5, 8, {bal = 2}), facade(Color("b9b6ad"), 5, 8, {bal = 3}), facade(Color("d2c4ae"), 5, 8, {bal = 2})]
-	var F9 := [facade(Color("bdbab2"), 9, 8, {bal = 2}), facade(Color("cfc6b6"), 9, 8, {bal = 3})]
-	var F12 := [facade(Color("c4c0b8"), 12, 6, {bal = 2})]
-	var FH := facade(Color("f2f0ea"), 2, 3, {door = 1, frame = Color("f6f6f2")})
+	# ---- town blocks and private houses (varied palettes, solid roofs + parapets + rooftop HVAC + tower beacons)
+	var F5 := [
+		facade(Color("c4bdb0"), 5, 8, {bal = 2, lit_rate = 0.20}),
+		facade(Color("b6b3aa"), 5, 8, {bal = 3, lit_rate = 0.22}),
+		facade(Color("c9b9a3"), 5, 8, {bal = 2, lit_rate = 0.18}),
+		facade(Color("b59b84"), 5, 8, {bal = 3, lit_rate = 0.24})
+	]
+	var F9 := [
+		facade(Color("b8b5ad"), 9, 8, {bal = 2, lit_rate = 0.20}),
+		facade(Color("c8bfb0"), 9, 8, {bal = 3, lit_rate = 0.23}),
+		facade(Color("aeb5b0"), 9, 8, {bal = 2, lit_rate = 0.19})
+	]
+	var F12 := [
+		facade(Color("bfbbb3"), 12, 6, {bal = 2, lit_rate = 0.22}),
+		facade(Color("c7beb0"), 12, 6, {bal = 3, lit_rate = 0.18})
+	]
+	var FH := facade(Color("e6e2d8"), 2, 3, {door = 1, frame = Color("d8d5cc"), lit_rate = 0.22})
 	var BT := {K5 = {w = 60.0, h = 15.0, d = 12.0, M = F5}, K5s = {w = 36.0, h = 15.0, d = 12.0, M = F5}, P9 = {w = 42.0, h = 27.0, d = 13.0, M = F9}, T12 = {w = 18.0, h = 36.0, d = 18.0, M = F12}}
 	var blocks := {K5 = [], K5s = [], P9 = [], T12 = []}; var houses := []; var roofs := []; var tr := []; var parked := []; var sl := []; var lamps := []
 	var clear := func(x: float, zz: float, r: float) -> bool:
@@ -438,24 +508,47 @@ func _town() -> void:
 							for k in 3: tr.append({x = cx + R(-lw / 2, lw / 2), z = cz + ld / 2 + R(5, 10), s = R(.8, 1.3)})
 						x += lw + R(14, 26)
 					zz += R(38, 52)
+	var tower_beacons := []
+	var hvac_units := []
 	for k in blocks:
 		var Lb: Array = blocks[k]
 		if Lb.is_empty(): continue
 		var bt: Dictionary = BT[k]; var M: Array = bt.M
-		var geo := Gfx.ubox(bt.w, bt.h, bt.d, 24.0 * (.75 if k == "T12" else 1.0), bt.h)
+		var geo := Gfx.ubox_building(bt.w, bt.h, bt.d, 24.0 * (.75 if k == "T12" else 1.0), bt.h, 0.65)
 		for i in M.size():
 			var LL := []
 			for j in Lb.size():
 				if j % M.size() == i: LL.append(Lb[j])
 			var o := Gfx.multi(root, geo, null, LL)
 			if o:
-				o.multimesh.mesh = geo
 				o.material_override = null
 				var mm2: ArrayMesh = geo.duplicate()
 				mm2.surface_set_material(0, M[i]); mm2.surface_set_material(1, roof_m()); o.multimesh.mesh = mm2
 		var lr := []
-		for q in Lb: lr.append({x = q.x + (rnd() - .5) * 8, y = q.y + bt.h, z = q.z, ry = q.ry})
-		Gfx.multi(root, Gfx.merge([[Gfx.box(5, 2.6, 4), Gfx.xf(Vector3(0, 1.3, 0))]]), roof_m(), lr)
+		for q in Lb:
+			var ox := (rnd() - .5) * minf(bt.w * 0.25, 6.0)
+			lr.append({x = q.x + ox, y = q.y + bt.h, z = q.z, ry = q.ry})
+			hvac_units.append({x = q.x - ox * 0.8, y = q.y + bt.h, z = q.z + (rnd() - .5) * minf(bt.d * 0.35, 3.0), ry = q.ry})
+			if k == "T12":
+				tower_beacons.append(Vector3(q.x + bt.w * 0.42, q.y + bt.h + 1.4, q.z + bt.d * 0.42))
+				tower_beacons.append(Vector3(q.x - bt.w * 0.42, q.y + bt.h + 1.4, q.z - bt.d * 0.42))
+		var lift_mesh := Gfx.merge([
+			[Gfx.box(4.8, 2.5, 3.8), Gfx.xf(Vector3(0, 1.25, 0))],
+			[Gfx.box(5.1, 0.18, 4.1), Gfx.xf(Vector3(0, 2.55, 0))]
+		])
+		var lmi := Gfx.multi(root, lift_mesh, roof_m(), lr)
+		if lmi: lmi.visibility_range_end = 2600
+	if not hvac_units.is_empty():
+		var hvac_m := Gfx.merge([
+			[Gfx.box(2.2, 1.1, 1.6), Gfx.xf(Vector3(0, 0.55, 0))],
+			[Gfx.cyl(0.45, 0.45, 0.25, 10), Gfx.xf(Vector3(-0.5, 1.2, 0))],
+			[Gfx.cyl(0.45, 0.45, 0.25, 10), Gfx.xf(Vector3(0.5, 1.2, 0))],
+			[Gfx.cyl(0.08, 0.08, 3.2, 6), Gfx.xf(Vector3(1.6, 1.6, 0.4))]
+		])
+		var hmi := Gfx.multi(root, hvac_m, Gfx.mat(Gfx.hexc(0x80858a), .6, .45), hvac_units, false)
+		if hmi: hmi.visibility_range_end = 1800
+	if not tower_beacons.is_empty():
+		night_light(Color(1.0, 0.12, 0.08), tower_beacons, 0.22)
 	var hg: ArrayMesh = Gfx.ubox(9, 6, 8, 9, 6).duplicate()
 	var fhc := FH.duplicate() as StandardMaterial3D; fhc.vertex_color_use_as_albedo = true; night_windows.append([fhc, 1.5])
 	hg.surface_set_material(0, fhc); hg.surface_set_material(1, roof_m())
@@ -710,7 +803,7 @@ func _grass() -> void:
 					st.set_normal(n); st.set_uv(Vector2(0 if idx < 2 else 1, Q[idx][1])); st.add_vertex(Q[idx][0])
 			prev = row
 	var mesh := st.commit()
-	var sp := .62; var RM := 44.0
+	var sp := .68; var RM := 30.0
 	var pts := []
 	var nn := int(RM / sp)
 	for j in range(-nn, nn + 1):

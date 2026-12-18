@@ -1,0 +1,418 @@
+class_name CockpitPanels
+## Authentic per-aircraft instrument panel & avionics pedestal 2D painters (high-res 1400 px/m)
+## matching real-life cockpit layouts for R22, R66, Bell 407GXi, Airbus H135, Mi-24V, Mi-35M, AH-64D, and AH-1W.
+
+# ==============================================================================
+# 1. MAIN INSTRUMENT PANEL DISPATCHER (draws exact real-life layout per spec.id)
+# ==============================================================================
+class MainPanel extends Gauges:
+	var gauges_def: Array = []   # populated by GlbHeli so 3D torus bezels & glass align 1:1 with dials!
+	var sw_defs: Array = []
+
+	func _draw() -> void:
+		var h: GlbHeli = heli
+		var F: Sim = h.sim
+		var S: Dictionary = F.S
+		var el: bool = S.elec
+		var id: String = h.spec.id
+
+		var e := Sim.euler_yxz(F.q)
+		var hdg := fposmod(-rad_to_deg(e.y), 360.0)
+		var vb := F.q.inverse() * (F.v - F.wind)
+		var ias_kt := maxf(0.0, -vb.z * 1.944)
+		var ias_kmh := maxf(0.0, -vb.z * 3.6)
+		var alt_ft := maxf(0.0, F.p.y * 3.281)
+		var alt_m := maxf(0.0, F.p.y)
+		var agl_ft := maxf(0.0, F.agl * 3.281)
+		var agl_m := maxf(0.0, F.agl)
+		var vs_fpm := F.v.y * 196.85
+		var vs_ms := F.v.y
+		var nr := F.Om / F.Om0 * 100.0
+		var eng_pct: float = (float(S.eng[0].ng) if F.IS_TURBINE else F.We / F.Om0 * 100.0) if el else 0.0
+		var eng2_pct: float = (float(S.eng[1].ng) if (F.IS_TURBINE and F.N_ENG > 1) else eng_pct) if el else 0.0
+		var trq := clampf(F.C.coll * 96.0 + (4.0 if nr > 50 else 0.0), 0.0, 115.0) if el else 0.0
+		var egt: float = float(S.eng[0].egt) if (F.IS_TURBINE and el) else 120.0
+		var fuel_pct: float = (float(S.fuel) / 18.0 if F.IS_TURBINE else float(S.fuelM) / 0.24) if el else 0.0
+
+		match id:
+			"r22":
+				_draw_r22(F, S, el, e, hdg, ias_kt, alt_ft, vs_fpm, nr, eng_pct, fuel_pct)
+			"r66":
+				_draw_r66(F, S, el, e, hdg, ias_kt, alt_ft, agl_ft, vs_fpm, nr, eng_pct, trq, egt, fuel_pct)
+			"bell407":
+				_draw_bell407(F, S, el, e, hdg, ias_kt, alt_ft, agl_ft, vs_fpm, nr, eng_pct, trq, egt, fuel_pct)
+			"h135":
+				_draw_h135(F, S, el, e, hdg, ias_kt, alt_ft, agl_ft, vs_fpm, nr, eng_pct, eng2_pct, trq, egt, fuel_pct)
+			"mi24":
+				_draw_mi24(F, S, el, e, hdg, ias_kmh, alt_m, vs_ms, nr, eng_pct, eng2_pct, egt, fuel_pct)
+			"mi35":
+				_draw_mi35(F, S, el, e, hdg, ias_kmh, alt_m, agl_m, vs_ms, nr, eng_pct, eng2_pct, trq, egt, fuel_pct)
+			"ah64":
+				_draw_ah64(F, S, el, e, hdg, ias_kt, alt_ft, agl_ft, vs_fpm, nr, eng_pct, eng2_pct, trq, egt, fuel_pct)
+			"ah1":
+				_draw_ah1(F, S, el, e, hdg, ias_kt, alt_ft, agl_ft, vs_fpm, nr, eng_pct, eng2_pct, trq, egt, fuel_pct)
+
+	# ------------------------------------------------------------------ helper: draw round dials & switch legends
+	func _draw_dials_and_values(G: Dictionary, F: Sim, S: Dictionary, el: bool, e: Vector3, hdg: float, spd: float, alt: float, vs: float, nr: float, eng1: float, egt: float, fuel_pct: float, trq: float, metric: bool) -> void:
+		for g in gauges_def:
+			dial(g)
+		if G.has("ai"):
+			attitude_w(G.ai, e.x if el else 0.0, -e.z if el else 0.0, el)
+		if G.has("dg"):
+			compass(G.dg, hdg, el, 0.22)
+		if G.has("asi"):
+			needle(G.asi, A(G.asi, clampf(spd, 0.0, float(G.asi.o.max))))
+		if G.has("alt"):
+			needle(G.alt, A(G.alt, fmod(alt, 1000.0) / 100.0), 0.84, 0.04)
+			needle(G.alt, A(G.alt, fmod(alt, 10000.0) / 1000.0), 0.52, 0.08)
+		if G.has("vsi"):
+			var vv := vs if metric else vs / 1000.0
+			needle(G.vsi, A(G.vsi, clampf(vv, float(G.vsi.o.min), float(G.vsi.o.max))))
+		if G.has("tach"):
+			needle(G.tach, A(G.tach, clampf(eng1, 0.0, 110.0) if el else 0.0), 0.82, 0.05, Color.WHITE)
+			needle(G.tach, A(G.tach, clampf(nr, 0.0, 110.0) if el else 0.0), 0.66, 0.07, Color("ffd166"))
+		if G.has("nr"):
+			needle(G.nr, A(G.nr, clampf(nr, 0.0, 110.0) if el else 0.0), 0.80, 0.06, Color("ffd166"))
+		if G.has("trq"):
+			needle(G.trq, A(G.trq, clampf(trq, 0.0, 110.0)))
+		if G.has("eng"):
+			needle(G.eng, A(G.eng, clampf(eng1, 0.0, 110.0)))
+		if G.has("egt"):
+			needle(G.egt, A(G.egt, clampf(egt, 100.0, 1000.0)))
+		if G.has("map"):
+			var amb := 29.92 * exp(-F.p.y / 8400.0)
+			var mp := amb - (amb - amb * (0.25 + 0.68 * float(S.get("frac", 0.5)))) * clampf(eng1 / 50.0, 0.0, 1.0)
+			needle(G.map, A(G.map, clampf(mp, 10.0, 30.0)))
+		if G.has("oilp"):
+			needle(G.oilp, A(G.oilp, float(S.get("oilP", 65.0)) if el else 0.0))
+		if G.has("oilt"):
+			needle(G.oilt, A(G.oilt, float(S.get("oilT", 175.0)) if el else 50.0))
+		if G.has("cht"):
+			needle(G.cht, A(G.cht, float(S.get("cht", 340.0)) if el else 200.0))
+		if G.has("cat"):
+			needle(G.cat, A(G.cat, float(S.get("carbT", 12.0)) if el else -30.0))
+		if G.has("fuel"):
+			needle(G.fuel, A(G.fuel, clampf(fuel_pct, 0.0, 100.0)))
+		if G.has("hyd"):
+			needle(G.hyd, A(G.hyd, float(S.get("hydP", 65.0)) if el else 0.0))
+		if G.has("amm"):
+			needle(G.amm, A(G.amm, clampf(float(S.get("amps", 12.0)), -60.0, 60.0) if el else 0.0))
+
+	func _draw_switches_bar(y_m: float, col: Color = Color("d8dde2")) -> void:
+		for sd in sw_defs:
+			txt(sd[3], P2(float(sd[1]), y_m), 12, col)
+
+	func _draw_mfd_horizon(r: Rect2, e: Vector3, acc: Color, bg: Color, tactical: bool, ias_str: String, alt_str: String, vs_str: String, hdg: float, agl_str: String, title_str: String = "") -> void:
+		draw_rect(r, bg)
+		var hc := r.get_center()
+		var hr := minf(r.size.x, r.size.y) * 0.34
+		if tactical:
+			# Crisp NVG / Apache / Mi-35 green symbology flight display
+			draw_circle(hc, hr, Color(bg.r * 1.4, bg.g * 1.6, bg.b * 1.3))
+			draw_arc(hc, hr, 0, TAU, 48, acc, 2.0, true)
+			var roll := -e.z; var pit := e.x
+			var up := Vector2(-sin(roll), -cos(roll))
+			var rt := Vector2(up.y, -up.x)
+			var hor := hc - up * (pit * hr * 1.8)
+			draw_line(hor - rt * hr * 0.92, hor + rt * hr * 0.92, acc, 2.4)
+			for p_deg in [-10, 10]:
+				var po := hor - up * (deg_to_rad(p_deg) * hr * 1.8)
+				draw_line(po - rt * hr * 0.34, po + rt * hr * 0.34, acc, 1.5)
+			draw_line(hc - Vector2(hr * 0.32, 0), hc + Vector2(hr * 0.32, 0), Color("ffd166"), 3.0)
+			draw_circle(hc, 4.0, Color("ffd166"))
+		else:
+			# Civil synthetic-vision PFD (Garmin G1000H / Helionix / G500H)
+			var roll := -e.z; var pit := e.x
+			var g_ai := {x = (hc.x - size.x * 0.5) / PS, y = (size.y * 0.5 - hc.y) / PS, r = hr / PS}
+			attitude_w(g_ai, pit, roll, true)
+			# Airspeed & Altitude side tape boxes
+			draw_rect(Rect2(r.position.x + 8, hc.y - 54, 62, 108), Color(0.04, 0.06, 0.09, 0.85))
+			draw_rect(Rect2(r.position.x + 8, hc.y - 54, 62, 108), Color("3c556e"), false, 1.5)
+			draw_rect(Rect2(r.end.x - 74, hc.y - 54, 66, 108), Color(0.04, 0.06, 0.09, 0.85))
+			draw_rect(Rect2(r.end.x - 74, hc.y - 54, 66, 108), Color("3c556e"), false, 1.5)
+		if title_str != "":
+			txt(title_str, Vector2(r.position.x + 12, r.position.y + 15), 12, Color("8da8bc"), HORIZONTAL_ALIGNMENT_LEFT)
+		# Heading tape at top
+		draw_rect(Rect2(hc.x - 54, r.position.y + 8, 108, 24), Color(0.03, 0.05, 0.07))
+		draw_rect(Rect2(hc.x - 54, r.position.y + 8, 108, 24), acc, false, 1.5)
+		txt("HDG %03d" % (roundi(hdg) % 360), Vector2(hc.x, r.position.y + 20), 15, Color("f0f6fa"))
+		# Airspeed, Altitude, VS, AGL readouts
+		txt(ias_str, Vector2(r.position.x + 39, hc.y), 16, acc)
+		txt(alt_str, Vector2(r.end.x - 41, hc.y - 10), 15, acc)
+		txt(vs_str, Vector2(r.end.x - 41, hc.y + 14), 12, Color("b8d0e0"))
+		txt(agl_str, Vector2(hc.x, r.end.y - 18), 14, acc)
+
+	func _draw_eng_bars(r: Rect2, header: String, acc: Color, bg: Color, nr: float, trq: float, ng1: float, ng2: float, twin: bool, egt: float, fuel: float, low_rpm: bool) -> void:
+		draw_rect(r, bg)
+		txt(header, Vector2(r.get_center().x, r.position.y + 20), 15, acc)
+		draw_line(Vector2(r.position.x + 10, r.position.y + 34), Vector2(r.end.x - 10, r.position.y + 34), Color(acc.r, acc.g, acc.b, 0.35), 1.5)
+		var rows := [
+			["NR", nr, 110.0, Color("ff4038") if low_rpm else acc, "%3d%%" % roundi(nr)],
+			["TRQ", trq, 110.0, Color("ffd166"), "%3d%%" % roundi(trq)],
+			["NG1", ng1, 105.0, acc, "%3d%%" % roundi(ng1)],
+		]
+		if twin:
+			rows.append(["NG2", ng2, 105.0, acc, "%3d%%" % roundi(ng2)])
+		rows.append(["EGT", egt, 1000.0, Color("ff9e44"), "%3dC" % roundi(egt)])
+		rows.append(["FUEL", fuel, 100.0, Color("7cc8ff"), "%3d%%" % roundi(fuel)])
+		var y0 := r.position.y + 52.0
+		var dy := minf(34.0, (r.size.y - 68.0) / float(rows.size()))
+		for i in rows.size():
+			var row: Array = rows[i]
+			var yy := y0 + i * dy
+			txt(row[0], Vector2(r.position.x + 30, yy), 13, Color("c4d0d8"))
+			var bx := r.position.x + 56.0
+			var bw := maxf(30.0, r.size.x - 118.0)
+			draw_rect(Rect2(bx, yy - 7, bw, 14), Color(0.08, 0.11, 0.14))
+			draw_rect(Rect2(bx, yy - 7, bw * clampf(float(row[1]) / float(row[2]), 0.0, 1.0), 14), row[3])
+			txt(row[4], Vector2(bx + bw + 32, yy), 13, Color("f0f4f8"))
+
+	# ------------------------------------------------------------------ 1. ROBINSON R22 BETA II
+	func _draw_r22(F: Sim, S: Dictionary, el: bool, e: Vector3, hdg: float, ias_kt: float, alt_ft: float, vs_fpm: float, nr: float, eng_pct: float, fuel_pct: float) -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color("22252a"))
+		var G := {}; for g in gauges_def: G[g.id] = g
+		_draw_dials_and_values(G, F, S, el, e, hdg, ias_kt, alt_ft, vs_fpm, nr, eng_pct, 0.0, fuel_pct, 0.0, false)
+		# Classic Robinson R22 top warning bar (8 lamps)
+		var lamps := [
+			["CLUTCH", "#ffb000", S.get("cm", false)],
+			["ALT", "#ff3030", not S.get("alt", true)],
+			["OIL", "#ff3030", float(S.get("oilP", 65)) < 25],
+			["LOW FUEL", "#ff3030", fuel_pct < 12],
+			["LOW RPM", "#ff3030", S.low],
+			["STARTER", "#ffb000", S.get("starter", false)],
+			["GOV OFF", "#ffb000", not S.get("gov", true)],
+			["R-BRAKE", "#ffb000", S.rbrake],
+		]
+		var aw := 0.50 / float(lamps.size())
+		for i in lamps.size():
+			ann(-0.25 + i * aw, 0.145, aw * 0.92, 0.022, lamps[i][0], Color(lamps[i][1]), el and lamps[i][2], 9)
+		_draw_switches_bar(-0.085)
+
+	# ------------------------------------------------------------------ 2. ROBINSON R66 TURBINE
+	func _draw_r66(F: Sim, S: Dictionary, el: bool, e: Vector3, hdg: float, ias_kt: float, alt_ft: float, agl_ft: float, vs_fpm: float, nr: float, eng_pct: float, trq: float, egt: float, fuel_pct: float) -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color("1f2329"))
+		# Left half: Garmin G500H TXi Glass PFD
+		var r_pfd := Rect2(size.x * 0.04, size.y * 0.16, size.x * 0.44, size.y * 0.56)
+		draw_rect(r_pfd.grow(5), Color("2d333b"))
+		if el:
+			_draw_mfd_horizon(r_pfd, e, Color("62caff"), Color("0a1320"), false, "%3d KT" % roundi(ias_kt), "%4d FT" % roundi(alt_ft), "%+4d" % roundi(vs_fpm), hdg, "AGL %d FT" % roundi(agl_ft), "G500H PFD")
+		else:
+			draw_rect(r_pfd, Color("090b0d"))
+		draw_rect(r_pfd, Color("4b5563"), false, 2.0)
+		# Right half: Authentic R66 analog turbine dials (Dual N2/NR, Torque %, N1 %, MGT C, Fuel, Oil P)
+		var G := {}; for g in gauges_def: G[g.id] = g
+		_draw_dials_and_values(G, F, S, el, e, hdg, ias_kt, alt_ft, vs_fpm, nr, eng_pct, egt, fuel_pct, trq, false)
+		# Top Robinson R66 turbine annunciator strip
+		var lamps := [
+			["LOW RPM", "#ff3030", S.low], ["ENG FIRE", "#ff3030", false], ["GEN", "#ffb000", false],
+			["LOW FUEL", "#ff3030", fuel_pct < 12], ["HYD", "#ffb000", S.hydP < 30], ["R-BRAKE", "#ffb000", S.rbrake], ["SAS ON", "#33cc66", S.sas],
+		]
+		var aw := 0.58 / float(lamps.size())
+		for i in lamps.size():
+			ann(-0.29 + i * aw, 0.155, aw * 0.92, 0.022, lamps[i][0], Color(lamps[i][1]), el and lamps[i][2], 9)
+		_draw_switches_bar(-0.095)
+
+	# ------------------------------------------------------------------ 3. BELL 407GXi (GARMIN G1000H NXi)
+	func _draw_bell407(F: Sim, S: Dictionary, el: bool, e: Vector3, hdg: float, ias_kt: float, alt_ft: float, agl_ft: float, vs_fpm: float, nr: float, eng_pct: float, trq: float, egt: float, fuel_pct: float) -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color("191c21"))
+		# Dual 10.4" Garmin G1000H NXi screens flanking center standby ESI-500
+		var r_l := Rect2(size.x * 0.035, size.y * 0.14, size.x * 0.39, size.y * 0.56)
+		var r_r := Rect2(size.x * 0.575, size.y * 0.14, size.x * 0.39, size.y * 0.56)
+		for r in [r_l, r_r]:
+			draw_rect(r.grow(5), Color("2b3038"))
+			draw_rect(r, Color("090c10"))
+			draw_rect(r, Color("485260"), false, 2.0)
+		if el:
+			_draw_mfd_horizon(r_l, e, Color("5ec8ff"), Color("091422"), false, "%3d KT" % roundi(ias_kt), "%4d FT" % roundi(alt_ft), "%+4d" % roundi(vs_fpm), hdg, "AGL %d FT" % roundi(agl_ft), "G1000H NXi PFD")
+			_draw_eng_bars(r_r, "BELL 407GXi  ·  PSI / M250", Color("5ec8ff"), Color("08111b"), nr, trq, eng_pct, eng_pct, false, egt, fuel_pct, S.low)
+			# Garmin bottom softkey legend bar
+			for r in [r_l, r_r]:
+				draw_rect(Rect2(r.position.x + 2, r.end.y - 18, r.size.x - 4, 16), Color("101c2a"))
+				var sk := ["INSET", "PFD", "OBS", "CDI", "DME", "XPDR", "IDENT", "TMR", "NRST", "ALRT"]
+				for k in sk.size():
+					txt(sk[k], Vector2(r.position.x + (k + 0.5) * (r.size.x / sk.size()), r.end.y - 10), 8, Color("9ec5e0"))
+		# Center standby ESI-500 attitude + heading
+		var G := {}; for g in gauges_def: G[g.id] = g
+		_draw_dials_and_values(G, F, S, el, e, hdg, ias_kt, alt_ft, vs_fpm, nr, eng_pct, egt, fuel_pct, trq, false)
+		# Top caution/advisory strip
+		var lamps := [["MASTER WARN", "#ff3030", S.low], ["MASTER CAUT", "#ffb000", S.rbrake], ["FADEC AUTO", "#33cc66", el], ["HYD", "#ff3030", S.hydP < 30], ["SAS", "#33cc66", S.sas]]
+		var aw := 0.66 / float(lamps.size())
+		for i in lamps.size():
+			ann(-0.33 + i * aw, 0.155, aw * 0.90, 0.024, lamps[i][0], Color(lamps[i][1]), el and lamps[i][2], 10)
+		_draw_switches_bar(-0.105)
+
+	# ------------------------------------------------------------------ 4. AIRBUS H135 (3-SCREEN HELIONIX)
+	func _draw_h135(F: Sim, S: Dictionary, el: bool, e: Vector3, hdg: float, ias_kt: float, alt_ft: float, agl_ft: float, vs_fpm: float, nr: float, eng1: float, eng2: float, trq: float, egt: float, fuel_pct: float) -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color("1b1f25"))
+		# Authentic 3-screen Airbus Helionix layout: Left FND (PFD), Center VEMD/FLI, Right Nav/Map MFD!
+		var w3 := size.x * 0.285
+		var r1 := Rect2(size.x * 0.035, size.y * 0.15, w3, size.y * 0.55)
+		var r2 := Rect2(size.x * 0.358, size.y * 0.15, w3, size.y * 0.55)
+		var r3 := Rect2(size.x * 0.680, size.y * 0.15, w3, size.y * 0.55)
+		for r in [r1, r2, r3]:
+			draw_rect(r.grow(4), Color("2c323b"))
+			draw_rect(r, Color("090c10"))
+			draw_rect(r, Color("4c5664"), false, 2.0)
+		if el:
+			_draw_mfd_horizon(r1, e, Color("5cd4ff"), Color("091420"), false, "%3d KT" % roundi(ias_kt), "%4d FT" % roundi(alt_ft), "%+4d" % roundi(vs_fpm), hdg, "AGL %d FT" % roundi(agl_ft), "FND 1 · PFD")
+			_draw_eng_bars(r2, "HELIONIX · FLI / ARRIUS", Color("5cd4ff"), Color("08111a"), nr, trq, eng1, eng2, true, egt, fuel_pct, S.low)
+			# Right Helionix Nav / HSI / 4-Axis AFCS Status display
+			draw_rect(r3, Color("08121b"))
+			txt("FND 2 · NAV / AFCS", Vector2(r3.get_center().x, r3.position.y + 18), 13, Color("5cd4ff"))
+			var hc3 := r3.get_center() + Vector2(0, 8)
+			var hr3 := minf(r3.size.x, r3.size.y) * 0.31
+			var g_hsi := {x = (hc3.x - size.x * 0.5) / PS, y = (size.y * 0.5 - hc3.y) / PS, r = hr3 / PS}
+			compass(g_hsi, hdg, true, 0.25)
+			txt("AFCS: " + ("ATT/HDG" if S.sas else "STBY"), Vector2(hc3.x, r3.end.y - 18), 13, Color("44ee88") if S.sas else Color("ffb84d"))
+		# Top Helionix CAD / Warning banner
+		var lamps := [["WARNING", "#ff3030", S.low], ["CAUTION", "#ffb000", S.rbrake], ["4-AXIS AFCS", "#33cc66", S.sas], ["ENG 1/2 FADEC", "#33cc66", el], ["HYD 1/2", "#ff3030", S.hydP < 30]]
+		var aw := 0.70 / float(lamps.size())
+		for i in lamps.size():
+			ann(-0.35 + i * aw, 0.152, aw * 0.90, 0.022, lamps[i][0], Color(lamps[i][1]), el and lamps[i][2], 10)
+		_draw_switches_bar(-0.105)
+
+	# ------------------------------------------------------------------ 5. MIL MI-24V HIND (SOVIET TURQUOISE ANALOG)
+	func _draw_mi24(F: Sim, S: Dictionary, el: bool, e: Vector3, hdg: float, ias_kmh: float, alt_m: float, vs_ms: float, nr: float, eng1: float, _eng2: float, egt: float, fuel_pct: float) -> void:
+		# Classic Soviet turquoise enamel (#35696e) with darker instrument sub-plates
+		draw_rect(Rect2(Vector2.ZERO, size), Color("35696e"))
+		draw_rect(Rect2(size.x * 0.03, size.y * 0.12, size.x * 0.94, size.y * 0.66), Color("2b575c"))
+		draw_rect(Rect2(size.x * 0.03, size.y * 0.12, size.x * 0.94, size.y * 0.66), Color("1e3d40"), false, 2.0)
+		var G := {}; for g in gauges_def: G[g.id] = g
+		_draw_dials_and_values(G, F, S, el, e, hdg, ias_kmh, alt_m, vs_ms, nr, eng1, egt, fuel_pct, 0.0, true)
+		# Classic Soviet illuminated tableau warning lamps along upper rim
+		var lamps := [
+			["ОПАСН ОБОР", "#ff3030", S.low],
+			["ТОРМ НВ", "#ffb000", S.rbrake],
+			["АВТОПИЛОТ", "#33dd66", S.sas],
+			["ГИДРО ОСН", "#ff3030", S.hydP < 30],
+			["ШАССИ УБР", "#44ccff", heli.gear_state > 0.5],
+			["ПОЖАР", "#ff3030", false],
+		]
+		var aw := 0.58 / float(lamps.size())
+		for i in lamps.size():
+			ann(-0.29 + i * aw, 0.162, aw * 0.92, 0.024, lamps[i][0], Color(lamps[i][1]), el and lamps[i][2], 9)
+		_draw_switches_bar(-0.108, Color("eef4f4"))
+
+	# ------------------------------------------------------------------ 6. MIL MI-35M (NVG DUAL MFI-10-6M + STANDBY DIALS)
+	func _draw_mi35(F: Sim, S: Dictionary, el: bool, e: Vector3, hdg: float, ias_kmh: float, alt_m: float, agl_m: float, vs_ms: float, nr: float, eng1: float, eng2: float, trq: float, egt: float, fuel_pct: float) -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color("16191e"))
+		# Dual square MFI-10-6M tactical displays flanking center standby Soviet analog gauges
+		var r_l := Rect2(size.x * 0.035, size.y * 0.14, size.x * 0.36, size.y * 0.56)
+		var r_r := Rect2(size.x * 0.605, size.y * 0.14, size.x * 0.36, size.y * 0.56)
+		for r in [r_l, r_r]:
+			draw_rect(r.grow(5), Color("282d35"))
+			draw_rect(r, Color("070c0a"))
+			draw_rect(r, Color("44524c"), false, 2.0)
+		if el:
+			_draw_mfd_horizon(r_l, e, Color("48f09c"), Color("07140f"), true, "%3d KMH" % roundi(ias_kmh), "%4d M" % roundi(alt_m), "%+.1f" % vs_ms, hdg, "AGL %d M" % roundi(agl_m), "MFI-10-6M · ПНК")
+			_draw_eng_bars(r_r, "Ми-35М · ВК-2500 / ГОЭС", Color("48f09c"), Color("07140f"), nr, trq, eng1, eng2, true, egt, fuel_pct, S.low)
+		# Center column: 3 authentic Soviet standby round instruments (Attitude, Airspeed km/h, Altimeter m)
+		var G := {}; for g in gauges_def: G[g.id] = g
+		_draw_dials_and_values(G, F, S, el, e, hdg, ias_kmh, alt_m, vs_ms, nr, eng1, egt, fuel_pct, trq, true)
+		var lamps := [["LOW RPM", "#ff3030", S.low], ["R-BRAKE", "#ffb000", S.rbrake], ["SAU-V24", "#33dd77", S.sas], ["HYD", "#ff3030", S.hydP < 30], ["GOES-324", "#48f09c", el]]
+		var aw := 0.60 / float(lamps.size())
+		for i in lamps.size():
+			ann(-0.30 + i * aw, 0.162, aw * 0.90, 0.024, lamps[i][0], Color(lamps[i][1]), el and lamps[i][2], 9)
+		_draw_switches_bar(-0.114, Color("c8d8d0"))
+
+	# ------------------------------------------------------------------ 7. BOEING AH-64D APACHE (DUAL 6x6 MPDs + EUFD + STANDBY)
+	func _draw_ah64(F: Sim, S: Dictionary, el: bool, e: Vector3, hdg: float, ias_kt: float, alt_ft: float, agl_ft: float, vs_fpm: float, nr: float, eng1: float, eng2: float, trq: float, egt: float, fuel_pct: float) -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color("141618"))
+		# Upper EUFD (Enhanced Up-Front Display) glowing green monospace advisory & comms strip!
+		var r_eufd := Rect2(size.x * 0.24, size.y * 0.03, size.x * 0.52, size.y * 0.13)
+		draw_rect(r_eufd.grow(3), Color("282c30"))
+		draw_rect(r_eufd, Color("061409") if el else Color("090b0c"))
+		draw_rect(r_eufd, Color("3c5240"), false, 1.5)
+		if el:
+			var warn_txt := "LOW ROTOR RPM" if S.low else ("ROTOR BRAKE ON" if S.rbrake else "ENG 1/2 NORM  ·  HYD PRI/UTIL OK")
+			txt(warn_txt, Vector2(r_eufd.position.x + 12, r_eufd.position.y + 18), 12, Color("ff5040") if S.low else Color("4cff78"), HORIZONTAL_ALIGNMENT_LEFT)
+			txt("VHF 122.85   UHF 243.00   XPDR 1200   FUEL %3d%%" % roundi(fuel_pct), Vector2(r_eufd.position.x + 12, r_eufd.position.y + 40), 11, Color("4cff78"), HORIZONTAL_ALIGNMENT_LEFT)
+		# Dual 6x6" Square MPDs flanking center standby cluster
+		var r_l := Rect2(size.x * 0.04, size.y * 0.20, size.x * 0.35, size.y * 0.51)
+		var r_r := Rect2(size.x * 0.61, size.y * 0.20, size.x * 0.35, size.y * 0.51)
+		for r in [r_l, r_r]:
+			draw_rect(r.grow(6), Color("262a2e"))
+			draw_rect(r, Color("061209") if el else Color("080a0b"))
+			draw_rect(r, Color("3e4a42"), false, 2.0)
+		if el:
+			_draw_mfd_horizon(r_l, e, Color("46ff78"), Color("06130a"), true, "%3d KT" % roundi(ias_kt), "%4d FT" % roundi(alt_ft), "%+4d" % roundi(vs_fpm), hdg, "RDR %d FT" % roundi(agl_ft), "FLT")
+			_draw_eng_bars(r_r, "ENG / TSD · T700-701C", Color("46ff78"), Color("06130a"), nr, trq, eng1, eng2, true, egt, fuel_pct, S.low)
+			# Perimeter OSB softkey labels inside each MPD
+			var osb_l := ["FLT", "FUEL", "PERF", "UTIL", "WCA", "ASE"]
+			var osb_r := ["ENG", "TSD", "WPN", "FCR", "COM", "DMS"]
+			for k in 6:
+				var xx_l := r_l.position.x + (k + 0.5) * (r_l.size.x / 6.0)
+				var xx_r := r_r.position.x + (k + 0.5) * (r_r.size.x / 6.0)
+				txt(osb_l[k], Vector2(xx_l, r_l.end.y - 8), 8, Color("46ff78"))
+				txt(osb_r[k], Vector2(xx_r, r_r.end.y - 8), 8, Color("46ff78"))
+		# Center standby analog dials (Attitude, ASI, Altimeter)
+		var G := {}; for g in gauges_def: G[g.id] = g
+		_draw_dials_and_values(G, F, S, el, e, hdg, ias_kt, alt_ft, vs_fpm, nr, eng1, egt, fuel_pct, trq, false)
+		_draw_switches_bar(-0.122, Color("b8d8c0"))
+
+	# ------------------------------------------------------------------ 8. BELL AH-1W SUPERCOBRA (USMC ANALOG + NTS FLIR)
+	func _draw_ah1(F: Sim, S: Dictionary, el: bool, e: Vector3, hdg: float, ias_kt: float, alt_ft: float, agl_ft: float, vs_fpm: float, nr: float, eng1: float, eng2: float, trq: float, egt: float, fuel_pct: float) -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color("191b1f"))
+		# Classic USMC analog 6-pack + dual T700 gauges with 3D bezels
+		var G := {}; for g in gauges_def: G[g.id] = g
+		_draw_dials_and_values(G, F, S, el, e, hdg, ias_kt, alt_ft, vs_fpm, nr, eng1, egt, fuel_pct, trq, false)
+		# Compact lower-right NTS FLIR / Weapons Status CRT monitor (authentic AH-1W!)
+		var r_nts := Rect2(size.x * 0.725, size.y * 0.45, size.x * 0.23, size.y * 0.26)
+		draw_rect(r_nts.grow(4), Color("2b2f36"))
+		draw_rect(r_nts, Color("07160c") if el else Color("0a0c0e"))
+		draw_rect(r_nts, Color("46544a"), false, 1.5)
+		if el:
+			txt("NTS / WPN", Vector2(r_nts.get_center().x, r_nts.position.y + 13), 10, Color("46ff78"))
+			var cc := r_nts.get_center() + Vector2(0, 4)
+			draw_line(cc - Vector2(20, 0), cc + Vector2(20, 0), Color("46ff78"), 1.5)
+			draw_line(cc - Vector2(0, 15), cc + Vector2(0, 15), Color("46ff78"), 1.5)
+			draw_rect(Rect2(cc - Vector2(9, 7), Vector2(18, 14)), Color("46ff78"), false, 1.2)
+			txt("20MM  HYD  HF", Vector2(r_nts.get_center().x, r_nts.end.y - 9), 9, Color("46ff78"))
+		# Top caution strip
+		var lamps := [["MASTER CAUT", "#ffb000", S.rbrake], ["LOW RPM", "#ff3030", S.low], ["ENG 1/2", "#33dd77", el], ["HYD", "#ff3030", S.hydP < 30], ["SCAS", "#33dd77", S.sas]]
+		var aw := 0.50 / float(lamps.size())
+		for i in lamps.size():
+			ann(-0.25 + i * aw, 0.160, aw * 0.90, 0.022, lamps[i][0], Color(lamps[i][1]), el and lamps[i][2], 9)
+		_draw_switches_bar(-0.115, Color("cdd6dc"))
+
+
+# ==============================================================================
+# 2. CIVIL LOWER AVIONICS PEDESTAL PAINTER (COM/NAV, XPDR, AUDIO, GPS/GTC/APMS)
+# ==============================================================================
+class CivilPedestal extends Gauges:
+	var variant: String = "robinson"   # "robinson", "bell407", "h135"
+
+	func _draw() -> void:
+		var h: GlbHeli = heli
+		var S: Dictionary = h.sim.S
+		var on: bool = S.elec
+		draw_rect(Rect2(Vector2.ZERO, size), Color("1b1e23"))
+		var sx := size.x / 400.0
+		var sy := size.y / 520.0
+		var unit := func(y: float, hh: float, t: String, tx: String, col: Color):
+			draw_rect(Rect2(Vector2(14 * sx, y * sy), Vector2(372 * sx, hh * sy)), Color("0d0f12"))
+			draw_rect(Rect2(Vector2(14 * sx, y * sy), Vector2(372 * sx, hh * sy)), Color("3d444e"), false, 1.5)
+			txt(t, Vector2(22 * sx, (y + 13) * sy), 11, Color("8d99a6"), HORIZONTAL_ALIGNMENT_LEFT)
+			if on:
+				txt(tx, Vector2(24 * sx, (y + hh * 0.62) * sy), 20, col, HORIZONTAL_ALIGNMENT_LEFT)
+			draw_circle(Vector2(354 * sx, (y + hh * 0.5) * sy), 12 * sx, Color("2a2e35"))
+
+		if variant == "h135":
+			unit.call(14, 78, "APMS  4-AXIS AUTOPILOT", "HDG   ALT   VS   HOV", Color("5cd4ff"))
+			unit.call(102, 68, "COM 1 / NAV 1", "122.850  ⇄  118.400", Color("ffb347"))
+			unit.call(180, 58, "TRANSPONDER / ADS-B", "1200   ALT   GPS", Color("48f09c"))
+			unit.call(248, 92, "FADEC  ENG 1  /  ENG 2", "OFF   ·   IDLE   ·   FLIGHT", Color("eef4f8"))
+			unit.call(350, 62, "AUDIO / INTERCOM", "VHF1  VHF2  PA  HEMS", Color("a8c4d8"))
+		elif variant == "bell407":
+			unit.call(14, 110, "GARMIN GTC 570H TOUCH", "NAV · COM · MAP · SYS", Color("5ec8ff"))
+			unit.call(134, 66, "GMA 350H AUDIO", "COM1  COM2  ICS  MKR", Color("eef4f8"))
+			unit.call(210, 64, "GTX 345R XPDR", "1200   ALT   ADS-B", Color("48f09c"))
+			unit.call(284, 72, "FADEC / FUEL VALVE", "RUN  ·  MANUAL  ·  OFF", Color("ffb347"))
+			unit.call(366, 62, "ECS / DEFOG / LTS", "NORM   PANEL   NVG", Color("a8c4d8"))
+		else:
+			unit.call(14, 72, "COM / NAV  GTR 225", "122.850 ⇄ 121.500", Color("ffb347"))
+			unit.call(96, 60, "XPDR  GTX 335", "1200   ALT", Color("48f09c"))
+			unit.call(166, 52, "AUDIO  GMA 350", "COM  ICS  AUX", Color("c8d4e0"))
+			unit.call(228, 112, "GPS  GTN 650Xi", "DTK 000°  GS 0 KT", Color("5ec8ff"))
+			txt("FUEL VALVE · MIXTURE · CARB HEAT", Vector2(200 * sx, 385 * sy), 12, Color("c4ccd4"))
+			txt("CIRCUIT BREAKER PANEL", Vector2(200 * sx, 465 * sy), 12, Color("9aa4b0"))

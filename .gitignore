@@ -1,2 +1,9 @@
 build/
+.idea/
+__pycache__/
+*.pyc
+native/models/*.import
+native/models/*_img.png
 native/sounds/**/*.import
+
+

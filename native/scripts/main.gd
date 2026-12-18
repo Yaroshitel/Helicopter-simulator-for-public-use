@@ -1,8 +1,8 @@
 extends Node3D
 ## Helicopter Flying Simulator — native desktop edition. Scene wiring, input, camera, day/night, lessons, HUD.
 
-static var aircraft := ""          # "r44" / "mi8"; survives the scene reload used to switch aircraft
-static var settings := {sens = 1.0, tod = 15.5, cyc = 1.0, wind = 3.0, sas = false, quality = 1, lesson = "start"}
+static var aircraft := ""          # aircraft id; survives scene reloads
+static var settings := {sens = 1.0, tod = 15.5, cyc = 1.0, wind = 3.0, sas = false, quality = 1, fps_cap = 60, lesson = "start"}
 
 var sim: Sim
 var heli: HeliBase
@@ -13,8 +13,10 @@ var sky_mat: ShaderMaterial
 var sun: DirectionalLight3D
 var moon_l: DirectionalLight3D
 var moon: MeshInstance3D
+const AIBridge = preload("res://scripts/ai_bridge.gd")
 var ui: UI
 var audio: SimAudio
+var ai_bridge: AIBridge
 var CTRL: Dictionary
 var LES: Dictionary
 var L := {k = "start", done = []}
@@ -43,17 +45,21 @@ func _ready() -> void:
 	if AUTO.has("air") and aircraft == "": aircraft = AUTO.air
 	ui = UI.new(); ui.main = self; add_child(ui)
 	if aircraft == "":
-		ui.show_start()
-		_build_scene("r44", true)
+		ui.show_start(AUTO.get("preview", "r44"))
+		_build_scene(AUTO.get("preview", "r44"), true)
+		if AUTO.has("shot"):
+			await get_tree().create_timer(float(AUTO.get("wait", "1.5"))).timeout
+			get_viewport().get_texture().get_image().save_png(AUTO.shot)
+			get_tree().quit()
 		return
 	_build_scene(aircraft, false)
 
-func _build_scene(a: String, preview: bool) -> void:
-	var mi8 := a == "mi8"
-	sim = Sim.new(mi8)
+func _build_scene(a: String, preview: bool, start_running := false) -> void:
+	var sp := AircraftDB.get_spec(a)
+	sim = Sim.new(sp.id)
 	sim.crashed.connect(func(m): if AUTO.has("autoplay"): print("CRASH: ", m, " euler ", Sim.euler_yxz(sim.q), " v ", sim.v)
 	)
-	sim.crashed.connect(func(m): ui.show_msg("💥 " + m + "\n[font_size=15]Backspace to reset[/font_size]"))
+	sim.crashed.connect(func(m): ui.show_msg("IMPACT: " + m + "\n[font_size=15]Press Backspace to reset[/font_size]"))
 	if world == null:
 		_env()
 		world = WorldBuilder.new().build(); add_child(world)
@@ -62,28 +68,43 @@ func _build_scene(a: String, preview: bool) -> void:
 		_traffic(world.get_meta("traffic")); _smoke(world.get_meta("smoke"))
 		grass = world.get_meta("grass") if world.has_meta("grass") else null
 		cam = Camera3D.new(); cam.near = .03; cam.far = 12000; cam.fov = 68; add_child(cam); cam.current = true
-	heli = Mi8.new(sim) if mi8 else R44.new(sim)
+	if heli:
+		remove_child(heli); heli.queue_free(); heli = null
+	if sp.id == "r44":
+		heli = R44.new(sim)
+	elif sp.id == "mi8":
+		heli = Mi8.new(sim)
+	else:
+		heli = GlbHeli.new(sim)
 	add_child(heli)
-	FWD = {y = -.06, p = -.12} if mi8 else {y = .1, p = -.13}; look = FWD.duplicate(); orb.d = 34.0 if mi8 else 16.0
+	FWD = sp.fwd.duplicate(); look = FWD.duplicate(); orb.d = float(sp.orb_d)
 	CTRL = Catalog.build(sim)
 	LES = Catalog.lessons(sim, func(): return ht)
 	TOD.h = settings.tod; TOD.speed = settings.cyc; wind_spd = settings.wind
 	_last_tod = -1.0; _last_cam_mode = -1
 	apply_quality(settings.quality)
 	if preview:
-		started = false; cam_mode = 2; orb = {a = .9, e = .18, d = 13.0}
+		started = false; cam_mode = 2; orb = {a = .85, e = .18, d = float(sp.orb_d) * 0.92}
 		sim.quick()
 		return
 	started = true; cam_mode = 0
 	audio = SimAudio.new(); audio.sim = sim; add_child(audio)
-	ui.build_game(mi8)
+	ai_bridge = AIBridge.new(); add_child(ai_bridge); ai_bridge.setup(self, sim, int(AUTO.get("ai-port", "5555")))
+	ui.build_game(sp.id)
 	reset()
+	if start_running: quick()
 	if AUTO.size(): _auto()
+
+func preview_aircraft(a: String) -> void:
+	if started: return
+	_build_scene(a, true)
 
 func _auto() -> void:
 	if AUTO.has("tod"): TOD.h = float(AUTO.tod); TOD.speed = 0
 	if AUTO.has("quick"): quick()
 	if AUTO.has("cam"): cam_mode = int(AUTO.cam)
+	if AUTO.has("lev"): sim.lev_scale = float(AUTO.lev)
+	if AUTO.has("wind"): wind_spd = float(AUTO.wind)
 	if AUTO.has("orb"):
 		var o: PackedStringArray = AUTO.orb.split(","); orb = {a = float(o[0]), e = float(o[1]), d = float(o[2])}
 	if AUTO.has("look"):
@@ -93,6 +114,13 @@ func _auto() -> void:
 	if AUTO.has("nomoon"): moon_l.queue_free(); moon_l = DirectionalLight3D.new()
 	if AUTO.has("hover"):
 		sim.p.y += 6.0
+	if AUTO.has("ai") and ai_bridge:
+		if AUTO.has("ai-pilot"): ai_bridge.set_pilot_by_key(AUTO["ai-pilot"])
+		ai_bridge.spawn_hover_10m(true)
+		ai_bridge.enabled = true
+		ai_bridge.show_hud(true)
+		if not AUTO.has("shot") and not AUTO.has("tour"):
+			return
 	if AUTO.has("autoplay"):
 		set_lesson(AUTO.get("lesson", "start")); Engine.time_scale = 1.0
 		return
@@ -108,13 +136,18 @@ func _auto() -> void:
 var cam_override = null
 func _tour(dir: String) -> void:
 	ui.visible = false; paused = true; settings.quality = int(AUTO.get("q", "2")); apply_quality(settings.quality)
-	var mi8 := sim.MI8; var d := 34.0 if mi8 else 14.0
-	var V := {ext = {cam = 0 + 2, orb = {a = .9, e = .2, d = d}}, rear = {cam = 2, orb = {a = 3.6, e = .35, d = d * 1.1}},
+	var d := float(sim.SPEC.orb_d)
+	var mi8 := sim.AIR == "mi8"
+	var V := {ext = {cam = 2, orb = {a = .85, e = .18, d = d}}, rear = {cam = 2, orb = {a = 3.55, e = .28, d = d * 1.05}},
+		front = {cam = 2, orb = {a = .18, e = .12, d = d * .92}}, side = {cam = 2, orb = {a = 1.57, e = .08, d = d * 1.05}},
 		cock = {cam = 0, look = FWD}, cockL = {cam = 0, look = {y = .75 if not mi8 else -.7, p = -.45}}, cockD = {cam = 0, look = {y = FWD.y, p = -.5}},
 		air = {pos = Vector3(110, 55, 150), at = Vector3(-10, 0, -40)}, town = {pos = Vector3(640, 140, -520), at = Vector3(1150, 0, 250)},
+		town_close = {pos = Vector3(1060, 26, -240), at = Vector3(1150, 14, -140)},
+		town_night = {pos = Vector3(1060, 26, -240), at = Vector3(1150, 14, -140), tod = 22.5},
+		cars = {pos = Vector3(53, 3.2, 37.5), at = Vector3(56, 0.9, 30.2)},
 		low = {pos = Vector3(-14, 2.0, 70), at = Vector3(-140, 2, 230)}, hills = {pos = Vector3(-500, 160, -700), at = Vector3(-1500, 60, -1700)},
-		close = {cam = 2, orb = {a = .55, e = .12, d = d * .5}}, closeL = {cam = 2, orb = {a = -1.9, e = .1, d = d * .5}}, top = {cam = 2, orb = {a = 1.2, e = .9, d = d * .7}},
-		night = {cam = 2, orb = {a = .9, e = .2, d = d}, tod = 22.5}, dusk = {pos = Vector3(-60, 30, 120), at = Vector3(0, 2, -40), tod = 19.6},
+		close = {cam = 2, orb = {a = .55, e = .12, d = d * .55}}, closeL = {cam = 2, orb = {a = -1.9, e = .1, d = d * .55}}, top = {cam = 2, orb = {a = 1.2, e = .9, d = d * .75}},
+		night = {cam = 2, orb = {a = .85, e = .18, d = d}, tod = 22.5}, dusk = {pos = Vector3(-60, 30, 120), at = Vector3(0, 2, -40), tod = 19.6},
 		river = {pos = Vector3(560, 40, -300), at = Vector3(700, -3, 300)}, plant = {pos = Vector3(950, 90, 300), at = Vector3(1200, 20, 700)}}
 	var tod0: float = TOD.h
 	var names: PackedStringArray = AUTO.get("views", "ext,rear,cock,cockL,air,town,low,hills,river,plant").split(",")
@@ -155,58 +188,79 @@ func _env() -> void:
 	moon_l = DirectionalLight3D.new(); moon_l.light_color = Color("8ea6ff"); moon_l.light_energy = 0; moon_l.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	moon_l.shadow_enabled = true; moon_l.shadow_opacity = .35; moon_l.directional_shadow_max_distance = 200; add_child(moon_l)
 	var mimg := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	var mrng := RandomNumberGenerator.new(); mrng.seed = 19
 	for y in 128:
 		for x in 128:
 			var d := Vector2(x - 64, y - 64).length() / 64.0
-			var c := Color(1, 1, .97, 1) if d < .22 else Color(.78, .82, 1, .35 * (1 - (d - .22) / .78))
-			if d < .22 and Vector2(x - 58, y - 60).length() < 4.5: c = Color(.75, .75, .7)
+			var c := Color(0, 0, 0, 0)
+			if d < .34:
+				var limb := sqrt(maxf(0.0, 1.0 - pow(d / .34, 2.0)))
+				var mare := 0.86 + 0.14 * sin(x * 0.11 + y * 0.07) * cos(x * 0.08 - y * 0.09)
+				var lum := (.72 + .28 * limb) * mare
+				c = Color(lum, lum * .99, lum * .94, smoothstep(.34, .31, d))
+			elif d < .95:
+				var glow := pow(1.0 - (d - .34) / .61, 2.6) * .22
+				c = Color(.76, .82, .98, glow)
 			mimg.set_pixel(x, y, c)
 	var mm := StandardMaterial3D.new(); mm.albedo_texture = Gfx.tex(mimg); mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; mm.disable_fog = true; mm.billboard_keep_scale = true; mm.albedo_color = Color(2.2, 2.2, 2.2, 1)
-	var q := QuadMesh.new(); q.size = Vector2(900, 900)
+	mm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; mm.disable_fog = true; mm.billboard_keep_scale = true; mm.albedo_color = Color(1.35, 1.35, 1.3, 1)
+	var q := QuadMesh.new(); q.size = Vector2(210, 210)
 	moon = MeshInstance3D.new(); moon.mesh = q; moon.material_override = mm; moon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(moon)
 
 func _stars() -> ImageTexture:
 	var img := Image.create(2048, 1024, false, Image.FORMAT_RGB8); img.fill(Color.BLACK)
 	var rng := RandomNumberGenerator.new(); rng.seed = 3
-	for i in 6000:
-		var x := rng.randi() % 2048; var y := rng.randi() % 512
-		var b := rng.randf_range(.25, 1.0) * (3.0 if rng.randf() < .03 else 1.0)
-		img.set_pixel(x, y, Color.from_hsv(.55 + rng.randf() * .15, .3, clampf(b, 0, 1)))
+	for i in 3200:
+		var x := rng.randi() % 2048; var y := rng.randi() % 500
+		var mag := pow(rng.randf(), 3.2)
+		var b := clampf(.14 + mag * .86, 0.0, 1.0)
+		var hue := .58 + rng.randf() * .12 if rng.randf() < .7 else .09 + rng.randf() * .05
+		img.set_pixel(x, y, Color.from_hsv(hue, .22, b))
 	return ImageTexture.create_from_image(img)
+
+func apply_fps_cap(cap: int) -> void:
+	settings.fps_cap = cap
+	if AUTO.has("bench"):
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		Engine.max_fps = 0
+		return
+	Engine.max_fps = cap
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if cap > 0 else DisplayServer.VSYNC_DISABLED)
 
 func apply_quality(qv: int) -> void:
 	settings.quality = qv
+	apply_fps_cap(settings.fps_cap)
 	var vp := get_viewport()
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X][qv]
 	vp.scaling_3d_scale = [.75, 1.0, 1.0][qv]
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if qv == 0 else Viewport.SCREEN_SPACE_AA_DISABLED
 	vp.use_debanding = qv > 0
-	sun.directional_shadow_max_distance = [150.0, 320.0, 500.0][qv]
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if qv == 0 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = [160.0, 280.0, 420.0][qv]
 	sun.directional_shadow_split_1 = .06; sun.directional_shadow_split_2 = .18; sun.directional_shadow_split_3 = .45
 	sun.directional_shadow_blend_splits = qv > 0
-	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][qv], true)
+	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 2048][qv], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][qv])
-	RenderingServer.positional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][qv])
-	# ambient occlusion in creases (medium+), bounced light & reflections (high, tuned for smooth frame times)
-	env.ssao_enabled = qv >= 1; env.ssao_radius = 1.2; env.ssao_intensity = 1.6; env.ssao_power = 1.4; env.ssao_detail = .6; env.ssao_light_affect = .1; env.ssao_ao_channel_affect = .4
-	RenderingServer.environment_set_ssao_quality([RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, RenderingServer.ENV_SSAO_QUALITY_MEDIUM][qv], true, .5, 2, 50, 300)
-	env.ssil_enabled = qv == 2; env.ssil_radius = 3.5; env.ssil_intensity = .75
-	env.ssr_enabled = qv == 2; env.ssr_max_steps = 24; env.ssr_fade_in = .2; env.ssr_fade_out = 2.0; env.ssr_depth_tolerance = .4
+	RenderingServer.positional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW][qv])
+	# Thermal-friendly post-processing: skip SSIL (heavy GPU load) and keep SSAO/SSR lean
+	env.ssao_enabled = qv >= 1; env.ssao_radius = 1.1; env.ssao_intensity = 1.35; env.ssao_power = 1.35; env.ssao_detail = .5; env.ssao_light_affect = .1; env.ssao_ao_channel_affect = .35
+	RenderingServer.environment_set_ssao_quality([RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, RenderingServer.ENV_SSAO_QUALITY_LOW][qv], true, .5, 2, 50, 260)
+	env.ssil_enabled = false
+	env.ssr_enabled = qv == 2; env.ssr_max_steps = 16; env.ssr_fade_in = .25; env.ssr_fade_out = 2.0; env.ssr_depth_tolerance = .4
 	env.glow_enabled = qv > 0
-	sky_mat.set_shader_parameter("exposure", .9)
+	sky_mat.set_shader_parameter("exposure", .92)
 	if world and world.has_meta("terrain_mat"):
 		(world.get_meta("terrain_mat") as ShaderMaterial).set_shader_parameter("detail_k", [.5, .8, 1.0][qv])
 	if grass:
-		var gr: float = [14.0, 24.0, 34.0][qv]
+		var gr: float = [12.0, 20.0, 28.0][qv]
 		var sp: float = (grass.material_override as ShaderMaterial).get_shader_parameter("spacing")
 		var n := mini(grass.multimesh.instance_count, int(PI * gr * gr / (sp * sp)))
 		grass.multimesh.visible_instance_count = n
 		(grass.material_override as ShaderMaterial).set_shader_parameter("radius", gr)
 	if world:
-		var near_end: float = [220.0, 380.0, 520.0][qv]
-		var far_end: float = [2500.0, 4500.0, 7000.0][qv]
-		var tree_sh := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if qv > 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var near_end: float = [180.0, 300.0, 440.0][qv]
+		var far_end: float = [2400.0, 4200.0, 6500.0][qv]
+		var tree_sh := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if qv == 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for n in world.get_tree().get_nodes_in_group("lod_near"):
 			var gi := n as GeometryInstance3D; gi.visibility_range_end = near_end; gi.cast_shadow = tree_sh
 		for n in world.get_tree().get_nodes_in_group("lod_far"):
@@ -216,17 +270,25 @@ func apply_quality(qv: int) -> void:
 func _traffic(lanes: Array) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 11
 	var cms := Gfx.car_meshes()
-	var paint := Gfx.mat(Color.WHITE, .22, .35); paint.clearcoat_enabled = true; paint.clearcoat = .6
+	var paint := Gfx.mat(Color.WHITE, .24, .35); paint.clearcoat_enabled = true; paint.clearcoat = .65
+	var rim := Gfx.mat(Color("b8bec6"), .28, .85)
+	var hl := Gfx.unshaded(Color("fff0cc"), 1.0); night_lights.append([hl, Color("fff0cc")])
+	var tl := Gfx.unshaded(Color("ff2218"), 0.9); night_lights.append([tl, Color("ff2218")])
 	for i in 22:
 		var P: Array = lanes[i % 4]; var L := 0.0
 		for k in range(1, P.size()): L += P[k].distance_to(P[k - 1])
 		traffic_cars.append({P = P, L = L, u = rng.randf(), v = (6 + rng.randf() * 6) * (1 if rng.randf() < .5 else -1), c = WorldBuilder.CARC[rng.randi() % 9]})
-	for part in [[cms[0], paint, true], [cms[1], Gfx.mat(Color("101418"), .06, .4), false], [cms[2], Gfx.mat(Color("1a1b1d"), .8, .1), false]]:
+	for part in [[cms[0], paint, true, true], [cms[1], Gfx.mat(Color("121820"), .05, .45), false, false],
+			[cms[2], Gfx.mat(Color("181a1d"), .85, .1), false, false], [cms[3], rim, false, false],
+			[cms[4], hl, false, false], [cms[5], tl, false, false]]:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = part[2]; mm.mesh = part[0]; mm.instance_count = 22
 		if part[2]:
 			for i in 22: mm.set_instance_color(i, traffic_cars[i].c)
 			part[1].vertex_color_use_as_albedo = true
-		var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = part[1]; world.add_child(o); traffic_mm.append(mm)
+		var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = part[1]
+		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if part[3] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		o.visibility_range_end = 1600
+		world.add_child(o); traffic_mm.append(mm)
 
 func _upd_traffic(dt: float) -> void:
 	for i in traffic_cars.size():
@@ -244,16 +306,18 @@ func _upd_traffic(dt: float) -> void:
 ## the grass patch follows the camera in whole grid steps; the rotor downwash flattens it
 func _upd_grass() -> void:
 	if not grass: return
+	var c := cam.global_position
+	var vis := c.y - U.ground_h(c.x, c.z) < 160.0
+	grass.visible = vis
+	if not vis: return
 	var gm := grass.material_override as ShaderMaterial
 	var sp: float = gm.get_shader_parameter("spacing")
-	var c := cam.global_position
 	grass.global_position = Vector3(roundf(c.x / sp) * sp, 0, roundf(c.z / sp) * sp)
-	grass.visible = c.y - U.ground_h(c.x, c.z) < 260
 	var rr := sim.Om / sim.Om0
 	var tk := clampf(sim.T / (sim.MASS * 9.81), 0, 1.4) if sim.T else 0.0
-	gm.set_shader_parameter("rotor_pos", sim.p + sim.q * Vector3(0, 2.55 if sim.MI8 else 1.97, 0))
+	gm.set_shader_parameter("rotor_pos", sim.p + sim.q * sim.HUB)
 	gm.set_shader_parameter("rotor_r", sim.R)
-	gm.set_shader_parameter("rotor_k", U.sstep(.2, .9, rr) * (.35 + .65 * tk) * (1.4 if sim.MI8 else 1.0))
+	gm.set_shader_parameter("rotor_k", U.sstep(.2, .9, rr) * (.35 + .65 * tk) * clampf(sim.R / 5.0, .8, 1.6))
 	gm.set_shader_parameter("wind_v", sim.wind)
 
 func _smoke(src: Array) -> void:
@@ -276,14 +340,12 @@ func _smoke(src: Array) -> void:
 # ------------------------------------------------------------------ day / night (latitude 50° N, early summer)
 func tod_update(dt: float, t: float) -> void:
 	TOD.h = fposmod(TOD.h + dt * TOD.speed / 60.0, 24.0)
-	# Throttle cloud_time (~15 Hz) so Sky incremental radiance cubemap doesn't re-bake every single frame
-	if t - _last_cloud_t >= .066 or _last_cloud_t < 0.0:
-		_last_cloud_t = t
-		sky_mat.set_shader_parameter("cloud_time", t)
-	if _last_tod >= 0.0 and absf(TOD.h - _last_tod) < .002:
+	# Visible clouds animate via built-in TIME in sky.gdshader; only touch sky uniforms when TOD moves significantly
+	if _last_tod >= 0.0 and absf(TOD.h - _last_tod) < .004:
 		moon.position = cam.global_position + moon_dir * 7000
 		return
 	_last_tod = TOD.h
+	sky_mat.set_shader_parameter("cloud_time", t)
 	var H: float = (TOD.h - 12) / 12 * PI; var cd := cos(DEC); var sd := sin(DEC)
 	sun_dir = Vector3(-cd * sin(H), sd * sin(LAT) + cd * cos(LAT) * cos(H), -(sd * cos(LAT) - cd * sin(LAT) * cos(H))).normalized()
 	moon_dir = Vector3(-sun_dir.x * .9 + .25, absf(sun_dir.y) * .8 + .15, -sun_dir.z * .9).normalized()
@@ -294,15 +356,15 @@ func tod_update(dt: float, t: float) -> void:
 	sun.basis = Basis.looking_at(-sun_dir, Vector3.UP if absf(sun_dir.y) < .99 else Vector3.FORWARD)
 	sun.light_color = Color("ffc896").lerp(Color("fff4e6"), U.sstep(.03, .4, y))
 	sun.light_energy = SUN_MAX * U.sstep(-.03, .15, y) * (.6 + .4 * U.sstep(.08, .45, y))
-	# long low-sun shadows fade out instead of blacking out half the airfield
+	sun.visible = sun.light_energy > 0.005
 	sun.shadow_opacity = SUN_SHADOW * U.sstep(-.02, .14, y)
 	sun.shadow_enabled = y > -.03
 	moon_l.basis = Basis.looking_at(-moon_dir, Vector3.UP)
-	moon_l.light_energy = .25 * night; moon_l.shadow_enabled = y <= -.03 and night > .1
+	moon_l.light_energy = .22 * night; moon_l.visible = moon_l.light_energy > 0.005; moon_l.shadow_enabled = y <= -.03 and night > .15
 	light_dir = sun_dir if y > -.03 else moon_dir
-	env.ambient_light_energy = .4 + .42 * day; env.ambient_light_color = Color("1c2436").lerp(Color("c4ccd6"), day)
+	env.ambient_light_energy = .36 + .44 * day; env.ambient_light_color = Color("161e2e").lerp(Color("c4ccd6"), day)
 	env.fog_light_color = Color("070b16").lerp(Color("b9cadb"), day).lerp(Color("d8a27a"), lowK * up * .3)
-	env.tonemap_exposure = 1.0 + .5 * (1 - day)
+	env.tonemap_exposure = 1.0 + .35 * (1 - day)
 	cloud_col = Color(.05, .06, .09).lerp(Color(1, 1, 1), day).lerp(Color(1, .62, .45), lowK * up * .35)
 	var sc := sun.light_color * sun.light_energy * 1.6
 	sky_mat.set_shader_parameter("cloud_lit", Vector3(sc.r, sc.g, sc.b) + Vector3(.03, .04, .07) * night)
@@ -312,10 +374,10 @@ func tod_update(dt: float, t: float) -> void:
 	(moon.material_override as StandardMaterial3D).albedo_color.a = 1 - day
 	var nk := 1 - U.sstep(-.02, .12, y)
 	for l in night_lights:
-		var m: StandardMaterial3D = l[0]; m.emission_energy_multiplier = .3 + 7 * nk; m.albedo_color = (l[1] as Color) * (.3 + .7 * nk)
+		var m: StandardMaterial3D = l[0]; m.emission_energy_multiplier = .3 + 5.5 * nk; m.albedo_color = (l[1] as Color) * (.3 + .7 * nk)
 	for w in night_windows: (w[0] as StandardMaterial3D).emission_energy_multiplier = w[1] * nk
-	flood.light_energy = 6.0 * nk
-	env.glow_intensity = .3 + .5 * nk
+	flood.light_energy = 5.0 * nk; flood.visible = nk > 0.02
+	env.glow_intensity = .25 + .22 * nk
 	for s in smoke:
 		var g: Gradient = s.color_ramp; var cc := Color(.82, .82, .82) * cloud_col
 		for i in g.get_point_count():
@@ -379,7 +441,23 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_X: sim.C.ped = 0.0
 			KEY_M: ui.toggle_manual()
 			KEY_N: TOD.h = fmod(TOD.h + 1, 24.0)
+			KEY_F:
+				if e.shift_pressed:
+					use_control("dome", false)
+				else:
+					use_control("ldg", false)
 			KEY_H: ui.toggle_panels()
+			KEY_F1: ui.toggle_help()
+			KEY_I:
+				if ai_bridge and not ui.typing(): ai_bridge.toggle_ai()
+			KEY_TAB:
+				if ai_bridge and not ui.typing(): ai_bridge.cycle_pilot()
+			KEY_O:
+				if ai_bridge and not ui.typing(): ai_bridge.set_target_here()
+			KEY_K:
+				if ai_bridge and not ui.typing(): ai_bridge.spawn_hover_10m(true)
+			KEY_L:
+				if ai_bridge and not ui.typing(): ai_bridge.toggle_lev_scale()
 			KEY_ESCAPE:
 				if ui.manual_open(): ui.toggle_manual()
 				else: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -462,6 +540,7 @@ func _process(delta: float) -> void:
 	if not sim: return
 	if started:
 		input_step(dt)
+		if ai_bridge: ai_bridge.step_control(dt, t)
 		if AUTO.has("autoplay"): _autopilot(dt)
 		var g := wind_spd * ((1 + .2 * sin(t * .31) * sin(t * .83)) if wind_spd > 5 else 1.0)   # slow, gentle gusts
 		sim.wind = Vector3(.866 * g, 0, .5 * g)
@@ -470,6 +549,8 @@ func _process(delta: float) -> void:
 			for i in n: sim.step(dt / n)
 			if sim.S.get("running", false) and sim.S.oilP > 20: sim.S.hobbs += dt / 3600
 		ht = ht + dt if (sim.agl > .3 and sim.agl < 3 and sim.v.length() < 1.2 and not sim.touch) else 0.0
+	if not started:
+		orb.a += dt * 0.14   # gentle hangar showcase orbit on the sunlit apron
 	heli.position = sim.p; heli.quaternion = sim.q
 	heli.animate(dt, t)
 	# camera
@@ -481,7 +562,7 @@ func _process(delta: float) -> void:
 		var e := Sim.euler_yxz(sim.q)
 		var yaw: float = e.y + (look.y - FWD.y) * 1.5 if cam_mode == 1 else orb.a
 		var el: float = .3 if cam_mode == 1 else orb.e
-		var dd: float = (32.0 if sim.MI8 else 17.0) if cam_mode == 1 else orb.d
+		var dd: float = float(sim.SPEC.chase_d) if cam_mode == 1 else orb.d
 		var tp := Vector3(sin(yaw) * cos(el) * dd, sin(el) * dd + 1, cos(yaw) * cos(el) * dd) + sim.p
 		tp.y = maxf(tp.y, U.ground_h(tp.x, tp.z) + .5)
 		cam.position = cam.position.lerp(tp, .08) if cam_mode == 1 else tp
@@ -498,7 +579,7 @@ func _process(delta: float) -> void:
 	sock_arm.rotation = Vector3(-PI / 2 * (1 - U.sstep(0, 7, ws)) * .85, atan2(sim.wind.x, sim.wind.z), 0)
 	_upd_traffic(dt)
 	_upd_grass()
-	if t - _panels_t > .05 or cam_mode != _last_cam_mode:
+	if t - _panels_t > .067 or cam_mode != _last_cam_mode:
 		if cam_mode == 0 or _last_cam_mode < 0:
 			_panels_t = t
 			heli.redraw_panels()
@@ -514,22 +595,24 @@ func _process(delta: float) -> void:
 				if id != hover: ui.show_tip(get_viewport().get_visible_rect().size / 2, id)
 			ui.refresh_tip()
 
-func switch_aircraft(a: String) -> void:
+func switch_aircraft(a: String, start_running := false) -> void:
 	aircraft = a
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	paused = false; ht = 0.0; hover = ""; keys.clear(); drag = null; fov = 68.0
 	if audio:
 		remove_child(audio); audio.queue_free(); audio = null
+	if ai_bridge:
+		remove_child(ai_bridge); ai_bridge.queue_free(); ai_bridge = null
 	if heli:
 		remove_child(heli); heli.queue_free(); heli = null
 	if ui:
 		remove_child(ui); ui.queue_free()
 	ui = UI.new(); ui.main = self; add_child(ui)
 	if a == "":
-		ui.show_start()
+		ui.show_start("r44")
 		_build_scene("r44", true)
 	else:
-		_build_scene(a, false)
+		_build_scene(a, false, start_running)
 
 # ------------------------------------------------------------------ test autopilot: flies the current lesson through the real controls
 var _ap_low := 0.0; var _ap_trim := 0.0; var _ap_t := 0.0; var _ap_last := -1; var _ap_clock := 0.0; var _ap_log := 0.0

@@ -17,11 +17,12 @@ static func build(sim: Sim) -> Dictionary:
 		var src: Dictionary = T.ctrl
 		for id in src: out[id] = {n = src[id].n, d = src[id].d}
 		for id in T.ga: if not out.has(id): out[id] = {n = T.ga[id].n, d = T.ga[id].d}
+		out["dome"] = {n = "Cockpit Dome Light", d = "Interior cockpit flood/dome light for illuminating instruments, consoles, and switches at night."}
 		var tg := func(k: String): return func(_b := false): S[k] = not S[k]
-		for k in ["batt", "alt", "avion", "gov", "strobe", "nav", "ldg", "clutch", "mix", "fuelV", "rbrake"]: out[k].a = tg.call(k)
+		for k in ["batt", "alt", "avion", "gov", "strobe", "nav", "ldg", "dome", "clutch", "mix", "fuelV", "rbrake"]: out[k].a = tg.call(k)
 		out.carb.a = func(_b := false): S.carb = fmod(S.carb + .5, 1.5)
 		var g := {batt = func(): return OO(sim.S.batt), alt = func(): return OO(sim.S.alt), avion = func(): return OO(sim.S.avion), gov = func(): return OO(sim.S.gov),
-			strobe = func(): return OO(sim.S.strobe), nav = func(): return OO(sim.S.nav), ldg = func(): return OO(sim.S.ldg),
+			strobe = func(): return OO(sim.S.strobe), nav = func(): return OO(sim.S.nav), ldg = func(): return OO(sim.S.ldg), dome = func(): return OO(sim.S.dome),
 			clutch = func(): return "ENGAGE" if sim.S.clutch else "DISENGAGE", key = func(): return ["OFF", "R", "L", "BOTH", "START"][sim.S.key],
 			mix = func(): return "RICH" if sim.S.mix else "CUT-OFF", carb = func(): return ["COLD", "HALF", "FULL HOT"][int(sim.S.carb * 2)],
 			fuelV = func(): return OO(sim.S.fuelV), rbrake = func(): return "APPLIED" if sim.S.rbrake else "RELEASED",
@@ -36,8 +37,9 @@ static func build(sim: Sim) -> Dictionary:
 		for id in T.g8names:
 			var base: String = id.trim_suffix("2")
 			if not out.has(id): out[id] = {n = T.g8names[id], d = T.guide8.get(base, "")}
+		out["dome"] = {n = "Cockpit Dome Light", d = "Interior cockpit flood/dome light for illuminating instruments, consoles, and switches at night."}
 		var tg := func(k: String): return func(_b := false): S[k] = not S[k]
-		for k in ["batt", "nav", "ldg", "rbrake"]: out[k].a = tg.call(k)
+		for k in ["batt", "nav", "ldg", "dome", "rbrake"]: out[k].a = tg.call(k)
 		out.mgenL.a = tg.call("genL"); out.mgenR.a = tg.call("genR"); out.mhyd.a = tg.call("hyd"); out.mbeacon.a = tg.call("beacon"); out.msvc.a = tg.call("svc"); out.mpbrake.a = tg.call("pbrake")
 		out.mpL.a = func(_b := false): var v: bool = not (S.pL and S.pR); S.pL = v; S.pR = v
 		out.mfcL.a = func(_b := false): S.fcock[0] = not S.fcock[0]
@@ -54,7 +56,7 @@ static func build(sim: Sim) -> Dictionary:
 		var cn := ["STOP", "IDLE", "AUTO"]
 		var g := {batt = func(): return OO(sim.S.batt), mgenL = func(): return OO(sim.S.genL), mgenR = func(): return OO(sim.S.genR),
 			mhyd = func(): return "%s · main %d / backup %d kgf/cm²" % [OO(sim.S.hyd), int(sim.S.hydP), int(sim.S.hydB)], nav = func(): return OO(sim.S.nav),
-			mbeacon = func(): return OO(sim.S.beacon), ldg = func(): return OO(sim.S.ldg), msvc = func(): return OO(sim.S.svc), mpL = func(): return OO(sim.S.pL and sim.S.pR),
+			mbeacon = func(): return OO(sim.S.beacon), ldg = func(): return OO(sim.S.ldg), dome = func(): return OO(sim.S.dome), msvc = func(): return OO(sim.S.svc), mpL = func(): return OO(sim.S.pL and sim.S.pR),
 			mfcL = func(): return "OPEN" if sim.S.fcock[0] else "CLOSED", mfcR = func(): return "OPEN" if sim.S.fcock[1] else "CLOSED",
 			mapuS = func(): return "APU running" if sim.S.apu.on else ("starting… %d %%" % int(sim.S.apu.n) if sim.S.apu.start else "off"),
 			mapuX = func(): return "running" if sim.S.apu.on else "off", msel = func(): return "engine %d" % (sim.S.sel + 1),
@@ -69,6 +71,27 @@ static func build(sim: Sim) -> Dictionary:
 static func lessons(sim: Sim, ht: Callable) -> Dictionary:
 	var S := sim.S; var C := sim.C
 	var re := func() -> float: return sim.We / sim.Om0
+	if sim.MI8 and sim.N_ENG == 1:
+		return {start = [
+			["rbrake", "Rotor brake — RELEASE", func(): return not S.rbrake],
+			["batt", "Battery — ON", func(): return S.batt],
+			["msvc", "Fuel boost pump — ON", func(): return S.svc],
+			["mfcL", "Fuel shutoff valve — OPEN", func(): return S.fcock[0]],
+			["mcondL", "Condition lever — IDLE", func(): return S.cond[0] >= 1],
+			["mstart", "ENGINE START — spool turbine to ground idle (Ng > 64 %)", func(): return S.eng[0].running and S.eng[0].ng > 64],
+			["mhyd", "Hydraulics — ON", func(): return S.hyd and S.hydP > 40],
+			["mcondL", "Condition lever — FLIGHT / AUTO", func(): return S.cond[0] == 2],
+			["twist", "Throttle grip — OPEN (T): rotor accelerates to 100 %", func(): return sim.Om / sim.Om0 > .96],
+			["coll", "Collective — raise slowly (W) to a 1–3 m hover", func(): return sim.agl > .6 and sim.agl < 3.5],
+			["cyc", "Hold a stable hover for 5 s", func(): return ht.call() > 5]],
+			shut = [
+			["coll", "Collective — full down", func(): return C.coll < .02],
+			["twist", "Throttle grip — IDLE (G)", func(): return S.twist < .05],
+			["mcondL", "Condition lever — CUT-OFF", func(): return S.cond[0] == 0],
+			["rbrake", "Rotor brake — apply below 30 % Nr", func(): return S.rbrake and sim.Om / sim.Om0 < .3],
+			["mfcL", "Fuel valve — CLOSE", func(): return not S.fcock[0]],
+			["batt", "Battery — OFF", func(): return not S.batt]],
+			free = [["cyc", "Free flight — " + sim.SPEC.name, func(): return false]]}
 	if sim.MI8:
 		return {start = [
 			["rbrake", "Rotor brake — RELEASE (red lever, overhead)", func(): return not S.rbrake], ["batt", "Batteries — ON (overhead)", func(): return S.batt], ["mbeacon", "Beacon — ON (overhead)", func(): return S.beacon],
