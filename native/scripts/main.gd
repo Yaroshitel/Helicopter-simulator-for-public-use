@@ -45,17 +45,21 @@ func _ready() -> void:
 	if AUTO.has("air") and aircraft == "": aircraft = AUTO.air
 	ui = UI.new(); ui.main = self; add_child(ui)
 	if aircraft == "":
-		ui.show_start()
-		_build_scene("r44", true)
+		ui.show_start(AUTO.get("preview", "r44"))
+		_build_scene(AUTO.get("preview", "r44"), true)
+		if AUTO.has("shot"):
+			await get_tree().create_timer(float(AUTO.get("wait", "1.5"))).timeout
+			get_viewport().get_texture().get_image().save_png(AUTO.shot)
+			get_tree().quit()
 		return
 	_build_scene(aircraft, false)
 
-func _build_scene(a: String, preview: bool) -> void:
-	var mi8 := a == "mi8"
-	sim = Sim.new(mi8)
+func _build_scene(a: String, preview: bool, start_running := false) -> void:
+	var sp := AircraftDB.get_spec(a)
+	sim = Sim.new(sp.id)
 	sim.crashed.connect(func(m): if AUTO.has("autoplay"): print("CRASH: ", m, " euler ", Sim.euler_yxz(sim.q), " v ", sim.v)
 	)
-	sim.crashed.connect(func(m): ui.show_msg("💥 " + m + "\n[font_size=15]Backspace to reset[/font_size]"))
+	sim.crashed.connect(func(m): ui.show_msg("IMPACT: " + m + "\n[font_size=15]Press Backspace to reset[/font_size]"))
 	if world == null:
 		_env()
 		world = WorldBuilder.new().build(); add_child(world)
@@ -64,24 +68,36 @@ func _build_scene(a: String, preview: bool) -> void:
 		_traffic(world.get_meta("traffic")); _smoke(world.get_meta("smoke"))
 		grass = world.get_meta("grass") if world.has_meta("grass") else null
 		cam = Camera3D.new(); cam.near = .03; cam.far = 12000; cam.fov = 68; add_child(cam); cam.current = true
-	heli = Mi8.new(sim) if mi8 else R44.new(sim)
+	if heli:
+		remove_child(heli); heli.queue_free(); heli = null
+	if sp.id == "r44":
+		heli = R44.new(sim)
+	elif sp.id == "mi8":
+		heli = Mi8.new(sim)
+	else:
+		heli = GlbHeli.new(sim)
 	add_child(heli)
-	FWD = {y = -.06, p = -.12} if mi8 else {y = .1, p = -.13}; look = FWD.duplicate(); orb.d = 34.0 if mi8 else 16.0
+	FWD = sp.fwd.duplicate(); look = FWD.duplicate(); orb.d = float(sp.orb_d)
 	CTRL = Catalog.build(sim)
 	LES = Catalog.lessons(sim, func(): return ht)
 	TOD.h = settings.tod; TOD.speed = settings.cyc; wind_spd = settings.wind
 	_last_tod = -1.0; _last_cam_mode = -1
 	apply_quality(settings.quality)
 	if preview:
-		started = false; cam_mode = 2; orb = {a = .9, e = .18, d = 13.0}
+		started = false; cam_mode = 2; orb = {a = .85, e = .18, d = float(sp.orb_d) * 0.92}
 		sim.quick()
 		return
 	started = true; cam_mode = 0
 	audio = SimAudio.new(); audio.sim = sim; add_child(audio)
 	ai_bridge = AIBridge.new(); add_child(ai_bridge); ai_bridge.setup(self, sim, int(AUTO.get("ai-port", "5555")))
-	ui.build_game(mi8)
+	ui.build_game(sp.id)
 	reset()
+	if start_running: quick()
 	if AUTO.size(): _auto()
+
+func preview_aircraft(a: String) -> void:
+	if started: return
+	_build_scene(a, true)
 
 func _auto() -> void:
 	if AUTO.has("tod"): TOD.h = float(AUTO.tod); TOD.speed = 0
@@ -120,7 +136,8 @@ func _auto() -> void:
 var cam_override = null
 func _tour(dir: String) -> void:
 	ui.visible = false; paused = true; settings.quality = int(AUTO.get("q", "2")); apply_quality(settings.quality)
-	var mi8 := sim.MI8; var d := 34.0 if mi8 else 14.0
+	var d := float(sim.SPEC.orb_d)
+	var mi8 := sim.AIR == "mi8"
 	var V := {ext = {cam = 2, orb = {a = .85, e = .18, d = d}}, rear = {cam = 2, orb = {a = 3.55, e = .28, d = d * 1.05}},
 		front = {cam = 2, orb = {a = .18, e = .12, d = d * .92}}, side = {cam = 2, orb = {a = 1.57, e = .08, d = d * 1.05}},
 		cock = {cam = 0, look = FWD}, cockL = {cam = 0, look = {y = .75 if not mi8 else -.7, p = -.45}}, cockD = {cam = 0, look = {y = FWD.y, p = -.5}},
@@ -425,6 +442,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_M: ui.toggle_manual()
 			KEY_N: TOD.h = fmod(TOD.h + 1, 24.0)
 			KEY_H: ui.toggle_panels()
+			KEY_F1: ui.toggle_help()
 			KEY_I:
 				if ai_bridge and not ui.typing(): ai_bridge.toggle_ai()
 			KEY_TAB:
@@ -526,6 +544,8 @@ func _process(delta: float) -> void:
 			for i in n: sim.step(dt / n)
 			if sim.S.get("running", false) and sim.S.oilP > 20: sim.S.hobbs += dt / 3600
 		ht = ht + dt if (sim.agl > .3 and sim.agl < 3 and sim.v.length() < 1.2 and not sim.touch) else 0.0
+	if not started:
+		orb.a += dt * 0.14   # gentle hangar showcase orbit on the sunlit apron
 	heli.position = sim.p; heli.quaternion = sim.q
 	heli.animate(dt, t)
 	# camera
@@ -537,7 +557,7 @@ func _process(delta: float) -> void:
 		var e := Sim.euler_yxz(sim.q)
 		var yaw: float = e.y + (look.y - FWD.y) * 1.5 if cam_mode == 1 else orb.a
 		var el: float = .3 if cam_mode == 1 else orb.e
-		var dd: float = (32.0 if sim.MI8 else 17.0) if cam_mode == 1 else orb.d
+		var dd: float = float(sim.SPEC.chase_d) if cam_mode == 1 else orb.d
 		var tp := Vector3(sin(yaw) * cos(el) * dd, sin(el) * dd + 1, cos(yaw) * cos(el) * dd) + sim.p
 		tp.y = maxf(tp.y, U.ground_h(tp.x, tp.z) + .5)
 		cam.position = cam.position.lerp(tp, .08) if cam_mode == 1 else tp
@@ -554,7 +574,7 @@ func _process(delta: float) -> void:
 	sock_arm.rotation = Vector3(-PI / 2 * (1 - U.sstep(0, 7, ws)) * .85, atan2(sim.wind.x, sim.wind.z), 0)
 	_upd_traffic(dt)
 	_upd_grass()
-	if t - _panels_t > .05 or cam_mode != _last_cam_mode:
+	if t - _panels_t > .067 or cam_mode != _last_cam_mode:
 		if cam_mode == 0 or _last_cam_mode < 0:
 			_panels_t = t
 			heli.redraw_panels()
@@ -570,7 +590,7 @@ func _process(delta: float) -> void:
 				if id != hover: ui.show_tip(get_viewport().get_visible_rect().size / 2, id)
 			ui.refresh_tip()
 
-func switch_aircraft(a: String) -> void:
+func switch_aircraft(a: String, start_running := false) -> void:
 	aircraft = a
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	paused = false; ht = 0.0; hover = ""; keys.clear(); drag = null; fov = 68.0
@@ -584,10 +604,10 @@ func switch_aircraft(a: String) -> void:
 		remove_child(ui); ui.queue_free()
 	ui = UI.new(); ui.main = self; add_child(ui)
 	if a == "":
-		ui.show_start()
+		ui.show_start("r44")
 		_build_scene("r44", true)
 	else:
-		_build_scene(a, false)
+		_build_scene(a, false, start_running)
 
 # ------------------------------------------------------------------ test autopilot: flies the current lesson through the real controls
 var _ap_low := 0.0; var _ap_trim := 0.0; var _ap_t := 0.0; var _ap_last := -1; var _ap_clock := 0.0; var _ap_log := 0.0

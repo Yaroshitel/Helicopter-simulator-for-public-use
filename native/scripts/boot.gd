@@ -137,7 +137,8 @@ func _fail(msg: String) -> void:
 ## start the best available game: relaunch onto a downloaded build, or run what is loaded now
 func proceed() -> void:
 	_clear_buttons()
-	if not from_pack and FileAccess.file_exists(DIR + "game.pck") and st.get("engine", "") == engine_ver() and int(st.get("build", -1)) > int(me.build):
+	var allow_pack := not OS.has_feature("editor") and (int(me.build) > 0 or OS.get_environment("HELISIM_UPDATE_URL") != "")
+	if allow_pack and not from_pack and FileAccess.file_exists(DIR + "game.pck") and st.get("engine", "") == engine_ver() and int(st.get("build", -1)) > int(me.build):
 		var tries := int(st.get("tries", 0))
 		if tries < 2:   # if the downloaded build fails to start twice, fall back to the built-in one
 			st.tries = tries + 1; save_state()

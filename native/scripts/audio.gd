@@ -10,22 +10,23 @@ var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	rng.seed = 5
-	var mi8 := sim.MI8
+	var spec: Dictionary = sim.SPEC
+	var au: Dictionary = spec.audio
+	var turb: bool = sim.IS_TURBINE
 	out_bus = _bus("HeliOut", "Master")
 	var lp := AudioEffectLowPassFilter.new(); lp.cutoff_hz = 3000; AudioServer.add_bus_effect(out_bus, lp)
 	var cp := AudioEffectCompressor.new(); AudioServer.add_bus_effect(out_bus, cp)
 	AudioServer.set_bus_volume_db(out_bus, linear_to_db(.9))
 	var rnd := func() -> float: return rng.randf() * 2 - 1
-	# main rotor: 2 blades × 408 rpm = 13.6 Hz "whop" (Mi-8: 5 × 192 rpm = 16 Hz)
-	var f_rot := 16.0 if mi8 else 13.6; var hz := 30.0 if mi8 else 48.0; var dk := 16.0 if mi8 else 28.0
+	var f_rot: float = au.f_rot; var hz: float = au.hz; var dk: float = au.dk
 	_voice("rot", _loop(f_rot, 20, func(t, k): return sin(TAU * hz * t) * exp(-t * dk) * .9 + sin(TAU * 95 * t) * exp(-t * 45) * .5 + rnd.call() * exp(-t * 160) * .55,
 		func(k): return .85 + rng.randf() * .3, func(t, u): return rnd.call() * .06 * (.6 + .4 * cos(TAU * u * 20))), "low", 900)
 	_voice("slap", _loop(f_rot, 20, func(t, k): return rnd.call() * exp(-t * 420) + sin(TAU * 260 * t) * exp(-t * 120) * .6), "high", 300)
-	# Lycoming O-540: 6 cylinders at 2718 rpm → 136 firings/s, uneven per cylinder for the piston growl
 	var cylA := [1.0, .86, .95, .78, 1.05, .9]
-	_voice("eng", _loop(136, 48, func(t, k): return (sin(TAU * 70 * t) * .7 + rnd.call() * .8) * exp(-t * 230) + sin(TAU * 230 * t) * exp(-t * 400) * .3,
-		func(k): return cylA[k % 6] * (.9 + rng.randf() * .2), func(t, u): return sin(TAU * 22.6 * t) * .25), "low", 600)
-	_voice("tr", _loop(56.2 if mi8 else 80.9, 40, func(t, k): return rnd.call() * exp(-t * 900) + sin(TAU * 240 * t) * exp(-t * 300) * .5), "band", 400, .5)
+	var ncyl: int = maxi(4, int(au.cyls))
+	_voice("eng", _loop(136.0 if ncyl >= 6 else 92.0, 48, func(t, k): return (sin(TAU * 70 * t) * .7 + rnd.call() * .8) * exp(-t * 230) + sin(TAU * 230 * t) * exp(-t * 400) * .3,
+		func(k): return cylA[k % ncyl] * (.9 + rng.randf() * .2), func(t, u): return sin(TAU * 22.6 * t) * .25), "low", 600)
+	_voice("tr", _loop(float(au.tr_f), 40, func(t, k): return rnd.call() * exp(-t * 900) + sin(TAU * (320.0 if spec.fenestron else 240.0) * t) * exp(-t * 300) * .5), "band", 650 if spec.fenestron else 400, .5)
 	var noise := _noise()
 	_voice("xh", noise, "band", 90, .6)
 	_voice("wind", noise, "low", 300)
@@ -33,7 +34,7 @@ func _ready() -> void:
 	_voice("st", _tone("saw", 120), "low", 1200)
 	_voice("cl", _tone("sq", 180), "low", 800)
 	_voice("horn", _tone("sq", 750), "band", 1500, 1.0)
-	if mi8:
+	if turb:
 		for i in 2:
 			_voice("w1_%d" % i, _tone("sin", 3000), "", 0); _voice("w2_%d" % i, _tone("sin", 5200), "", 0); _voice("tn_%d" % i, noise, "band", 600, .6)
 		_voice("apu", _tone("sin", 6000), "", 0); _voice("apun", noise, "band", 1800, .8); _voice("hiss", noise, "high", 2500)
@@ -143,13 +144,13 @@ func update(inside: bool, dist: float) -> void:
 	_sv("horn", .07 if (S.low and rr > .1) else 0.0, 1.0, .8)
 	var lp := AudioServer.get_bus_effect(out_bus, 0) as AudioEffectLowPassFilter
 	lp.cutoff_hz += ((2600.0 if inside else 16000.0) - lp.cutoff_hz) * .15
-	if F.MI8:
+	if F.IS_TURBINE:
 		var k := 1.0 if inside else att
-		for i in 2:
+		for i in F.N_ENG:
 			var E: Dictionary = S.eng[i]; var n: float = E.ng / 100
 			var wg := (.01 + .03 * n * n if E.ng > 3 else 0.0) * k
 			_sv("w1_%d" % i, wg, (60 + 3200 * n) / 3000); _sv("w2_%d" % i, wg, (90 + 5400 * n) / 5200)
-			_cut("tn_%d" % i, 200 + 700 * n); _sv("tn_%d" % i, ((.05 + .25 * E.p / 1.45e6) if E.running else (.03 * n if E.ng > 3 else 0.0)) * k, 1.0)
+			_cut("tn_%d" % i, 200 + 700 * n); _sv("tn_%d" % i, ((.05 + .25 * E.p / maxf(F.P_ENG, 1.0)) if E.running else (.03 * n if E.ng > 3 else 0.0)) * k, 1.0)
 		var a: float = S.apu.n / 100
 		_sv("apu", .02 * k if a > .02 else 0.0, (200 + 6500 * a) / 6000); _sv("apun", a * .08 * k, 1.0)
-		_sv("hiss", .06 * k if (S.eng[0].start or S.eng[1].start) else 0.0, 1.0)
+		_sv("hiss", .06 * k if (S.eng[0].start or (F.N_ENG > 1 and S.eng[1].start)) else 0.0, 1.0)

@@ -4,13 +4,20 @@ class_name Sim extends RefCounted
 
 signal crashed(msg: String)
 
-var MI8 := false
+var AIR := "r44"
+var SPEC: Dictionary
+var MI8 := false          # true for twin-turbine Soviet/turbine multi-engine drive (also backwards-compatible with tests)
+var IS_TURBINE := false   # true for all turboshaft aircraft (R66, B407, H135, Mi-8, Mi-24, Mi-35, AH-64, AH-1)
+var IS_TWIN := false      # true for twin-engine aircraft
+var IS_SOVIET := false    # true for Mil Mi-8 / Mi-24 / Mi-35
 var PHY: Dictionary
 var Om0: float; var R: float; var SIG: float; var CD0: float; var MASS: float
 var Ix: float; var Iy: float; var Iz: float; var IR: float; var DIR: float; var AR: float
 const CLA := 5.7
-const QMAX := 4500.0
-const IE := 20.0
+var QMAX := 4500.0
+var IE := 20.0
+var P_ENG := 1450000.0
+var N_ENG := 2
 var HUB: Vector3; var TRP: Vector3; var TAIL: Vector3
 
 # flight state (F)
@@ -28,24 +35,24 @@ var HQ: Dictionary                 # handling qualities: max rates (pitch, roll,
 var Qref := 0.0                    # slowly-following rotor torque: only torque CHANGES kick the nose round
 var lev_scale: float = 1.0         # 1.0 = default Godot self-leveling; 0.0 = real unstable hover
 
-func _init(mi8: bool) -> void:
-	MI8 = mi8
-	if MI8:
-		PHY = {Om0 = 21.16, R = 10.645, SIG = .078, CD0 = .0095, MASS = 10500.0, Ix = 85000.0, Iy = 80000.0, Iz = 24000.0, IR = 26000.0,
-			HUB = Vector3(0, 2.55, 0), TRP = Vector3(-.42, 2.7, 10.62), TAIL = Vector3(0, .9, 9.6),
-			TH0 = .017, THR = .245, ST = [.7, .85], DIR = -1.0, TRK = 16000.0, TRB = .3, TRG = .7, TRC = 600.0, TRA = 12.0, TRP0 = 40000.0,
-			FD = [40.0, 60.0, 4.0], FIN = 14.0, STB = 12.0, DMP = [3000.0, 5000.0, 1500.0], SAS = {wn = [1.0, 1.1, .8], A = [.2, .2, .15]},
-			KH = 150000.0, b1r = .046, kc = [1.2e6, 1e5, 4e5, 4e4], y0 = 1.87, agl0 = 1.9, vyLim = -4.0, cyc = [.12, .10], pick = 3.2, lag = .12,
-			cpts = [[0, -1.9, -3.6, "n"], [2.25, -1.9, .65, "w"], [-2.25, -1.9, .65, "w"], [0, -.95, 10.35, "t"]],
-			HQ = {rate = [.38, .50, .42], tau = [1.0, .8, 1.1], lev = .32, tilt = .035, torq = .22}}
+func _init(air = "r44") -> void:
+	if typeof(air) == TYPE_BOOL:
+		AIR = "mi8" if air else "r44"
 	else:
-		PHY = {Om0 = 42.7, R = 5.03, SIG = .032, CD0 = .0095, MASS = 1100.0, Ix = 2600.0, Iy = 2500.0, Iz = 750.0, IR = 550.0,
-			HUB = Vector3(0, 1.97, 0), TRP = Vector3(-.26, .55, 6.38), TAIL = Vector3(0, .45, 6.0),
-			TH0 = .012, THR = .22, ST = [.6, .8], DIR = 1.0, TRK = 1500.0, TRB = .12, TRG = .88, TRC = 45.0, TRA = 1.7, TRP0 = 2500.0,
-			FD = [5.5, 6.0, 1.1], FIN = 1.6, STB = 1.5, DMP = [100.0, 200.0, 60.0], SAS = {wn = [1.3, 1.6, 0.0], A = [.2, .2, 0.0]},
-			KH = 0.0, b1r = 0.0, kc = [8e4, 8e3, 3e4, 3e3], y0 = 1.13, agl0 = 1.12, vyLim = -3.6, cyc = [.17, .13], pick = 2.5, lag = .07,
-			cpts = [[1.1, -1.1, -1.4, ""], [-1.1, -1.1, -1.4, ""], [1.1, -1.1, 1.15, ""], [-1.1, -1.1, 1.15, ""], [0, -.33, 6.62, "t"]],
-			HQ = {rate = [.62, .85, .85], tau = [.55, .45, .6], lev = .38, tilt = .045, torq = .25}}
+		AIR = str(air)
+	SPEC = AircraftDB.get_spec(AIR)
+	AIR = SPEC.id
+	var stype: String = SPEC.system_type
+	IS_TURBINE = stype != "piston"
+	IS_SOVIET = stype == "soviet_twin"
+	IS_TWIN = stype in ["soviet_twin", "west_twin"]
+	# MI8 flag remains true for turbine twin/single-turbine systems that use the turbine drive
+	MI8 = IS_TURBINE
+	PHY = SPEC.phy
+	QMAX = float(PHY.get("qmax", 4500.0))
+	IE = float(PHY.get("ie", 20.0))
+	P_ENG = float(PHY.get("p_eng", 1450000.0))
+	N_ENG = int(PHY.get("n_eng", 2))
 	Om0 = PHY.Om0; R = PHY.R; SIG = PHY.SIG; CD0 = PHY.CD0; MASS = PHY.MASS; Ix = PHY.Ix; Iy = PHY.Iy; Iz = PHY.Iz; IR = PHY.IR; DIR = PHY.DIR
 	AR = PI * R * R; HUB = PHY.HUB; TRP = PHY.TRP; TAIL = PHY.TAIL
 	for a in PHY.cpts: CPTS.append({r = Vector3(a[0], a[1], a[2]), t = a[3], anc = null})
@@ -80,11 +87,12 @@ func reset() -> void:
 func quick() -> void:
 	reset()
 	if MI8:
-		S.merge({batt = true, genL = true, genR = true, hyd = true, nav = true, beacon = true, svc = true, pL = true, pR = true, fcock = [true, true], cond = [2, 2], rbrake = false, pbrake = false, twist = 1.0, gi = .25}, true)
-		for E in S.eng: E.merge({ng = 80.0, running = true, egt = 650.0, oil = 3.5}, true)
-		Om = .95 * Om0; C.ped = 0.0
+		var n_e := N_ENG
+		S.merge({batt = true, elec = true, genL = true, genR = (n_e > 1), hyd = true, hydP = 65.0, nav = true, beacon = true, strobe = true, svc = true, pL = true, pR = true, fcock = [true, n_e > 1], cond = [2, 2 if n_e > 1 else 0], rbrake = false, pbrake = false, twist = 1.0, gi = .25}, true)
+		for i in n_e: S.eng[i].merge({ng = 80.0, running = true, egt = 650.0, oil = 3.5}, true)
+		Om = (.95 if IS_SOVIET else 1.00) * Om0; We = Om; C.ped = 0.0
 		return
-	S.merge({batt = true, alt = true, avion = true, gov = true, strobe = true, nav = true, clutch = true, clutchE = 1.0, key = 3, mix = true, fuelV = true, rbrake = false, twist = .25, running = true, oilT = 180.0, oilP = 80.0, cht = 330.0}, true)
+	S.merge({batt = true, elec = true, alt = true, avion = true, gov = true, strobe = true, nav = true, clutch = true, clutchE = 1.0, key = 3, mix = true, fuelV = true, rbrake = false, twist = .25, running = true, oilT = 180.0, oilP = 80.0, cht = 330.0}, true)
 	Om = 1.02 * Om0; We = Om; C.ped = 0.0
 
 func crash(t: String) -> void:
@@ -295,17 +303,18 @@ func mi8_drive(dt: float, Ql: float, r: float) -> float:
 	if not A.on and not A.start: A.n = maxf(0, A.n - dt * 10)
 	A.egt = _ap(A.egt, (640.0 if A.n > 25 else 200.0) if A.start else (520.0 if A.on else 15.0), .6 if (A.on or A.start) else .08, dt)
 	A.air = 2.2 if A.on else (A.n / 100 * 1.4 if A.start else 0.0)
-	# governor: pitch-gas correlator + integral trim holds the rotor at 95 %; the correction grip limits it
-	if S.cond[0] == 2 or S.cond[1] == 2:
-		S.gi = clampf(S.gi + (.95 - r) * 1.2 * dt, -.5, 1)
-	var dem: float = clampf(S.gi + (.95 - r) * 8 + .55 * C.coll, 0, 1) * S.twist
+	# governor: pitch-gas correlator + integral trim holds the rotor at 95% (Soviet) or 100% (Western turbine)
+	var tgt_r := .95 if IS_SOVIET else 1.00
+	if S.cond[0] == 2 or (N_ENG > 1 and S.cond[1] == 2):
+		S.gi = clampf(S.gi + (tgt_r - r) * 1.2 * dt, -.5, 1)
+	var dem: float = clampf(S.gi + (tgt_r - r) * 8 + .55 * C.coll, 0, 1) * S.twist
 	var gNg := maxf(66, 60 + 40 * pow(dem, .625)); var P := 0.0
-	for i in 2:
+	for i in N_ENG:
 		var E: Dictionary = S.eng[i]
 		var fOK: bool = fuelP and S.fcock[i] and (S.pL or S.pR or S.fuel > 0) and S.cond[i] > 0
 		if E.start:
 			E.st += dt
-			if A.air > 1.2:
+			if A.air > 1.2 or not IS_SOVIET:
 				E.ng += dt * ((1.5 if E.ng < 40 else 2.2) if E.running else (1.6 if E.ng < 22 else .15))
 			if not E.running and E.ng > 14 and fOK: E.running = true
 			if E.ng >= 55 or E.st > 70 or not S.elec: E.start = false
@@ -315,15 +324,18 @@ func mi8_drive(dt: float, Ql: float, r: float) -> float:
 			if E.ng < 64: E.ng += dt * 2.2
 			else: E.ng += (tg - E.ng) * dt / (1 + (1.6 if E.ng < 75 else .4))
 		if not E.running and not E.start: E.ng = maxf(0, E.ng - dt * (5 if E.ng > 20 else 2.5))
-		E.p = 1.45e6 * pow(maxf(0, (E.ng - 60) / 40), 1.6) if E.running else 0.0
+		E.p = P_ENG * pow(maxf(0, (E.ng - 60) / 40), 1.6) if E.running else 0.0
 		P += E.p
 		E.egt = _ap(E.egt, ((700 - 4 * E.ng) if E.ng < 60 else 430 + 520 * clampf((E.ng - 62) / 38, 0, 1.1)) if E.running else 15.0, .8 if E.running else .05, dt)
 		E.oil = _ap(E.oil, clampf(E.ng / 20, 0, 3.8) if E.running else 0.0, 1.2, dt)
 	if P > 0:
-		var nrun := int(E0.running) + int(E1.running)
-		S.fuel = maxf(0, S.fuel - (nrun * 70 + P * 2.5e-4) / 3600 * dt)
-	var Qe := minf(P / maxf(Om, .25 * Om0), 2.4e5); var Qb := (600 + (6e4 if S.rbrake else 0.0)) if Om > .01 else 0.0
+		var nrun := int(E0.running) + (int(E1.running) if N_ENG > 1 else 0)
+		S.fuel = maxf(0, S.fuel - (nrun * 40 + P * 2.5e-4) / 3600 * dt)
+	var max_q := (P_ENG * float(N_ENG)) / maxf(Om0 * 0.5, 1.0) * 1.15
+	var Qe := minf(P / maxf(Om, .25 * Om0), maxf(max_q, 2.4e5 if AIR == "mi8" else max_q))
+	var Qb := (IR * 0.023 + (IR * 2.3 if S.rbrake else 0.0)) if Om > .01 else 0.0
 	Om = maxf(0, Om + (Qe - Ql - Qb) / IR * dt)
+	We = Om
 	S.hydP = _ap(S.hydP, 65 * U.sstep(.2, .55, r), 2, dt) if S.hyd else _ap(S.hydP, 0, 1, dt)
 	S.hydB = _ap(S.hydB, 48 * U.sstep(.3, .6, r), 2, dt) if (S.hydP < 30 and r > .3) else _ap(S.hydB, 0, 1, dt)
 	S.hb = 1.0 if (S.hydP > 30 or S.hydB > 30) else .3

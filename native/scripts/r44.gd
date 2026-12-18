@@ -107,7 +107,9 @@ func _body() -> void:
 		return 0
 	var cab := loft(CAB_K, 160, 128, {}, cab_mask)
 	var o := mk(cab, null); o.set_surface_override_material(0, _livery(CAB_K, false)); o.set_surface_override_material(1, M.glass)
+	# inset inner liner slightly (0.985) so it never z-fights or clips through outer painted skin
 	var inn := mk(cab, null, 0, 0, 0, null, false); inn.set_surface_override_material(0, M.inner); inn.set_surface_override_material(1, _hide())
+	inn.scale = Vector3(0.988, 0.992, 0.994); inn.position = Vector3(0, 0.006, -0.004)
 	# window / door frames following the cabin surface
 	var fr := func(pts: PackedVector3Array): mk(Gfx.tube(pts, .011, 6), M.dark)
 	var along := func(z0: float, z1: float, th: float) -> PackedVector3Array:
@@ -122,18 +124,20 @@ func _body() -> void:
 		fr.call(around.call(z, -.06, .93)); fr.call(around.call(z, PI - .93, PI + .06))
 	for th in [-.05, .92, PI - .92, PI + .05]: fr.call(along.call(-1.16, .05, th))
 	fr.call(around.call(-1.2, -.44, PI + .44, 48)); fr.call(along.call(-2.33, -1.2, PI / 2)); fr.call(along.call(-2.33, -1.2, -.44)); fr.call(along.call(-2.33, -1.2, PI + .44))
-	# mast fairing / upper cowl, tail cone with registration
+	# mast fairing / upper cowl, smooth lower engine bay fairing, and tapered tail cone with flush registration
 	mk(loft(COWL_K, 90, 72, COWL_O), M.paint)
+	# lower rear fuselage engine-bay fairing panels (smoothly enclose sides of the Lycoming bay)
+	var bay_k := [[0.08, .54, 1.88, .66], [0.55, .44, 1.84, .74], [1.05, .36, 1.78, .92], [1.35, .30, 1.74, 1.10]]
+	mk(loft(bay_k, 48, 48, {nx = 2.4, nt = 2.2, nb = 2.4, cf = .45}), M.paint)
 	mk(loft([[1.25, .30, 1.74, 1.10], [6.5, .085, 1.71, 1.54]], 120, 48, {nx = 2, nt = 2, nb = 2, cf = .5}), _livery([[1.25, .30, 1.74, 1.10], [6.5, .085, 1.71, 1.54]], true))
+	# Flush tail-cone registration: yawed to exact cone taper slope (atan2(0.215, 5.25) = 0.041 rad) so zero clipping!
 	for sd in [-1, 1]:
-		var lb := Label3D.new(); lb.text = "N744HF"; lb.font_size = 64; lb.pixel_size = .0042; lb.modulate = Color("1d2a5a"); lb.outline_size = 0
-		lb.position = Vector3(sd * .215, 1.6, 3.45); lb.rotation = Vector3(0, sd * PI / 2, 0); lb.shaded = true; lb.double_sided = false
+		var lb := Label3D.new(); lb.text = "N744HF"; lb.font_size = 64; lb.pixel_size = .0038; lb.modulate = Color("1b2956"); lb.outline_size = 0
+		lb.position = Vector3(sd * .224, 1.53, 3.45); lb.rotation = Vector3(0, sd * (PI / 2 - 0.041), 0); lb.shaded = true; lb.double_sided = false
 		model.add_child(lb)
-		var band := Gfx.mat(Color("a3121b"), .3); band.clearcoat_enabled = true
-		mk(Gfx.box(.012, .035, 1.6), band, sd * .3, 1.73, 2.1)
 	mk(Gfx.sphere(.13, 16, 8, true), M.paint, .34, 1.55, .85).scale = Vector3(.35, .6, 1.1)
 	mk(Gfx.sphere(.13, 16, 8, true), M.paint, -.34, 1.55, .85).scale = Vector3(.35, .6, 1.1)
-	mk(Gfx.torus(.29, .012, 48, 8), M.steel, 0, 1.42, 1.27).rotation.x = PI / 2
+	mk(Gfx.torus(.295, .012, 48, 8), M.steel, 0, 1.42, 1.27).rotation.x = PI / 2
 	# engine: crankcase, 6 finned cylinders, exhausts, fan scroll
 	var e := grp(model, 0, .98, .66)
 	mk(Gfx.box(.34, .26, .78), M.eng, 0, 0, 0, e)

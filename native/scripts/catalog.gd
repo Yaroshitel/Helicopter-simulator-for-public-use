@@ -69,6 +69,27 @@ static func build(sim: Sim) -> Dictionary:
 static func lessons(sim: Sim, ht: Callable) -> Dictionary:
 	var S := sim.S; var C := sim.C
 	var re := func() -> float: return sim.We / sim.Om0
+	if sim.MI8 and sim.N_ENG == 1:
+		return {start = [
+			["rbrake", "Rotor brake — RELEASE", func(): return not S.rbrake],
+			["batt", "Battery — ON", func(): return S.batt],
+			["msvc", "Fuel boost pump — ON", func(): return S.svc],
+			["mfcL", "Fuel shutoff valve — OPEN", func(): return S.fcock[0]],
+			["mcondL", "Condition lever — IDLE", func(): return S.cond[0] >= 1],
+			["mstart", "ENGINE START — spool turbine to ground idle (Ng > 64 %)", func(): return S.eng[0].running and S.eng[0].ng > 64],
+			["mhyd", "Hydraulics — ON", func(): return S.hyd and S.hydP > 40],
+			["mcondL", "Condition lever — FLIGHT / AUTO", func(): return S.cond[0] == 2],
+			["twist", "Throttle grip — OPEN (T): rotor accelerates to 100 %", func(): return sim.Om / sim.Om0 > .96],
+			["coll", "Collective — raise slowly (W) to a 1–3 m hover", func(): return sim.agl > .6 and sim.agl < 3.5],
+			["cyc", "Hold a stable hover for 5 s", func(): return ht.call() > 5]],
+			shut = [
+			["coll", "Collective — full down", func(): return C.coll < .02],
+			["twist", "Throttle grip — IDLE (G)", func(): return S.twist < .05],
+			["mcondL", "Condition lever — CUT-OFF", func(): return S.cond[0] == 0],
+			["rbrake", "Rotor brake — apply below 30 % Nr", func(): return S.rbrake and sim.Om / sim.Om0 < .3],
+			["mfcL", "Fuel valve — CLOSE", func(): return not S.fcock[0]],
+			["batt", "Battery — OFF", func(): return not S.batt]],
+			free = [["cyc", "Free flight — " + sim.SPEC.name, func(): return false]]}
 	if sim.MI8:
 		return {start = [
 			["rbrake", "Rotor brake — RELEASE (red lever, overhead)", func(): return not S.rbrake], ["batt", "Batteries — ON (overhead)", func(): return S.batt], ["mbeacon", "Beacon — ON (overhead)", func(): return S.beacon],
