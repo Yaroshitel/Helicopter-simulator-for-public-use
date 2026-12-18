@@ -1,0 +1,355 @@
+{
+  "episodes_per_cell": 10,
+  "pilots": [
+    {
+      "id": "random",
+      "name": "Random"
+    },
+    {
+      "id": "naive",
+      "name": "Naive (P-only)"
+    },
+    {
+      "id": "pid",
+      "name": "PID"
+    },
+    {
+      "id": "ppo_blind",
+      "name": "PPO (Blind-Trained)"
+    },
+    {
+      "id": "ppo_assist",
+      "name": "PPO (S1 Assist)"
+    },
+    {
+      "id": "ppo_real",
+      "name": "PPO (S2 Real)"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "r44_assist",
+      "short": "R44 Assist",
+      "kwargs": {
+        "mi8": false,
+        "lev_scale": 1.0,
+        "wind": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "obs_mode": "full"
+      }
+    },
+    {
+      "id": "r44_real",
+      "short": "R44 Real",
+      "kwargs": {
+        "mi8": false,
+        "lev_scale": 0.0,
+        "wind": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "obs_mode": "full"
+      }
+    },
+    {
+      "id": "r44_storm",
+      "short": "10 m/s Wind",
+      "kwargs": {
+        "mi8": false,
+        "lev_scale": 0.0,
+        "wind": [
+          10.0,
+          0.0,
+          0.0
+        ],
+        "obs_mode": "full"
+      }
+    },
+    {
+      "id": "r44_gyro_fail",
+      "short": "Gyro Failure",
+      "kwargs": {
+        "mi8": false,
+        "lev_scale": 0.0,
+        "wind": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "obs_mode": "blind_rates"
+      }
+    },
+    {
+      "id": "mi8_transfer",
+      "short": "Mi-8 Transfer",
+      "kwargs": {
+        "mi8": true,
+        "lev_scale": 0.0,
+        "wind": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "obs_mode": "full"
+      }
+    }
+  ],
+  "cells": {
+    "random": {
+      "r44_assist": {
+        "survival_s": 6.93,
+        "reward": 249.6,
+        "rmse_m": 10.81,
+        "peak_tilt_deg": 9.7,
+        "jitter": 1.561,
+        "top_outcome": "Out of bounds (8/10)"
+      },
+      "r44_real": {
+        "survival_s": 7.79,
+        "reward": 266.6,
+        "rmse_m": 11.06,
+        "peak_tilt_deg": 15.1,
+        "jitter": 1.569,
+        "top_outcome": "Out of bounds (7/10)"
+      },
+      "r44_storm": {
+        "survival_s": 7.91,
+        "reward": 272.2,
+        "rmse_m": 11.43,
+        "peak_tilt_deg": 16.6,
+        "jitter": 1.563,
+        "top_outcome": "Out of bounds (10/10)"
+      },
+      "r44_gyro_fail": {
+        "survival_s": 6.8,
+        "reward": 247.8,
+        "rmse_m": 10.04,
+        "peak_tilt_deg": 15.0,
+        "jitter": 1.556,
+        "top_outcome": "Out of bounds (9/10)"
+      },
+      "mi8_transfer": {
+        "survival_s": 6.66,
+        "reward": 228.0,
+        "rmse_m": 11.15,
+        "peak_tilt_deg": 11.1,
+        "jitter": 1.545,
+        "top_outcome": "Out of bounds (10/10)"
+      }
+    },
+    "naive": {
+      "r44_assist": {
+        "survival_s": 9.89,
+        "reward": 558.2,
+        "rmse_m": 8.22,
+        "peak_tilt_deg": 52.0,
+        "jitter": 0.016,
+        "top_outcome": "Out of bounds (5/10)"
+      },
+      "r44_real": {
+        "survival_s": 7.1,
+        "reward": 383.7,
+        "rmse_m": 6.67,
+        "peak_tilt_deg": 64.2,
+        "jitter": 0.016,
+        "top_outcome": "Out of bounds (3/10)"
+      },
+      "r44_storm": {
+        "survival_s": 7.15,
+        "reward": 373.9,
+        "rmse_m": 6.64,
+        "peak_tilt_deg": 58.6,
+        "jitter": 0.017,
+        "top_outcome": "Out of bounds (5/10)"
+      },
+      "r44_gyro_fail": {
+        "survival_s": 7.1,
+        "reward": 383.7,
+        "rmse_m": 6.67,
+        "peak_tilt_deg": 64.2,
+        "jitter": 0.016,
+        "top_outcome": "Out of bounds (3/10)"
+      },
+      "mi8_transfer": {
+        "survival_s": 7.6,
+        "reward": 383.9,
+        "rmse_m": 7.33,
+        "peak_tilt_deg": 65.7,
+        "jitter": 0.016,
+        "top_outcome": "Out of bounds (3/10)"
+      }
+    },
+    "pid": {
+      "r44_assist": {
+        "survival_s": 20.0,
+        "reward": 1971.1,
+        "rmse_m": 1.75,
+        "peak_tilt_deg": 6.3,
+        "jitter": 0.005,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "r44_real": {
+        "survival_s": 20.0,
+        "reward": 1514.3,
+        "rmse_m": 4.25,
+        "peak_tilt_deg": 14.4,
+        "jitter": 0.011,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "r44_storm": {
+        "survival_s": 20.0,
+        "reward": 1506.4,
+        "rmse_m": 4.13,
+        "peak_tilt_deg": 14.1,
+        "jitter": 0.011,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "r44_gyro_fail": {
+        "survival_s": 20.0,
+        "reward": 1587.2,
+        "rmse_m": 3.17,
+        "peak_tilt_deg": 15.9,
+        "jitter": 0.013,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "mi8_transfer": {
+        "survival_s": 19.81,
+        "reward": 1174.3,
+        "rmse_m": 9.64,
+        "peak_tilt_deg": 15.8,
+        "jitter": 0.013,
+        "top_outcome": "Survived 20s (9/10)"
+      }
+    },
+    "ppo_blind": {
+      "r44_assist": {
+        "survival_s": 13.67,
+        "reward": 861.8,
+        "rmse_m": 3.4,
+        "peak_tilt_deg": 26.6,
+        "jitter": 0.145,
+        "top_outcome": "Mast bumping (7/10)"
+      },
+      "r44_real": {
+        "survival_s": 20.0,
+        "reward": 1247.5,
+        "rmse_m": 4.02,
+        "peak_tilt_deg": 29.8,
+        "jitter": 0.13,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "r44_storm": {
+        "survival_s": 15.27,
+        "reward": 1048.7,
+        "rmse_m": 2.56,
+        "peak_tilt_deg": 27.6,
+        "jitter": 0.137,
+        "top_outcome": "Mast bumping (6/10)"
+      },
+      "r44_gyro_fail": {
+        "survival_s": 20.0,
+        "reward": 2349.0,
+        "rmse_m": 0.25,
+        "peak_tilt_deg": 5.9,
+        "jitter": 0.277,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "mi8_transfer": {
+        "survival_s": 15.21,
+        "reward": 644.4,
+        "rmse_m": 9.13,
+        "peak_tilt_deg": 53.0,
+        "jitter": 0.061,
+        "top_outcome": "Out of bounds (5/10)"
+      }
+    },
+    "ppo_assist": {
+      "r44_assist": {
+        "survival_s": 20.0,
+        "reward": 2357.8,
+        "rmse_m": 0.32,
+        "peak_tilt_deg": 5.1,
+        "jitter": 0.234,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "r44_real": {
+        "survival_s": 20.0,
+        "reward": 2357.6,
+        "rmse_m": 0.32,
+        "peak_tilt_deg": 5.1,
+        "jitter": 0.237,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "r44_storm": {
+        "survival_s": 20.0,
+        "reward": 2129.5,
+        "rmse_m": 1.18,
+        "peak_tilt_deg": 5.2,
+        "jitter": 0.132,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "r44_gyro_fail": {
+        "survival_s": 20.0,
+        "reward": 1978.4,
+        "rmse_m": 0.95,
+        "peak_tilt_deg": 23.2,
+        "jitter": 0.161,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "mi8_transfer": {
+        "survival_s": 20.0,
+        "reward": 1847.2,
+        "rmse_m": 2.1,
+        "peak_tilt_deg": 6.8,
+        "jitter": 0.063,
+        "top_outcome": "Survived 20s (10/10)"
+      }
+    },
+    "ppo_real": {
+      "r44_assist": {
+        "survival_s": 20.0,
+        "reward": 2376.9,
+        "rmse_m": 0.27,
+        "peak_tilt_deg": 5.4,
+        "jitter": 0.115,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "r44_real": {
+        "survival_s": 20.0,
+        "reward": 2376.8,
+        "rmse_m": 0.27,
+        "peak_tilt_deg": 5.4,
+        "jitter": 0.114,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "r44_storm": {
+        "survival_s": 20.0,
+        "reward": 2306.1,
+        "rmse_m": 0.6,
+        "peak_tilt_deg": 5.5,
+        "jitter": 0.175,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "r44_gyro_fail": {
+        "survival_s": 20.0,
+        "reward": 2241.0,
+        "rmse_m": 0.36,
+        "peak_tilt_deg": 10.5,
+        "jitter": 0.18,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "mi8_transfer": {
+        "survival_s": 18.95,
+        "reward": 1559.9,
+        "rmse_m": 3.64,
+        "peak_tilt_deg": 32.1,
+        "jitter": 0.051,
+        "top_outcome": "Survived 20s (6/10)"
+      }
+    }
+  }
+}

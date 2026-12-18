@@ -13,8 +13,10 @@ var sky_mat: ShaderMaterial
 var sun: DirectionalLight3D
 var moon_l: DirectionalLight3D
 var moon: MeshInstance3D
+const AIBridge = preload("res://scripts/ai_bridge.gd")
 var ui: UI
 var audio: SimAudio
+var ai_bridge: AIBridge
 var CTRL: Dictionary
 var LES: Dictionary
 var L := {k = "start", done = []}
@@ -76,6 +78,7 @@ func _build_scene(a: String, preview: bool) -> void:
 		return
 	started = true; cam_mode = 0
 	audio = SimAudio.new(); audio.sim = sim; add_child(audio)
+	ai_bridge = AIBridge.new(); add_child(ai_bridge); ai_bridge.setup(self, sim, int(AUTO.get("ai-port", "5555")))
 	ui.build_game(mi8)
 	reset()
 	if AUTO.size(): _auto()
@@ -84,6 +87,8 @@ func _auto() -> void:
 	if AUTO.has("tod"): TOD.h = float(AUTO.tod); TOD.speed = 0
 	if AUTO.has("quick"): quick()
 	if AUTO.has("cam"): cam_mode = int(AUTO.cam)
+	if AUTO.has("lev"): sim.lev_scale = float(AUTO.lev)
+	if AUTO.has("wind"): wind_spd = float(AUTO.wind)
 	if AUTO.has("orb"):
 		var o: PackedStringArray = AUTO.orb.split(","); orb = {a = float(o[0]), e = float(o[1]), d = float(o[2])}
 	if AUTO.has("look"):
@@ -93,6 +98,12 @@ func _auto() -> void:
 	if AUTO.has("nomoon"): moon_l.queue_free(); moon_l = DirectionalLight3D.new()
 	if AUTO.has("hover"):
 		sim.p.y += 6.0
+	if AUTO.has("ai") and ai_bridge:
+		if AUTO.has("ai-pilot"): ai_bridge.set_pilot_by_key(AUTO["ai-pilot"])
+		ai_bridge.spawn_hover_10m(true)
+		ai_bridge.enabled = true
+		if not AUTO.has("shot") and not AUTO.has("tour"):
+			return
 	if AUTO.has("autoplay"):
 		set_lesson(AUTO.get("lesson", "start")); Engine.time_scale = 1.0
 		return
@@ -380,6 +391,16 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_M: ui.toggle_manual()
 			KEY_N: TOD.h = fmod(TOD.h + 1, 24.0)
 			KEY_H: ui.toggle_panels()
+			KEY_I:
+				if ai_bridge and not ui.typing(): ai_bridge.toggle_ai()
+			KEY_TAB:
+				if ai_bridge and not ui.typing(): ai_bridge.cycle_pilot()
+			KEY_O:
+				if ai_bridge and not ui.typing(): ai_bridge.set_target_here()
+			KEY_K:
+				if ai_bridge and not ui.typing(): ai_bridge.spawn_hover_10m(true)
+			KEY_L:
+				if ai_bridge and not ui.typing(): ai_bridge.toggle_lev_scale()
 			KEY_ESCAPE:
 				if ui.manual_open(): ui.toggle_manual()
 				else: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -462,6 +483,7 @@ func _process(delta: float) -> void:
 	if not sim: return
 	if started:
 		input_step(dt)
+		if ai_bridge: ai_bridge.step_control(dt, t)
 		if AUTO.has("autoplay"): _autopilot(dt)
 		var g := wind_spd * ((1 + .2 * sin(t * .31) * sin(t * .83)) if wind_spd > 5 else 1.0)   # slow, gentle gusts
 		sim.wind = Vector3(.866 * g, 0, .5 * g)
@@ -520,6 +542,8 @@ func switch_aircraft(a: String) -> void:
 	paused = false; ht = 0.0; hover = ""; keys.clear(); drag = null; fov = 68.0
 	if audio:
 		remove_child(audio); audio.queue_free(); audio = null
+	if ai_bridge:
+		remove_child(ai_bridge); ai_bridge.queue_free(); ai_bridge = null
 	if heli:
 		remove_child(heli); heli.queue_free(); heli = null
 	if ui:

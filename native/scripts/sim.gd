@@ -26,6 +26,7 @@ var wind := Vector3()
 var CPTS: Array = []
 var HQ: Dictionary                 # handling qualities: max rates (pitch, roll, yaw rad/s), response lags (s), self-levelling (1/s)
 var Qref := 0.0                    # slowly-following rotor torque: only torque CHANGES kick the nose round
+var lev_scale: float = 1.0         # 1.0 = default Godot self-leveling; 0.0 = real unstable hover
 
 func _init(mi8: bool) -> void:
 	MI8 = mi8
@@ -103,8 +104,8 @@ func sas_step(dt: float, r: float) -> Vector3:
 	if A.sc > 0: A.p = pp; A.r = rl
 	if A.sp > 0: A.y = y
 	var R0: Array = HQ.rate; var lim: Array = PHY.SAS.A
-	var dp := 0.0 if A.sc > 0 else (pp - A.p)
-	var dr := 0.0 if A.sc > 0 else (rl - A.r)
+	var dp: float = 0.0 if A.sc > 0 else (pp - A.p)
+	var dr: float = 0.0 if A.sc > 0 else (rl - A.r)
 	var ty := clampf((1.2 * dp + .5 * w.x) / R0[0], -lim[0], lim[0]) if on else 0.0
 	var tx := clampf((1.2 * dr + .5 * w.z) / R0[1], -lim[1], lim[1]) if on else 0.0
 	var tz := 0.0
@@ -167,7 +168,7 @@ func step(dt: float) -> void:
 	# rotor authority needs rotor RPM, hydraulics and some thrust (no lift = little control, like a real disc)
 	var lf := clampf(T / (MASS * 9.81), 0, 1.2)
 	var au := U.sstep(.45, .9, r) * (.25 + .75 * minf(lf, 1)) * (1.0 if hb >= 1 else .45)
-	var eu := euler_yxz(q); var RT: Array = HQ.rate; var TA: Array = HQ.tau; var lev: float = HQ.lev
+	var eu := euler_yxz(q); var RT: Array = HQ.rate; var TA: Array = HQ.tau; var lev: float = HQ.lev * lev_scale
 	# self-levelling grows with angle, so a held stick settles at a held attitude (full stick = steep, never a flip)
 	var lvx := lev * (eu.x + 1.5 * eu.x * eu.x * eu.x)
 	var lvz := lev * (eu.z + 1.5 * eu.z * eu.z * eu.z)
