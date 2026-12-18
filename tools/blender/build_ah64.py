@@ -1,13 +1,15 @@
-"""Builds the Boeing AH-64D Apache Longbow (.glb) in Blender 4.2 LTS.
+"""Builds a crisp, hard-surface faceted Boeing AH-64D Apache Longbow (.glb) in Blender 4.2 LTS.
 
-Real-world dimensions & visual hallmarks:
-  - Fuselage length: ~15.0 m (nose TADS y=+6.15 to tail fin aft y=-8.85)
-  - Overall height:  ~4.95 m to top of Longbow radome (rotor hub z=3.95 m)
-  - Main rotor dia:  14.63 m (R = 7.315 m), 4-blade articulated + AN/APG-78 Longbow mast radome, CCW
-  - Tail rotor dia:  2.79 m (R = 1.40 m), 4-blade X-scissor quiet tail rotor on left (-X) side
-  - Stub wingspan:   5.23 m, 4 pylons (M261 Hydra 70 rocket pods + M299 quad AGM-114 Hellfire racks)
-  - Angular flat-pane stepped tandem canopy, boxy EFAB side sponsons, twin high T700 nacelles with
-    Black Hole IR suppressors, TADS/PNVS nose turret, M230 30mm chain gun under chin, fixed tailwheel gear.
+True-to-life angular flat-plate architecture:
+  - Multi-chine faceted armored hull (no smooth balloon lofts!) with beveled sheet-metal creases
+  - Authentic flat-pane stepped tandem armored canopy (CPG forward + Pilot raised aft) with heavy mullions
+  - Chunky trapezoidal EFAB avionics side sponsons with recessed louver vents, access panels & boarding steps
+  - Detailed M-TADS/PNVS "Arrowhead" sensor suite (multi-aperture FLIR/DVO/laser) & M230 30mm chain gun
+  - Twin angular high-mounted GE T700 engine nacelles with compressor intakes, louvered panels & Black Hole IR suppressors
+  - Stub wings with wingtip ECM pods, M261 19-tube Hydra pods & M299 quad finned AGM-114 Hellfire racks
+  - Faceted sloping tailboom with driveshaft spine fairing, M130 chaff/flare box, towel-bar HF antenna, low stabilator
+  - Detailed trailing-arm main gear with chrome oleo pistons & scissor links + sturdy trailing-fork tailwheel
+  - Detailed 4-blade articulated main rotor + AN/APG-78 Longbow radome + sleek 4-blade X-scissor tail rotor
 """
 
 import math
@@ -21,168 +23,197 @@ if SCRIPT_DIR not in sys.path:
 import heli_lib as H
 
 
-def build_hellfire_rack(name, loc, mat_rack, mat_missile, mat_band, parent):
-    """M299 4-rail AGM-114 Hellfire launcher with 4 missiles."""
-    g = H.make_empty(name, loc=loc, parent=parent)
-    H.add_box(name + "_Body", 0.36, 0.95, 0.28, loc=(0, 0, 0), mat=mat_rack, parent=g, bevel=0.02)
-    for dx in (-0.21, 0.21):
-        for dz in (-0.12, 0.12):
-            H.add_cylinder(name + f"_M_{dx}_{dz}", 0.078, 0.078, 1.55, 12, loc=(dx, 0.04, dz), rot=(math.pi / 2, 0, 0), mat=mat_missile, parent=g)
-            H.add_sphere(name + f"_Nose_{dx}_{dz}", 0.078, 12, 8, scale=(1, 1.4, 1), loc=(dx, 0.82, dz), mat=mat_missile, parent=g)
-            H.add_cylinder(name + f"_Band_{dx}_{dz}", 0.080, 0.080, 0.08, 12, loc=(dx, 0.56, dz), rot=(math.pi / 2, 0, 0), mat=mat_band, parent=g)
-    return g
-
-
-def build_hydra_pod(name, loc, mat_pod, mat_dark, parent):
-    """M261 19-tube 70mm Hydra rocket launcher pod."""
-    g = H.make_empty(name, loc=loc, parent=parent)
-    H.add_cylinder(name + "_Tube", 0.205, 0.205, 1.65, 18, rot=(math.pi / 2, 0, 0), mat=mat_pod, parent=g)
-    H.add_cylinder(name + "_FaceF", 0.19, 0.19, 0.04, 16, loc=(0, 0.83, 0), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=g)
-    H.add_cylinder(name + "_FaceR", 0.19, 0.19, 0.04, 16, loc=(0, -0.83, 0), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=g)
-    return g
-
-
 def build(out_path: str) -> None:
     H.reset_scene()
 
-    # Authentic US Army CARC Helo Drab Green (readable matte tactical olive)
-    liv_np = H.paint_camo_livery(
-        w=1024, h=512,
-        base_rgb=(0.28, 0.31, 0.24),
-        patch_rgb=(0.25, 0.28, 0.21),
-        belly_rgb=(0.25, 0.28, 0.22),
+    # Authentic US Army CARC Helo Drab Green with 2048x1024 riveted panel lines & tangent normal map
+    liv_np, nrm_np = H.paint_camo_livery(
+        w=2048, h=1024,
+        base_rgb=(0.27, 0.30, 0.23),
+        patch_rgb=(0.24, 0.27, 0.20),
+        belly_rgb=(0.24, 0.27, 0.21),
         seed=64,
+        return_normal=True,
     )
-    mat_drab = H.make_textured_mat("AH64_Drab", liv_np, roughness=0.66, metallic=0.06, coat=0.04)
-    mat_body = H.make_mat("AH64_Body", color=(0.28, 0.31, 0.24), roughness=0.66, metallic=0.06)
-    mat_dark = H.make_mat("AH64_Dark", color=(0.10, 0.11, 0.11), roughness=0.62, metallic=0.35)
-    mat_steel = H.make_mat("AH64_Steel", color=(0.44, 0.47, 0.50), roughness=0.40, metallic=0.82)
-    mat_glass = H.make_mat("AH64_Glass", color=(0.10, 0.16, 0.18), roughness=0.03, metallic=0.32, alpha=0.40)
-    mat_lens = H.make_mat("AH64_Lens", color=(0.06, 0.14, 0.16), roughness=0.04, metallic=0.88)
-    mat_band = H.make_mat("AH64_Yellow", color=(0.82, 0.68, 0.12), roughness=0.45, metallic=0.10)
+    mat_drab = H.make_textured_mat("AH64_Drab", liv_np, roughness=0.66, metallic=0.08, coat=0.04, normal_np=nrm_np, normal_strength=0.60)
+    mat_plate = H.make_mat("AH64_Plate", color=(0.26, 0.29, 0.22), roughness=0.64, metallic=0.10)
+    mat_panel = H.make_mat("AH64_Panel", color=(0.22, 0.25, 0.19), roughness=0.68, metallic=0.14)
+    mat_dark = H.make_mat("AH64_Dark", color=(0.11, 0.12, 0.12), roughness=0.56, metallic=0.40)
+    mat_steel = H.make_mat("AH64_Steel", color=(0.48, 0.51, 0.54), roughness=0.34, metallic=0.86)
+    mat_chrome = H.make_mat("AH64_Chrome", color=(0.76, 0.78, 0.80), roughness=0.14, metallic=0.95)
+    mat_glass = H.make_mat("AH64_Glass", color=(0.10, 0.17, 0.19), roughness=0.03, metallic=0.30, alpha=0.34)
+    mat_lens = H.make_mat("AH64_Lens", color=(0.06, 0.15, 0.17), roughness=0.04, metallic=0.90)
+    mat_band = H.make_mat("AH64_Yellow", color=(0.86, 0.72, 0.12), roughness=0.42, metallic=0.10)
 
     fus = H.make_empty("Fuselage")
 
-    # 1. Angular slender tandem Apache fuselage (y = +5.45 to -2.20), stepped down cleanly under canopy sills!
-    fus_st = [
-        (-2.20, 0.44, 2.52, 1.44),
-        (-1.20, 0.64, 2.84, 1.15),
-        (0.20,  0.68, 2.92, 1.05),
-        (1.05,  0.66, 2.86, 1.05),
-        (1.45,  0.62, 2.24, 1.06),
-        (2.85,  0.58, 2.02, 1.08),
-        (4.10,  0.52, 1.80, 1.14),
-        (5.05,  0.44, 1.72, 1.24),
-        (5.48,  0.34, 1.66, 1.32),
+    # 1. CHISELED MULTI-CHINE FACETED APACHE MAIN HULL (6-point symmetric armor cross-sections!)
+    # Half-profile: top-center, upper-deck shoulder, mid-flank chine, lower-chine, belly-edge, keel-center
+    hull_st = [
+        (-2.25, [(0.0, 2.54), (0.32, 2.50), (0.46, 2.15), (0.44, 1.65), (0.28, 1.44), (0.0, 1.42)]),
+        (-1.10, [(0.0, 2.86), (0.50, 2.82), (0.66, 2.34), (0.64, 1.46), (0.44, 1.14), (0.0, 1.10)]),
+        (0.25,  [(0.0, 2.94), (0.56, 2.90), (0.70, 2.38), (0.68, 1.38), (0.48, 1.06), (0.0, 1.04)]),
+        (1.05,  [(0.0, 2.86), (0.52, 2.82), (0.66, 2.32), (0.64, 1.36), (0.46, 1.06), (0.0, 1.04)]),
+        # Cockpit armored bathtub sill steps cleanly down so pilot & CPG have crystal-clear flat glass!
+        (1.32,  [(0.0, 2.24), (0.52, 2.24), (0.64, 2.08), (0.62, 1.36), (0.46, 1.08), (0.0, 1.06)]),
+        (2.85,  [(0.0, 2.02), (0.48, 2.02), (0.58, 1.88), (0.58, 1.34), (0.44, 1.10), (0.0, 1.08)]),
+        (4.15,  [(0.0, 1.78), (0.44, 1.78), (0.52, 1.66), (0.50, 1.34), (0.38, 1.16), (0.0, 1.14)]),
+        (5.05,  [(0.0, 1.72), (0.36, 1.70), (0.44, 1.56), (0.42, 1.38), (0.30, 1.24), (0.0, 1.22)]),
+        (5.52,  [(0.0, 1.64), (0.28, 1.62), (0.34, 1.50), (0.32, 1.40), (0.22, 1.32), (0.0, 1.30)]),
     ]
-    H.loft_fuselage("AH64_MainHull", fus_st, n_len=64, n_rad=36, nx=4.8, nt=3.6, nb=4.5, cf=0.42, mat_body=mat_drab, parent=fus)
+    H.loft_faceted("AH64_MainHull", hull_st, mat=mat_drab, parent=fus, bevel_width=0.014, split_angle=22.0)
 
-    # 2. Iconic Chunky Trapezoidal EFAB Avionics Side Sponsons along lower cockpit flanks!
+    # Raised armored transmission doghouse spine & cooling deck behind rotor mast
+    dog_st = [
+        (-2.15, [(0.0, 2.74), (0.30, 2.72), (0.42, 2.48), (0.36, 2.36), (0.0, 2.36)]),
+        (-0.85, [(0.0, 3.06), (0.42, 3.04), (0.58, 2.76), (0.52, 2.66), (0.0, 2.66)]),
+        (0.55,  [(0.0, 3.10), (0.44, 3.08), (0.60, 2.80), (0.54, 2.68), (0.0, 2.68)]),
+        (1.02,  [(0.0, 2.98), (0.38, 2.96), (0.50, 2.72), (0.44, 2.62), (0.0, 2.62)]),
+    ]
+    H.loft_faceted("AH64_Doghouse", dog_st, mat=mat_plate, parent=fus, bevel_width=0.012, split_angle=22.0)
+    H.add_louver_panel("AH64_TopVent", 0.56, 0.85, 0.04, 7, loc=(0.0, -1.25, 2.96), mat_frame=mat_plate, mat_dark=mat_dark, parent=fus)
+
+    # 2. ICONIC CHUNKY BLOCKY TRAPEZOIDAL EFAB AVIONICS SIDE SPONSONS (with louvers & hatches!)
     for sd in (-1.0, 1.0):
         efab_st = [
-            (-0.65, 0.16, 1.88, 1.12),
-            (0.45,  0.36, 1.92, 1.08),
-            (2.85,  0.36, 1.88, 1.10),
-            (3.95,  0.28, 1.74, 1.18),
-            (4.55,  0.04, 1.56, 1.26),
+            (-0.75, [(0.0, 1.88), (0.14, 1.86), (0.20, 1.50), (0.16, 1.16), (0.0, 1.14)]),
+            (0.35,  [(0.0, 1.94), (0.28, 1.92), (0.40, 1.62), (0.36, 1.12), (0.0, 1.10)]),
+            (2.85,  [(0.0, 1.90), (0.28, 1.88), (0.40, 1.58), (0.36, 1.12), (0.0, 1.10)]),
+            (3.95,  [(0.0, 1.74), (0.22, 1.72), (0.30, 1.48), (0.26, 1.18), (0.0, 1.16)]),
+            (4.58,  [(0.0, 1.56), (0.06, 1.54), (0.08, 1.40), (0.06, 1.26), (0.0, 1.24)]),
         ]
-        b_efab, _ = H.loft_fuselage(f"AH64_EFAB_{sd}", efab_st, n_len=24, n_rad=20, nx=5.0, nt=4.0, nb=4.0, cf=0.5, mat_body=mat_body, parent=fus)
-        b_efab.location.x = sd * 0.72
+        ef = H.loft_faceted(f"AH64_EFAB_{sd}", efab_st, mat=mat_plate, parent=fus, bevel_width=0.015, split_angle=22.0)
+        ef.location.x = sd * 0.70
+        # Recessed cooling louvers & forward avionics bay latches on outer EFAB face
+        H.add_louver_panel(f"AH64_EFABVent1_{sd}", 0.24, 0.52, 0.03, 5, loc=(sd * 1.06, 2.25, 1.50), rot=(0, sd * math.pi / 2, 0), mat_frame=mat_panel, mat_dark=mat_dark, parent=fus)
+        H.add_louver_panel(f"AH64_EFABVent2_{sd}", 0.24, 0.44, 0.03, 4, loc=(sd * 1.06, 1.35, 1.50), rot=(0, sd * math.pi / 2, 0), mat_frame=mat_panel, mat_dark=mat_dark, parent=fus)
+        # Boarding handhold / step recess
+        H.add_box(f"AH64_Step_{sd}", 0.14, 0.26, 0.03, loc=(sd * 1.04, 3.05, 1.16), mat=mat_dark, parent=fus)
 
-    # 3. Iconic Angular Flat-Pane Stepped Tandem Canopy (CPG front + Pilot raised aft, crystal-clear greenhouse!)
+    # 3. AUTHENTIC FLAT-PANE MULTI-FRAME STEPPED TANDEM APACHE CANOPY!
+    # Cross-section stations: (0, z_roof_center), (x_roof_edge, z_roof_edge), (x_sill, z_sill)
     canopy_st = [
-        (0.95, 0.58, 2.98, 2.20),
-        (1.65, 0.60, 3.04, 2.16),
-        (2.55, 0.56, 2.94, 2.02),
-        (3.20, 0.52, 2.54, 1.92),
-        (4.25, 0.48, 2.48, 1.80),
-        (4.85, 0.40, 2.14, 1.72),
-        (5.12, 0.28, 1.80, 1.66),
+        (1.05, [(0.0, 3.02), (0.38, 3.00), (0.58, 2.22)]),
+        (2.42, [(0.0, 2.98), (0.36, 2.96), (0.56, 2.08)]),
+        (2.82, [(0.0, 2.66), (0.36, 2.64), (0.55, 2.00)]),
+        (4.15, [(0.0, 2.48), (0.34, 2.46), (0.50, 1.80)]),
+        (4.85, [(0.0, 2.12), (0.30, 2.10), (0.44, 1.72)]),
+        (5.14, [(0.0, 1.76), (0.28, 1.76), (0.36, 1.70)]),
     ]
-    H.loft_fuselage("AH64_CanopyGlass", canopy_st, n_len=32, n_rad=24, nx=6.0, nt=5.0, nb=4.0, cf=0.25, mat_body=mat_glass, parent=fus)
-    # Heavy flat-glass canopy armor framing bars (clear of pilot eye at y=1.85!)
-    for yb, hw, zt in ((4.72, 0.42, 2.18), (3.85, 0.50, 2.50), (2.78, 0.55, 2.78), (1.15, 0.58, 3.00)):
-        H.add_tube(f"AH64_Bow_{yb:.2f}", [(-hw, yb, zt - 0.62), (-hw * 0.82, yb, zt), (hw * 0.82, yb, zt), (hw, yb, zt - 0.62)], 0.032, 6, mat=mat_body, parent=fus)
-    H.add_cabin_interior(y_seat=1.60, z_floor=1.55, half_w=0.42, tandem=True, parent=fus)
+    H.build_faceted_canopy(
+        "AH64", canopy_st, mat_glass=mat_glass, mat_frame=mat_plate,
+        frame_r=0.024, parent=fus,
+        skip_frame_stations=(1,),  # keep pilot's direct forward view crisp, framed at 2.82 step bow & 1.05 rear bow
+        add_center_post=False,
+        solid_roof_mat=mat_panel,
+    )
+    # Windscreen wipers on both CPG & Pilot flat windshields
+    H.add_box("AH64_WiperFront", 0.015, 0.36, 0.015, loc=(0.06, 4.92, 1.94), rot=(0.82, 0, -0.15), mat=mat_dark, parent=fus)
+    H.add_box("AH64_WiperRear", 0.015, 0.34, 0.015, loc=(0.06, 2.64, 2.82), rot=(0.72, 0, -0.12), mat=mat_dark, parent=fus)
+    H.add_cabin_interior(y_seat=1.60, z_floor=1.52, half_w=0.44, tandem=True, parent=fus)
 
-    # 4. Signature TADS / PNVS Nose Sensor Turret ("Arrowhead") & M230 30mm Chain Gun under chin!
-    # Lower TADS housing + twin optic barrels
-    H.add_box("AH64_TADSBase", 0.58, 0.78, 0.42, loc=(0.0, 5.75, 1.50), mat=mat_body, parent=fus, bevel=0.04)
-    H.add_cylinder("AH64_TADS_FLIR", 0.14, 0.14, 0.34, 16, loc=(-0.15, 6.08, 1.48), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
-    H.add_cylinder("AH64_TADS_DVO", 0.12, 0.12, 0.34, 16, loc=(0.15, 6.08, 1.48), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
-    # Upper PNVS turret perched directly above TADS
-    H.add_cylinder("AH64_PNVSNeck", 0.13, 0.16, 0.24, 16, loc=(0.0, 5.68, 1.82), mat=mat_dark, parent=fus)
-    H.add_box("AH64_PNVSHead", 0.26, 0.36, 0.24, loc=(0.0, 5.76, 1.98), mat=mat_body, parent=fus, bevel=0.03)
-    H.add_cylinder("AH64_PNVSLens", 0.085, 0.085, 0.10, 14, loc=(0.0, 5.95, 1.98), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
+    # 4. DETAILED M-TADS / PNVS "ARROWHEAD" NOSE SENSOR TURRET & M230 30MM CHAIN GUN!
+    # Lower angular TADS armored turret box with twin recessed optical barrels + laser designator
+    H.add_box("AH64_TADSBase", 0.62, 0.72, 0.44, loc=(0.0, 5.76, 1.48), mat=mat_plate, parent=fus, bevel=0.02)
+    H.add_box("AH64_TADSGuard", 0.66, 0.24, 0.48, loc=(0.0, 5.56, 1.48), mat=mat_panel, parent=fus, bevel=0.015)
+    H.add_cylinder("AH64_TADS_FLIR_House", 0.16, 0.16, 0.34, 16, loc=(-0.16, 6.08, 1.48), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
+    H.add_cylinder("AH64_TADS_FLIR_Lens", 0.12, 0.12, 0.06, 16, loc=(-0.16, 6.24, 1.48), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
+    H.add_cylinder("AH64_TADS_DVO_House", 0.14, 0.14, 0.34, 16, loc=(0.16, 6.08, 1.48), rot=(math.pi / 2, 0, 0), mat=mat_plate, parent=fus)
+    H.add_cylinder("AH64_TADS_DVO_Lens", 0.10, 0.10, 0.06, 16, loc=(0.16, 6.24, 1.48), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
+    # Upper PNVS swivel turret perched on top of TADS
+    H.add_cylinder("AH64_PNVSNeck", 0.13, 0.16, 0.22, 16, loc=(0.0, 5.66, 1.80), mat=mat_dark, parent=fus)
+    H.add_box("AH64_PNVSHead", 0.28, 0.36, 0.24, loc=(0.0, 5.74, 1.98), mat=mat_plate, parent=fus, bevel=0.02)
+    H.add_cylinder("AH64_PNVSLens", 0.088, 0.088, 0.12, 14, loc=(0.0, 5.93, 1.98), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
 
-    # M230 30mm Chain Gun under forward belly
-    H.add_cylinder("AH64_GunRing", 0.28, 0.30, 0.18, 18, loc=(0.0, 3.65, 1.02), mat=mat_dark, parent=fus)
-    H.add_box("AH64_M230Receiver", 0.26, 0.72, 0.24, loc=(0.0, 3.72, 0.80), mat=mat_dark, parent=fus, bevel=0.02)
-    H.add_cylinder("AH64_M230Barrel", 0.032, 0.042, 1.48, 12, loc=(0.0, 4.72, 0.78), rot=(math.pi / 2, 0, 0), mat=mat_steel, parent=fus)
-    H.add_cylinder("AH64_M230Muzzle", 0.045, 0.045, 0.12, 12, loc=(0.0, 5.46, 0.78), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
+    # M230 30mm Chain Gun under chin with armored gimbal yoke, ammo chute, barrel & flash suppressor
+    H.add_cylinder("AH64_GunRing", 0.30, 0.32, 0.14, 18, loc=(0.0, 3.65, 1.02), mat=mat_dark, parent=fus)
+    H.add_box("AH64_GunYokeL", 0.05, 0.34, 0.28, loc=(-0.18, 3.68, 0.86), mat=mat_panel, parent=fus)
+    H.add_box("AH64_GunYokeR", 0.05, 0.34, 0.28, loc=(0.18, 3.68, 0.86), mat=mat_panel, parent=fus)
+    H.add_box("AH64_M230Receiver", 0.26, 0.78, 0.24, loc=(0.0, 3.74, 0.78), mat=mat_dark, parent=fus, bevel=0.015)
+    H.add_cylinder("AH64_M230Jacket", 0.058, 0.064, 0.42, 12, loc=(0.0, 4.28, 0.78), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
+    H.add_cylinder("AH64_M230Barrel", 0.030, 0.040, 1.48, 12, loc=(0.0, 4.86, 0.78), rot=(math.pi / 2, 0, 0), mat=mat_steel, parent=fus)
+    H.add_cylinder("AH64_M230Muzzle", 0.044, 0.044, 0.14, 12, loc=(0.0, 5.60, 0.78), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
 
-    # 5. Twin High-Mounted Widely Spaced GE T700 Engine Nacelles + Black Hole IR Exhaust Suppressors!
+    # 5. TWIN ANGULAR HIGH-MOUNTED GE T700 ENGINE NACELLES + BLACK HOLE IR EXHAUST SUPPRESSORS!
     for sd in (-1.0, 1.0):
         nac_st = [
-            (-1.95, 0.18, 2.74, 2.30),
-            (-1.10, 0.36, 2.86, 2.18),
-            (0.65,  0.38, 2.88, 2.18),
-            (1.45,  0.32, 2.80, 2.24),
-            (1.75,  0.14, 2.68, 2.34),
+            (-1.95, [(0.0, 2.74), (0.18, 2.72), (0.24, 2.50), (0.18, 2.30), (0.0, 2.28)]),
+            (-1.05, [(0.0, 2.90), (0.30, 2.88), (0.40, 2.56), (0.34, 2.18), (0.0, 2.16)]),
+            (0.75,  [(0.0, 2.92), (0.32, 2.90), (0.42, 2.58), (0.36, 2.18), (0.0, 2.16)]),
+            (1.48,  [(0.0, 2.82), (0.28, 2.80), (0.36, 2.54), (0.30, 2.24), (0.0, 2.22)]),
+            (1.76,  [(0.0, 2.70), (0.20, 2.68), (0.26, 2.52), (0.20, 2.34), (0.0, 2.32)]),
         ]
-        n_obj, _ = H.loft_fuselage(f"AH64_Nacelle_{sd}", nac_st, n_len=28, n_rad=24, nx=4.2, nt=3.2, nb=3.2, cf=0.45, mat_body=mat_drab, parent=fus)
-        n_obj.location.x = sd * 0.96
-        # Forward circular engine intake & Black Hole IR suppressor aft
-        H.add_cylinder(f"AH64_Intake_{sd}", 0.24, 0.26, 0.24, 20, loc=(sd * 0.96, 1.68, 2.52), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
-        H.add_box(f"AH64_IRSupp_{sd}", 0.42, 0.95, 0.46, loc=(sd * 1.12, -1.35, 2.52), mat=mat_dark, parent=fus, bevel=0.04)
+        n_obj = H.loft_faceted(f"AH64_Nacelle_{sd}", nac_st, mat=mat_drab, parent=fus, bevel_width=0.012, split_angle=22.0)
+        n_obj.location.x = sd * 0.98
+        # Intake lip ring + recessed turbine compressor cone
+        H.add_cylinder(f"AH64_IntakeLip_{sd}", 0.25, 0.27, 0.18, 18, loc=(sd * 0.98, 1.72, 2.52), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
+        H.add_cylinder(f"AH64_IntakeCone_{sd}", 0.04, 0.12, 0.20, 12, loc=(sd * 0.98, 1.76, 2.52), rot=(math.pi / 2, 0, 0), mat=mat_steel, parent=fus)
+        # Engine maintenance doors & louvers on outer nacelle wall
+        H.add_louver_panel(f"AH64_NacVent_{sd}", 0.30, 0.65, 0.03, 6, loc=(sd * 1.38, -0.05, 2.55), rot=(0, sd * math.pi / 2, 0), mat_frame=mat_plate, mat_dark=mat_dark, parent=fus)
+        # Blocky multi-slot Black Hole IR exhaust suppressor aft
+        H.add_box(f"AH64_IRSupp_{sd}", 0.44, 1.05, 0.48, loc=(sd * 1.14, -1.38, 2.52), mat=mat_panel, parent=fus, bevel=0.02)
+        H.add_louver_panel(f"AH64_IRSlots_{sd}", 0.36, 0.82, 0.04, 6, loc=(sd * 1.36, -1.42, 2.52), rot=(0, sd * math.pi / 2, 0), mat_frame=mat_dark, mat_dark=mat_dark, parent=fus)
 
-    # 6. Stub Wings (wingspan 5.23m -> +/-2.61m) + 4 Pylons + Hydra 70 Rocket Pods & 8 AGM-114 Hellfires!
+    # 6. STUB WINGS + ECM TIP PODS + DETAILED M261 19-TUBE HYDRA PODS & FINNED AGM-114 HELLFIRES!
     for sd in (-1.0, 1.0):
         H.add_airfoil_fin(
             f"AH64_Wing_{sd}",
-            (sd * 0.74, 0.85, 1.88), 1.48,
-            (sd * 2.58, 0.48, 1.72), 0.95,
-            thickness=0.13, axis='Z', mat=mat_body, parent=fus,
+            (sd * 0.72, 0.88, 1.88), 1.50,
+            (sd * 2.58, 0.48, 1.72), 0.96,
+            thickness=0.13, axis='Z', mat=mat_plate, parent=fus,
         )
-        # Wingtip ECM/countermeasure fairing pods
-        H.add_box(f"AH64_TipPod_{sd}", 0.16, 1.08, 0.22, loc=(sd * 2.62, 0.02, 1.72), mat=mat_dark, parent=fus, bevel=0.03)
+        # Wingtip ECM/countermeasure fairing pods with forward/aft radar warning receivers
+        H.add_box(f"AH64_TipPod_{sd}", 0.18, 1.14, 0.22, loc=(sd * 2.64, 0.00, 1.72), mat=mat_panel, parent=fus, bevel=0.015)
+        H.add_cylinder(f"AH64_TipRWR_F_{sd}", 0.055, 0.075, 0.14, 10, loc=(sd * 2.64, 0.62, 1.72), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
+        H.add_cylinder(f"AH64_TipRWR_R_{sd}", 0.055, 0.075, 0.14, 10, loc=(sd * 2.64, -0.62, 1.72), rot=(-math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
         # Inner pylon: M261 19-tube Hydra 70 rocket pod
-        H.add_box(f"AH64_PylonIn_{sd}", 0.09, 0.88, 0.34, loc=(sd * 1.44, 0.02, 1.62), mat=mat_dark, parent=fus)
-        build_hydra_pod(f"AH64_Hydra_{sd}", (sd * 1.44, 0.08, 1.32), mat_body, mat_dark, parent=fus)
-        # Outer pylon: M299 quad AGM-114 Hellfire missile rack
-        H.add_box(f"AH64_PylonOut_{sd}", 0.09, 0.88, 0.34, loc=(sd * 2.22, -0.02, 1.56), mat=mat_dark, parent=fus)
-        build_hellfire_rack(f"AH64_Hellfire_{sd}", (sd * 2.22, 0.05, 1.24), mat_dark, mat_dark, mat_band, parent=fus)
+        H.add_wedge(f"AH64_PylonIn_{sd}", 0.11, 0.94, 0.36, taper_x=0.8, taper_z=0.85, loc=(sd * 1.44, 0.02, 1.62), mat=mat_dark, parent=fus)
+        H.build_hydra_pod(f"AH64_Hydra_{sd}", (sd * 1.44, 0.08, 1.32), mat_plate, mat_dark, mat_steel, parent=fus)
+        # Outer pylon: M299 quad AGM-114 Hellfire missile rack with finned missiles
+        H.add_wedge(f"AH64_PylonOut_{sd}", 0.11, 0.94, 0.36, taper_x=0.8, taper_z=0.85, loc=(sd * 2.22, -0.02, 1.56), mat=mat_dark, parent=fus)
+        H.build_hellfire_rack(f"AH64_Hellfire_{sd}", (sd * 2.22, 0.05, 1.24), mat_dark, mat_dark, mat_band, mat_lens, parent=fus)
 
-    # 7. Tapered Angular Tail Boom sloping gently aft + Swept Vertical Fin + Low Stabilator + Sturdy Tailwheel!
+    # 7. CHISELED FACETED TAILBOOM + DRIVESHAFT SPINE + CHAFF DISPENSER + TOWEL-BAR ANTENNA + LOW STABILATOR!
     boom_st = [
-        (-8.20, 0.22, 1.56, 0.96),
-        (-5.20, 0.36, 2.08, 1.24),
-        (-2.05, 0.48, 2.56, 1.42),
+        (-8.22, [(0.0, 1.56), (0.14, 1.54), (0.22, 1.26), (0.16, 0.98), (0.0, 0.96)]),
+        (-5.20, [(0.0, 2.08), (0.24, 2.05), (0.36, 1.66), (0.28, 1.26), (0.0, 1.24)]),
+        (-2.05, [(0.0, 2.56), (0.32, 2.52), (0.48, 2.04), (0.38, 1.46), (0.0, 1.42)]),
     ]
-    H.loft_fuselage("AH64_TailBoom", boom_st, n_len=36, n_rad=24, nx=4.2, nt=3.5, nb=3.5, cf=0.45, mat_body=mat_drab, parent=fus)
+    H.loft_faceted("AH64_TailBoom", boom_st, mat=mat_drab, parent=fus, bevel_width=0.010, split_angle=22.0)
+    # Tail rotor driveshaft spine cover along top of tailboom
+    spine_st = [
+        (-7.90, [(0.0, 1.72), (0.08, 1.70), (0.10, 1.54), (0.0, 1.54)]),
+        (-2.15, [(0.0, 2.72), (0.11, 2.70), (0.13, 2.52), (0.0, 2.52)]),
+    ]
+    H.loft_faceted("AH64_DriveSpine", spine_st, mat=mat_panel, parent=fus, split_angle=22.0)
 
-    # Tall angular swept vertical fin + low-mounted wide horizontal stabilator at base of fin (iconic Apache!)
-    H.add_airfoil_fin("AH64_VertFin", (0.0, -7.25, 1.24), 1.38, (0.0, -8.68, 3.48), 0.72, thickness=0.14, axis='X', mat=mat_body, parent=fus)
-    H.add_airfoil_fin("AH64_Stabilator_R", (0.20, -7.65, 1.12), 0.74, (1.72, -7.85, 1.12), 0.56, thickness=0.11, axis='Z', mat=mat_body, parent=fus)
-    H.add_airfoil_fin("AH64_Stabilator_L", (-0.20, -7.65, 1.12), 0.74, (-1.72, -7.85, 1.12), 0.56, thickness=0.11, axis='Z', mat=mat_body, parent=fus)
+    # M130 Chaff/Flare dispenser box on port tailboom & HF towel-bar antenna on starboard tailboom
+    H.add_chaff_dispenser("AH64_M130Chaff", loc=(-0.36, -4.60, 1.72), rot=(0, 0, math.pi), mat_box=mat_plate, mat_dark=mat_dark, parent=fus)
+    H.add_towelbar_antenna("AH64_HFAntenna", y0=-6.60, y1=-3.20, x=0.36, z=1.68, stand_off=0.14, mat=mat_dark, parent=fus)
 
-    # Wire-strike cutters & UHF blade antennas
-    H.add_box("AH64_WSPS_Top", 0.02, 0.28, 0.32, loc=(0.0, 2.55, 3.06), rot=(0.45, 0, 0), mat=mat_dark, parent=fus)
-    H.add_cylinder("AH64_AntTail", 0.008, 0.012, 0.75, 6, loc=(0.0, -4.60, 2.48), rot=(-0.25, 0, 0), mat=mat_dark, parent=fus)
+    # Tall angular swept vertical fin + low-mounted wide horizontal stabilator
+    H.add_airfoil_fin("AH64_VertFin", (0.0, -7.25, 1.24), 1.38, (0.0, -8.68, 3.48), 0.72, thickness=0.14, axis='X', mat=mat_plate, parent=fus)
+    H.add_airfoil_fin("AH64_Stabilator_R", (0.20, -7.65, 1.12), 0.74, (1.72, -7.85, 1.12), 0.56, thickness=0.11, axis='Z', mat=mat_plate, parent=fus)
+    H.add_airfoil_fin("AH64_Stabilator_L", (-0.20, -7.65, 1.12), 0.74, (-1.72, -7.85, 1.12), 0.56, thickness=0.11, axis='Z', mat=mat_plate, parent=fus)
 
-    # 8. Fixed Tailwheel Conventional Landing Gear (trailing-arm main wheels forward + short sturdy tailwheel under fin!)
+    # Wire-strike cutters & blade antennas
+    H.add_wire_cutter("AH64_WSPS_Top", loc=(0.0, 2.52, 2.98), top=True, mat=mat_dark, parent=fus)
+    H.add_wire_cutter("AH64_WSPS_Bot", loc=(0.0, 4.65, 1.16), top=False, mat=mat_dark, parent=fus)
+    H.add_wedge("AH64_UHFBlade", 0.022, 0.24, 0.34, taper_x=0.5, taper_z=0.55, loc=(0.0, -4.45, 2.40), rot=(-0.22, 0, 0), mat=mat_dark, parent=fus)
+
+    # 8. DETAILED TRAILING-ARM LANDING GEAR (chrome oleos, scissor torque links, profiled tires, tailwheel fork!)
     gear = H.make_empty("LandingGear")
     for sd in (-1.0, 1.0):
-        # Trailing-link main shock struts & wide rugged tires
-        H.add_tube(f"AH64_MainArm_{sd}", [(sd * 0.88, 2.25, 1.24), (sd * 1.18, 1.65, 0.42)], 0.085, 12, mat=mat_body, parent=gear)
-        H.add_tube(f"AH64_MainOleo_{sd}", [(sd * 0.82, 1.85, 1.38), (sd * 1.12, 1.72, 0.56)], 0.055, 10, mat=mat_steel, parent=gear)
+        # Heavy box-section trailing arm + hydraulic oleo shock strut with chrome piston
+        H.add_box_polyline(f"AH64_MainArm_{sd}", [(sd * 0.88, 2.28, 1.24), (sd * 1.18, 1.65, 0.42)], 0.068, mat=mat_plate, parent=gear)
+        H.add_oleo_strut(f"AH64_MainOleo_{sd}", (sd * 0.82, 1.84, 1.38), (sd * 1.14, 1.70, 0.50), 0.056, mat_panel, mat_chrome, mat_dark, parent=gear)
         H.build_wheel(f"AH64_MainWheel_{sd}", 0.42, 0.26, (sd * 1.26, 1.65, 0.42), parent=gear)
-    # Short angled tailwheel trailing fork directly under tailboom base
-    H.add_tube("AH64_TailStrut", [(0.0, -7.95, 1.02), (0.0, -8.32, 0.24)], 0.068, 10, mat=mat_body, parent=gear)
-    H.add_tube("AH64_TailOleo", [(0.0, -8.12, 1.02), (0.0, -8.30, 0.32)], 0.042, 10, mat=mat_steel, parent=gear)
+    # Sturdy trailing-fork tailwheel directly under tailboom base
+    H.add_box_polyline("AH64_TailFork", [(0.0, -7.95, 1.02), (0.0, -8.32, 0.24)], 0.052, mat=mat_plate, parent=gear)
+    H.add_oleo_strut("AH64_TailOleo", (0.0, -8.14, 1.02), (0.0, -8.30, 0.28), 0.036, mat_panel, mat_chrome, mat_dark, parent=gear)
     H.build_wheel("AH64_TailWheel", 0.22, 0.14, (0.0, -8.34, 0.22), parent=gear)
 
-    # 9. 4-Blade Main Rotor (R=7.315m) + Signature Longbow Radome + Sleek 4-Blade X-Scissor Tail Rotor (R=1.40m)!
+    # 9. DETAILED 4-BLADE ARTICULATED MAIN ROTOR + LONGBOW RADOME + 4-BLADE X-SCISSOR TAIL ROTOR!
     H.build_main_rotor(
         hub_loc=(0.0, 0.0, 3.72), n_blades=4, radius=7.315, chord=0.53,
         hub_r=0.35, mast_h=0.68, mat_metal=mat_steel, mat_dark=mat_dark,
@@ -191,7 +222,7 @@ def build(out_path: str) -> None:
     )
     H.build_tail_rotor(
         hub_loc=(-0.34, -8.46, 3.18), n_blades=4, radius=1.40, chord=0.18,
-        x_scissor=True, mat_metal=mat_steel,
+        x_scissor=True, mat_metal=mat_steel, mat_dark=mat_dark,
         blade_color=(0.16, 0.18, 0.16), stripe_color=(0.82, 0.72, 0.16),
     )
 
