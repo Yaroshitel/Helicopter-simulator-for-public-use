@@ -52,24 +52,24 @@ def build(out_path: str) -> None:
         H.add_louver_panel(f"Mi35_EVUBaffle_{sd}", 0.38, 1.15, 0.04, 7, loc=(sd * 1.30, 0.00, 3.16), rot=(0, sd * math.pi / 2, 0), mat_frame=mat_dark, mat_dark=mat_dark, parent=fus)
         H.add_box(f"Mi35_EVUMouth_{sd}", 0.28, 0.42, 0.36, loc=(sd * 1.24, -0.58, 3.14), mat=mat_dark, parent=fus)
 
-    # 4. Signature Mi-35M Nose: NPPU-23 Twin-Barrel 23mm Chin Turret + GOES-324 FLIR Ball + Vitebsk DIRCM!
-    H.add_box("Mi35_NPPU23Base", 0.40, 0.60, 0.30, loc=(0.0, 6.62, 1.12), mat=mat_dark, parent=fus, bevel=0.025)
-    H.add_box("Mi35_NPPU23Guard", 0.24, 0.42, 0.16, loc=(0.0, 7.02, 1.10), mat=mat_acc, parent=fus)
-    for dx in (-0.058, 0.058):
-        H.add_cylinder(f"Mi35_GSh23Barrel_{dx}", 0.024, 0.028, 1.48, 10, loc=(dx, 7.48, 1.08), rot=(math.pi / 2, 0, 0), mat=mat_steel, parent=fus)
-        H.add_cylinder(f"Mi35_GSh23Muzzle_{dx}", 0.036, 0.036, 0.14, 10, loc=(dx, 8.20, 1.08), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
-    # Large gyro-stabilized GOES-324 FLIR/TV turret ball under starboard nose
-    H.add_box("Mi35_FLIRMount", 0.34, 0.36, 0.18, loc=(0.40, 6.18, 1.26), mat=mat_dark, parent=fus, bevel=0.015)
-    H.add_sphere("Mi35_FLIRBall", 0.26, 22, 14, loc=(0.40, 6.18, 1.00), mat=mat_acc, parent=fus)
-    H.add_box("Mi35_FLIRFrame", 0.24, 0.08, 0.18, loc=(0.40, 6.42, 1.00), mat=mat_dark, parent=fus)
-    H.add_cylinder("Mi35_FLIRWindow", 0.085, 0.085, 0.08, 16, loc=(0.35, 6.44, 1.00), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
-    H.add_cylinder("Mi35_FLIRLaser", 0.055, 0.055, 0.08, 14, loc=(0.47, 6.44, 1.00), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
-    # Left chin sensor & President-S Vitebsk DIRCM laser defense pods under rear belly
-    H.add_box("Mi35_LeftSensor", 0.26, 0.44, 0.22, loc=(-0.38, 6.22, 1.15), mat=mat_dark, parent=fus, bevel=0.03)
+    # 4. Signature Mi-35M Nose: NPPU-23 Twin-Barrel 23mm Chin Turret + Tucked-In GOES-324 FLIR Ball + Vitebsk DIRCM!
+    H.add_box("Mi35_NPPU23Base", 0.36, 0.52, 0.28, loc=(0.0, 6.38, 1.14), mat=mat_dark, parent=fus, bevel=0.025)
+    H.add_box("Mi35_NPPU23Guard", 0.22, 0.34, 0.14, loc=(0.0, 6.72, 1.12), mat=mat_acc, parent=fus)
+    for dx in (-0.052, 0.052):
+        H.add_cylinder(f"Mi35_GSh23Barrel_{dx}", 0.022, 0.026, 1.06, 10, loc=(dx, 7.05, 1.10), rot=(math.pi / 2, 0, 0), mat=mat_steel, parent=fus)
+        H.add_cylinder(f"Mi35_GSh23Muzzle_{dx}", 0.034, 0.034, 0.12, 10, loc=(dx, 7.56, 1.10), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
+    # Gyro-stabilized GOES-324 FLIR/TV turret ball tucked realistically underneath the starboard nose cheek!
+    H.add_box("Mi35_FLIRMount", 0.30, 0.38, 0.18, loc=(0.36, 5.56, 1.24), mat=mat_dark, parent=fus, bevel=0.015)
+    H.add_sphere("Mi35_FLIRBall", 0.22, 22, 14, loc=(0.36, 5.56, 1.04), mat=mat_acc, parent=fus)
+    H.add_box("Mi35_FLIRFrame", 0.20, 0.08, 0.15, loc=(0.36, 5.76, 1.04), mat=mat_dark, parent=fus)
+    H.add_cylinder("Mi35_FLIRWindow", 0.072, 0.072, 0.07, 16, loc=(0.31, 5.78, 1.04), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
+    H.add_cylinder("Mi35_FLIRLaser", 0.048, 0.048, 0.07, 14, loc=(0.41, 5.78, 1.04), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
+    # Left chin sensor tucked cleanly under port cheek & President-S Vitebsk DIRCM laser defense pods
+    H.add_box("Mi35_LeftSensor", 0.24, 0.40, 0.20, loc=(-0.36, 5.62, 1.15), mat=mat_dark, parent=fus, bevel=0.03)
     for sd in (-1.0, 1.0):
         H.add_cylinder(f"Mi35_DIRCMMount_{sd}", 0.10, 0.12, 0.18, 12, loc=(sd * 0.58, -1.95, 1.12), mat=mat_dark, parent=fus)
         H.add_sphere(f"Mi35_DIRCM_{sd}", 0.14, 16, 10, loc=(sd * 0.58, -1.95, 0.98), mat=mat_acc, parent=fus)
-    H.add_cylinder("Mi35_AirDataBoom", 0.014, 0.022, 1.40, 8, loc=(0.38, 7.22, 1.62), rot=(math.pi / 2 + 0.05, 0, -0.05), mat=mat_steel, parent=fus)
+    H.add_cylinder("Mi35_AirDataBoom", 0.014, 0.022, 1.20, 8, loc=(0.36, 7.00, 1.58), rot=(math.pi / 2 + 0.05, 0, -0.05), mat=mat_steel, parent=fus)
 
     # 5. Signature Clipped Mi-35M Stub Wings (5.30m span, 2 pylons/side: B-8V20 + Quad 9M120 Ataka!)
     for sd in (-1.0, 1.0):

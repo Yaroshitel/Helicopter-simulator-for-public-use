@@ -56,8 +56,8 @@ def build(out_path: str) -> None:
         (1.15,  [(0.0, 2.02), (0.42, 2.02), (0.49, 1.88), (0.47, 1.08), (0.35, 0.90), (0.0, 0.88)]),
         (2.45,  [(0.0, 1.86), (0.40, 1.86), (0.47, 1.72), (0.45, 1.10), (0.34, 0.92), (0.0, 0.90)]),
         (3.75,  [(0.0, 1.70), (0.36, 1.70), (0.43, 1.56), (0.40, 1.14), (0.30, 0.98), (0.0, 0.96)]),
-        (4.75,  [(0.0, 1.60), (0.28, 1.58), (0.36, 1.44), (0.34, 1.20), (0.24, 1.08), (0.0, 1.06)]),
-        (5.26,  [(0.0, 1.52), (0.20, 1.50), (0.24, 1.38), (0.22, 1.24), (0.14, 1.18), (0.0, 1.18)]),
+        (4.52,  [(0.0, 1.60), (0.28, 1.58), (0.35, 1.44), (0.33, 1.20), (0.24, 1.08), (0.0, 1.06)]),
+        (4.92,  [(0.0, 1.50), (0.19, 1.48), (0.23, 1.38), (0.21, 1.24), (0.14, 1.18), (0.0, 1.16)]),
     ]
     H.loft_faceted("AH1_MainHull", hull_st, mat=mat_grey, parent=fus, bevel_width=0.012, split_angle=22.0)
 
@@ -70,9 +70,9 @@ def build(out_path: str) -> None:
         (0.82, [(0.0, 2.82), (0.30, 2.80), (0.48, 2.02)]),
         (2.15, [(0.0, 2.76), (0.29, 2.74), (0.47, 1.88)]),
         (2.58, [(0.0, 2.48), (0.29, 2.46), (0.46, 1.84)]),
-        (3.75, [(0.0, 2.30), (0.27, 2.28), (0.42, 1.70)]),
-        (4.45, [(0.0, 1.98), (0.24, 1.96), (0.36, 1.60)]),
-        (4.76, [(0.0, 1.62), (0.22, 1.62), (0.28, 1.58)]),
+        (3.68, [(0.0, 2.30), (0.27, 2.28), (0.42, 1.70)]),
+        (4.32, [(0.0, 1.98), (0.24, 1.96), (0.36, 1.60)]),
+        (4.58, [(0.0, 1.62), (0.22, 1.62), (0.28, 1.58)]),
     ]
     H.build_faceted_canopy(
         "AH1", canopy_st, mat_glass=mat_glass, mat_frame=mat_dark,
@@ -81,23 +81,23 @@ def build(out_path: str) -> None:
         add_center_post=False,
         solid_roof_mat=mat_panel,
     )
-    H.add_box("AH1_WiperF", 0.014, 0.32, 0.014, loc=(0.05, 4.54, 1.80), rot=(0.82, 0, -0.14), mat=mat_dark, parent=fus)
+    H.add_box("AH1_WiperF", 0.014, 0.30, 0.014, loc=(0.05, 4.38, 1.80), rot=(0.82, 0, -0.14), mat=mat_dark, parent=fus)
     H.add_box("AH1_WiperR", 0.014, 0.30, 0.014, loc=(0.05, 2.38, 2.64), rot=(0.74, 0, -0.12), mat=mat_dark, parent=fus)
     H.add_cabin_interior(y_seat=1.42, z_floor=1.34, half_w=0.38, tandem=True, parent=fus)
 
-    # 3. DETAILED NTS FLIR NOSE BOX & A/A49E-7 M197 3-BARREL 20MM GATLING CHIN TURRET!
-    H.add_box("AH1_NTSBox", 0.42, 0.60, 0.34, loc=(0.0, 5.34, 1.36), mat=mat_top, parent=fus, bevel=0.02)
-    H.add_box("AH1_NTSVisor", 0.44, 0.14, 0.05, loc=(0.0, 5.64, 1.52), mat=mat_panel, parent=fus)
-    H.add_cylinder("AH1_NTSLens1", 0.095, 0.095, 0.12, 16, loc=(-0.10, 5.62, 1.36), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
-    H.add_cylinder("AH1_NTSLens2", 0.082, 0.082, 0.12, 16, loc=(0.10, 5.62, 1.36), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
-    # Armored chin turret gimbal + M197 3-barrel 20mm rotary cannon with dual barrel clamps
-    H.add_cylinder("AH1_TurretCollar", 0.24, 0.26, 0.12, 16, loc=(0.0, 4.76, 1.06), mat=mat_panel, parent=fus)
-    H.add_box("AH1_TurretDrum", 0.36, 0.56, 0.26, loc=(0.0, 4.82, 0.90), mat=mat_dark, parent=fus, bevel=0.03)
+    # 3. COMPACT TUCKED-IN NTS FLIR NOSE TURRET & A/A49E-7 M197 3-BARREL 20MM GATLING CHIN TURRET!
+    H.add_box("AH1_NTSBox", 0.36, 0.42, 0.28, loc=(0.0, 4.92, 1.34), mat=mat_top, parent=fus, bevel=0.02)
+    H.add_box("AH1_NTSVisor", 0.38, 0.12, 0.04, loc=(0.0, 5.12, 1.48), mat=mat_panel, parent=fus)
+    H.add_cylinder("AH1_NTSLens1", 0.082, 0.082, 0.10, 16, loc=(-0.09, 5.13, 1.34), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
+    H.add_cylinder("AH1_NTSLens2", 0.072, 0.072, 0.10, 16, loc=(0.09, 5.13, 1.34), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
+    # Armored chin turret tucked neatly under nose (no excessive overhang!)
+    H.add_cylinder("AH1_TurretCollar", 0.22, 0.24, 0.12, 16, loc=(0.0, 4.24, 1.06), mat=mat_panel, parent=fus)
+    H.add_box("AH1_TurretDrum", 0.34, 0.48, 0.24, loc=(0.0, 4.30, 0.90), mat=mat_dark, parent=fus, bevel=0.03)
     for k in range(3):
         a = k * (2.0 * math.pi / 3.0)
-        H.add_cylinder(f"AH1_M197Barrel_{k}", 0.019, 0.021, 1.52, 8, loc=(math.cos(a) * 0.038, 5.68, 0.88 + math.sin(a) * 0.038), rot=(math.pi / 2, 0, 0), mat=mat_steel, parent=fus)
-    for yc in (5.65, 6.26):
-        H.add_cylinder(f"AH1_M197Clamp_{yc:.2f}", 0.062, 0.062, 0.075, 12, loc=(0.0, yc, 0.88), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
+        H.add_cylinder(f"AH1_M197Barrel_{k}", 0.018, 0.020, 1.18, 8, loc=(math.cos(a) * 0.036, 5.02, 0.88 + math.sin(a) * 0.036), rot=(math.pi / 2, 0, 0), mat=mat_steel, parent=fus)
+    for yc in (5.05, 5.48):
+        H.add_cylinder(f"AH1_M197Clamp_{yc:.2f}", 0.058, 0.058, 0.07, 12, loc=(0.0, yc, 0.88), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
 
     # 4. ANGULAR TWIN GE T700 ENGINE COWLING, RECTANGULAR SIDE INTAKES & DUAL EXHAUST DUCTS!
     eng_st = [

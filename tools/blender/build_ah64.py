@@ -58,8 +58,8 @@ def build(out_path: str) -> None:
         (1.32,  [(0.0, 2.24), (0.52, 2.24), (0.64, 2.08), (0.62, 1.36), (0.46, 1.08), (0.0, 1.06)]),
         (2.85,  [(0.0, 2.02), (0.48, 2.02), (0.58, 1.88), (0.58, 1.34), (0.44, 1.10), (0.0, 1.08)]),
         (4.15,  [(0.0, 1.78), (0.44, 1.78), (0.52, 1.66), (0.50, 1.34), (0.38, 1.16), (0.0, 1.14)]),
-        (5.05,  [(0.0, 1.72), (0.36, 1.70), (0.44, 1.56), (0.42, 1.38), (0.30, 1.24), (0.0, 1.22)]),
-        (5.52,  [(0.0, 1.64), (0.28, 1.62), (0.34, 1.50), (0.32, 1.40), (0.22, 1.32), (0.0, 1.30)]),
+        (4.85,  [(0.0, 1.72), (0.36, 1.70), (0.44, 1.56), (0.42, 1.36), (0.30, 1.22), (0.0, 1.20)]),
+        (5.22,  [(0.0, 1.64), (0.28, 1.62), (0.34, 1.50), (0.32, 1.38), (0.22, 1.30), (0.0, 1.28)]),
     ]
     H.loft_faceted("AH64_MainHull", hull_st, mat=mat_drab, parent=fus, bevel_width=0.014, split_angle=22.0)
 
@@ -78,9 +78,9 @@ def build(out_path: str) -> None:
         efab_st = [
             (-0.75, [(0.0, 1.88), (0.14, 1.86), (0.20, 1.50), (0.16, 1.16), (0.0, 1.14)]),
             (0.35,  [(0.0, 1.94), (0.28, 1.92), (0.40, 1.62), (0.36, 1.12), (0.0, 1.10)]),
-            (2.85,  [(0.0, 1.90), (0.28, 1.88), (0.40, 1.58), (0.36, 1.12), (0.0, 1.10)]),
-            (3.95,  [(0.0, 1.74), (0.22, 1.72), (0.30, 1.48), (0.26, 1.18), (0.0, 1.16)]),
-            (4.58,  [(0.0, 1.56), (0.06, 1.54), (0.08, 1.40), (0.06, 1.26), (0.0, 1.24)]),
+            (2.75,  [(0.0, 1.90), (0.28, 1.88), (0.40, 1.58), (0.36, 1.12), (0.0, 1.10)]),
+            (3.78,  [(0.0, 1.74), (0.22, 1.72), (0.30, 1.48), (0.26, 1.18), (0.0, 1.16)]),
+            (4.32,  [(0.0, 1.56), (0.06, 1.54), (0.08, 1.40), (0.06, 1.26), (0.0, 1.24)]),
         ]
         ef = H.loft_faceted(f"AH64_EFAB_{sd}", efab_st, mat=mat_plate, parent=fus, bevel_width=0.015, split_angle=22.0)
         ef.location.x = sd * 0.70
@@ -96,9 +96,9 @@ def build(out_path: str) -> None:
         (1.05, [(0.0, 3.02), (0.38, 3.00), (0.58, 2.22)]),
         (2.42, [(0.0, 2.98), (0.36, 2.96), (0.56, 2.08)]),
         (2.82, [(0.0, 2.66), (0.36, 2.64), (0.55, 2.00)]),
-        (4.15, [(0.0, 2.48), (0.34, 2.46), (0.50, 1.80)]),
-        (4.85, [(0.0, 2.12), (0.30, 2.10), (0.44, 1.72)]),
-        (5.14, [(0.0, 1.76), (0.28, 1.76), (0.36, 1.70)]),
+        (4.05, [(0.0, 2.48), (0.34, 2.46), (0.50, 1.80)]),
+        (4.68, [(0.0, 2.12), (0.30, 2.10), (0.44, 1.72)]),
+        (4.94, [(0.0, 1.76), (0.28, 1.76), (0.36, 1.70)]),
     ]
     H.build_faceted_canopy(
         "AH64", canopy_st, mat_glass=mat_glass, mat_frame=mat_plate,
@@ -108,31 +108,30 @@ def build(out_path: str) -> None:
         solid_roof_mat=mat_panel,
     )
     # Windscreen wipers on both CPG & Pilot flat windshields
-    H.add_box("AH64_WiperFront", 0.015, 0.36, 0.015, loc=(0.06, 4.92, 1.94), rot=(0.82, 0, -0.15), mat=mat_dark, parent=fus)
+    H.add_box("AH64_WiperFront", 0.015, 0.34, 0.015, loc=(0.06, 4.74, 1.94), rot=(0.82, 0, -0.15), mat=mat_dark, parent=fus)
     H.add_box("AH64_WiperRear", 0.015, 0.34, 0.015, loc=(0.06, 2.64, 2.82), rot=(0.72, 0, -0.12), mat=mat_dark, parent=fus)
     H.add_cabin_interior(y_seat=1.60, z_floor=1.52, half_w=0.44, tandem=True, parent=fus)
 
-    # 4. DETAILED M-TADS / PNVS "ARROWHEAD" NOSE SENSOR TURRET & M230 30MM CHAIN GUN!
-    # Lower angular TADS armored turret box with twin recessed optical barrels + laser designator
-    H.add_box("AH64_TADSBase", 0.62, 0.72, 0.44, loc=(0.0, 5.76, 1.48), mat=mat_plate, parent=fus, bevel=0.02)
-    H.add_box("AH64_TADSGuard", 0.66, 0.24, 0.48, loc=(0.0, 5.56, 1.48), mat=mat_panel, parent=fus, bevel=0.015)
-    H.add_cylinder("AH64_TADS_FLIR_House", 0.16, 0.16, 0.34, 16, loc=(-0.16, 6.08, 1.48), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
-    H.add_cylinder("AH64_TADS_FLIR_Lens", 0.12, 0.12, 0.06, 16, loc=(-0.16, 6.24, 1.48), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
-    H.add_cylinder("AH64_TADS_DVO_House", 0.14, 0.14, 0.34, 16, loc=(0.16, 6.08, 1.48), rot=(math.pi / 2, 0, 0), mat=mat_plate, parent=fus)
-    H.add_cylinder("AH64_TADS_DVO_Lens", 0.10, 0.10, 0.06, 16, loc=(0.16, 6.24, 1.48), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
-    # Upper PNVS swivel turret perched on top of TADS
-    H.add_cylinder("AH64_PNVSNeck", 0.13, 0.16, 0.22, 16, loc=(0.0, 5.66, 1.80), mat=mat_dark, parent=fus)
-    H.add_box("AH64_PNVSHead", 0.28, 0.36, 0.24, loc=(0.0, 5.74, 1.98), mat=mat_plate, parent=fus, bevel=0.02)
-    H.add_cylinder("AH64_PNVSLens", 0.088, 0.088, 0.12, 14, loc=(0.0, 5.93, 1.98), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
+    # 4. DETAILED M-TADS / PNVS "ARROWHEAD" NOSE SENSOR TURRET (tightly tucked into snub nose!) & M230 30MM CHAIN GUN!
+    H.add_box("AH64_TADSBase", 0.54, 0.56, 0.38, loc=(0.0, 5.22, 1.48), mat=mat_plate, parent=fus, bevel=0.02)
+    H.add_box("AH64_TADSGuard", 0.58, 0.20, 0.42, loc=(0.0, 5.06, 1.48), mat=mat_panel, parent=fus, bevel=0.015)
+    H.add_cylinder("AH64_TADS_FLIR_House", 0.145, 0.145, 0.24, 16, loc=(-0.145, 5.46, 1.48), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
+    H.add_cylinder("AH64_TADS_FLIR_Lens", 0.11, 0.11, 0.05, 16, loc=(-0.145, 5.58, 1.48), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
+    H.add_cylinder("AH64_TADS_DVO_House", 0.13, 0.13, 0.24, 16, loc=(0.145, 5.46, 1.48), rot=(math.pi / 2, 0, 0), mat=mat_plate, parent=fus)
+    H.add_cylinder("AH64_TADS_DVO_Lens", 0.095, 0.095, 0.05, 16, loc=(0.145, 5.58, 1.48), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
+    # Upper PNVS swivel turret tucked tightly above TADS directly in front of CPG glass
+    H.add_cylinder("AH64_PNVSNeck", 0.11, 0.14, 0.16, 16, loc=(0.0, 5.14, 1.74), mat=mat_dark, parent=fus)
+    H.add_box("AH64_PNVSHead", 0.24, 0.30, 0.20, loc=(0.0, 5.20, 1.88), mat=mat_plate, parent=fus, bevel=0.02)
+    H.add_cylinder("AH64_PNVSLens", 0.075, 0.075, 0.10, 14, loc=(0.0, 5.36, 1.88), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
 
-    # M230 30mm Chain Gun under chin with armored gimbal yoke, ammo chute, barrel & flash suppressor
-    H.add_cylinder("AH64_GunRing", 0.30, 0.32, 0.14, 18, loc=(0.0, 3.65, 1.02), mat=mat_dark, parent=fus)
-    H.add_box("AH64_GunYokeL", 0.05, 0.34, 0.28, loc=(-0.18, 3.68, 0.86), mat=mat_panel, parent=fus)
-    H.add_box("AH64_GunYokeR", 0.05, 0.34, 0.28, loc=(0.18, 3.68, 0.86), mat=mat_panel, parent=fus)
-    H.add_box("AH64_M230Receiver", 0.26, 0.78, 0.24, loc=(0.0, 3.74, 0.78), mat=mat_dark, parent=fus, bevel=0.015)
-    H.add_cylinder("AH64_M230Jacket", 0.058, 0.064, 0.42, 12, loc=(0.0, 4.28, 0.78), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
-    H.add_cylinder("AH64_M230Barrel", 0.030, 0.040, 1.48, 12, loc=(0.0, 4.86, 0.78), rot=(math.pi / 2, 0, 0), mat=mat_steel, parent=fus)
-    H.add_cylinder("AH64_M230Muzzle", 0.044, 0.044, 0.14, 12, loc=(0.0, 5.60, 0.78), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
+    # M230 30mm Chain Gun neatly under CPG chin (doesn't overhang past nose!)
+    H.add_cylinder("AH64_GunRing", 0.28, 0.30, 0.14, 18, loc=(0.0, 3.25, 1.06), mat=mat_dark, parent=fus)
+    H.add_box("AH64_GunYokeL", 0.05, 0.30, 0.26, loc=(-0.17, 3.28, 0.90), mat=mat_panel, parent=fus)
+    H.add_box("AH64_GunYokeR", 0.05, 0.30, 0.26, loc=(0.17, 3.28, 0.90), mat=mat_panel, parent=fus)
+    H.add_box("AH64_M230Receiver", 0.24, 0.70, 0.22, loc=(0.0, 3.34, 0.82), mat=mat_dark, parent=fus, bevel=0.015)
+    H.add_cylinder("AH64_M230Jacket", 0.054, 0.060, 0.38, 12, loc=(0.0, 3.84, 0.82), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
+    H.add_cylinder("AH64_M230Barrel", 0.028, 0.036, 1.24, 12, loc=(0.0, 4.38, 0.82), rot=(math.pi / 2, 0, 0), mat=mat_steel, parent=fus)
+    H.add_cylinder("AH64_M230Muzzle", 0.040, 0.040, 0.12, 12, loc=(0.0, 5.00, 0.82), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
 
     # 5. TWIN ANGULAR HIGH-MOUNTED GE T700 ENGINE NACELLES + BLACK HOLE IR EXHAUST SUPPRESSORS!
     for sd in (-1.0, 1.0):

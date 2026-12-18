@@ -174,19 +174,19 @@ def build(out_path: str) -> None:
         H.add_box(f"Mi24_EVU_{sd}", 0.36, 1.18, 0.42, loc=(sd * 1.04, -0.05, 3.12), mat=mat_soot, parent=fus, bevel=0.025)
         H.add_louver_panel(f"Mi24_EVUSlots_{sd}", 0.30, 0.82, 0.035, 5, loc=(sd * 1.22, -0.08, 3.12), rot=(0, sd * math.pi / 2, 0), mat_frame=mat_dark, mat_dark=mat_dark, parent=fus)
 
-    # 4. Nose Armament (Yak-B 12.7mm 4-barrel chin Gatling turret) & Raduga-Sh / Optics Chin Pods
-    H.add_box("Mi24_ChinTurret", 0.40, 0.56, 0.32, loc=(0.0, 6.72, 1.12), mat=mat_dark, parent=fus, bevel=0.04)
+    # 4. Nose Armament (Yak-B 12.7mm 4-barrel chin Gatling turret) & Tucked-In Raduga-Sh / Optics Chin Pods
+    H.add_box("Mi24_ChinTurret", 0.36, 0.50, 0.30, loc=(0.0, 6.48, 1.14), mat=mat_dark, parent=fus, bevel=0.04)
     for k in range(4):
         a = k * math.pi / 2.0
-        H.add_cylinder(f"Mi24_GatlingBarrel_{k}", 0.017, 0.017, 1.10, 8, loc=(math.cos(a) * 0.042, 7.30, 1.10 + math.sin(a) * 0.042), rot=(math.pi / 2, 0, 0), mat=mat_steel, parent=fus)
-    H.add_cylinder("Mi24_GatlingClamp", 0.068, 0.068, 0.08, 12, loc=(0.0, 7.72, 1.10), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
-    # Raduga-Sh & optics pods under chin + iconic angled nose air-data pitot boom with vanes
-    H.add_box("Mi24_RadugaPod", 0.34, 0.68, 0.32, loc=(0.38, 6.08, 1.16), mat=mat_dark, parent=fus, bevel=0.04)
-    H.add_cylinder("Mi24_RadugaLens", 0.10, 0.10, 0.08, 14, loc=(0.38, 6.42, 1.16), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
-    H.add_box("Mi24_OpticsPod", 0.28, 0.56, 0.26, loc=(-0.38, 6.18, 1.18), mat=mat_dark, parent=fus, bevel=0.04)
-    H.add_cylinder("Mi24_OpticsLens", 0.08, 0.08, 0.08, 14, loc=(-0.38, 6.46, 1.18), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
-    H.add_cylinder("Mi24_AirDataBoom", 0.014, 0.022, 1.50, 8, loc=(0.38, 7.28, 1.62), rot=(math.pi / 2 + 0.05, 0, -0.05), mat=mat_steel, parent=fus)
-    H.add_box("Mi24_BoomVane", 0.14, 0.08, 0.012, loc=(0.36, 7.82, 1.64), mat=mat_steel, parent=fus)
+        H.add_cylinder(f"Mi24_GatlingBarrel_{k}", 0.016, 0.016, 0.94, 8, loc=(math.cos(a) * 0.040, 7.00, 1.12 + math.sin(a) * 0.040), rot=(math.pi / 2, 0, 0), mat=mat_steel, parent=fus)
+    H.add_cylinder("Mi24_GatlingClamp", 0.064, 0.064, 0.075, 12, loc=(0.0, 7.36, 1.12), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
+    # Raduga-Sh & optics pods tucked snugly under chin + angled nose air-data pitot boom
+    H.add_box("Mi24_RadugaPod", 0.30, 0.58, 0.28, loc=(0.36, 5.70, 1.16), mat=mat_dark, parent=fus, bevel=0.04)
+    H.add_cylinder("Mi24_RadugaLens", 0.09, 0.09, 0.07, 14, loc=(0.36, 6.00, 1.16), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
+    H.add_box("Mi24_OpticsPod", 0.26, 0.50, 0.24, loc=(-0.36, 5.76, 1.18), mat=mat_dark, parent=fus, bevel=0.04)
+    H.add_cylinder("Mi24_OpticsLens", 0.075, 0.075, 0.07, 14, loc=(-0.36, 6.02, 1.18), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
+    H.add_cylinder("Mi24_AirDataBoom", 0.014, 0.022, 1.25, 8, loc=(0.36, 7.02, 1.58), rot=(math.pi / 2 + 0.05, 0, -0.05), mat=mat_steel, parent=fus)
+    H.add_box("Mi24_BoomVane", 0.14, 0.08, 0.012, loc=(0.34, 7.48, 1.60), mat=mat_steel, parent=fus)
 
     # 5. Long Anhedral Stub Wings (6.66m span, -12 deg droop) + 4 detailed B-8V20 20-tube pods + Shturm ATGMs!
     for sd in (-1.0, 1.0):
