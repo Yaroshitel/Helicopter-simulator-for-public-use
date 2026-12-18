@@ -103,8 +103,8 @@ func sas_step(dt: float, r: float) -> Vector3:
 	if A.sc > 0: A.p = pp; A.r = rl
 	if A.sp > 0: A.y = y
 	var R0: Array = HQ.rate; var lim: Array = PHY.SAS.A
-	var dp := 0.0 if A.sc > 0 else (pp - A.p)
-	var dr := 0.0 if A.sc > 0 else (rl - A.r)
+	var dp: float = 0.0 if A.sc > 0 else (pp - A.p)
+	var dr: float = 0.0 if A.sc > 0 else (rl - A.r)
 	var ty := clampf((1.2 * dp + .5 * w.x) / R0[0], -lim[0], lim[0]) if on else 0.0
 	var tx := clampf((1.2 * dr + .5 * w.z) / R0[1], -lim[1], lim[1]) if on else 0.0
 	var tz := 0.0

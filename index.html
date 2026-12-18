@@ -1461,64 +1461,48 @@ function toggleMan(){const m=$('man');if(m.hidden){if(!m.innerHTML){m.innerHTML=
  document.exitPointerLock&&document.exitPointerLock()}m.hidden=!m.hidden}
 $('mb').onclick=toggleMan;
 
-/* ---------- audio ---------- */
-let AC,au;
-// Sounds are synthesised from looping one-cycle buffers whose playback rate follows the real RPM,
-// so blade slap, the Lycoming firing pulses and tail-rotor buzz all change pitch exactly with RPM.
-function initAudio(){AC=new (window.AudioContext||window.webkitAudioContext)();const sr=AC.sampleRate;
- const out=AC.createBiquadFilter();out.type='lowpass';out.frequency.value=3000;const comp=AC.createDynamicsCompressor();const mg=AC.createGain();mg.gain.value=.9;out.connect(comp).connect(mg).connect(AC.destination);
- const gn=v=>{const g=AC.createGain();g.gain.value=v;return g},flt=(t,f,q=.7)=>{const b=AC.createBiquadFilter();b.type=t;b.frequency.value=f;b.Q.value=q;return b};
- const rnd=()=>Math.random()*2-1;
- const loop=(f,cyc,pulse,extra)=>{const n=Math.round(sr*cyc/f),b=AC.createBuffer(1,n,sr),d=b.getChannelData(0);
-  for(let k=0;k<cyc;k++){const s0=Math.round(k*n/cyc),a=pulse.amp?pulse.amp(k):1;for(let i=0;i<n;i++){const t=((i-s0+n)%n)/sr;if(t>.25)continue;d[i]+=a*pulse(t,k)}}
-  if(extra)for(let i=0;i<n;i++)d[i]+=extra(i/sr,i/n);let m=0;for(const v of d)m=Math.max(m,Math.abs(v));for(let i=0;i<n;i++)d[i]/=m||1;
-  const s=AC.createBufferSource();s.buffer=b;s.loop=true;s.playbackRate.value=.001;s.start();return s};
- // main rotor: 2 blades × 408 rpm = 13.6 Hz "whop" – low thump + airy crack + swish between passes
- const rot=loop(MI8?16:13.6,20,Object.assign((t)=>Math.sin(2*PI*(MI8?30:48)*t)*Math.exp(-t*(MI8?16:28))*.9+Math.sin(2*PI*95*t)*Math.exp(-t*45)*.5+rnd()*Math.exp(-t*160)*.55,{amp:()=>.85+Math.random()*.3}),
-  (t,u)=>rnd()*.06*(.6+.4*Math.cos(2*PI*u*20)));
- // blade-vortex-interaction slap (descents / loaded turns)
- const slap=loop(MI8?16:13.6,20,(t)=>rnd()*Math.exp(-t*420)+Math.sin(2*PI*260*t)*Math.exp(-t*120)*.6);
- // Lycoming O-540: 6 cyl at 2718 rpm → 136 firings/s, uneven per cylinder for the piston growl
- const cylA=[1,.86,.95,.78,1.05,.9];
- const eng=loop(136,48,Object.assign((t,k)=>(Math.sin(2*PI*70*t)*.7+rnd()*.8)*Math.exp(-t*230)+Math.sin(2*PI*230*t)*Math.exp(-t*400)*.3,{amp:k=>cylA[k%6]*(.9+Math.random()*.2)}),
-  (t)=>Math.sin(2*PI*22.6*t)*.25);
- // tail rotor: 2 blades × ~2426 rpm ≈ 81 Hz buzz
- const tr=loop(MI8?56.2:80.9,40,(t)=>rnd()*Math.exp(-t*900)+Math.sin(2*PI*240*t)*Math.exp(-t*300)*.5);
- const nb=AC.createBuffer(1,sr*2,sr),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=rnd();
- const noise=()=>{const s=AC.createBufferSource();s.buffer=nb;s.loop=true;s.start();return s};
- const osc=(t,f)=>{const o=AC.createOscillator();o.type=t;o.frequency.value=f;o.start();return o};
- const rg=gn(0),sg=gn(0),eg=gn(0),tg=gn(0),wg=gn(0),gg=gn(0),stg=gn(0),cg=gn(0),hg=gn(0),xg=gn(0);
- const ef=flt('lowpass',600);rot.connect(flt('lowpass',900)).connect(rg).connect(out);slap.connect(flt('highpass',300)).connect(sg).connect(out);
- eng.connect(ef).connect(eg).connect(out);noise().connect(flt('bandpass',90,.6)).connect(xg).connect(out);
- tr.connect(flt('bandpass',400,.5)).connect(tg).connect(out);
- const wf=flt('lowpass',300);noise().connect(wf).connect(wg).connect(out);
- const go=osc('triangle',900);go.connect(gg).connect(out);const go2=osc('sine',1350);go2.connect(gg);
- const so=osc('sawtooth',120);so.connect(flt('lowpass',1200)).connect(stg).connect(out);
- const co=osc('square',180);co.connect(flt('lowpass',800)).connect(cg).connect(out);
- const ho=osc('square',750);ho.connect(flt('bandpass',1500,1)).connect(hg).connect(out);
- au={out,rot,slap,eng,tr,ef,wf,go,go2,so,rg,sg,eg,tg,wg,gg,stg,cg,hg,xg};if(MI8)initTurb(out,gn,flt,noise,osc)}
-function sfxClick(){if(!AC)return;const s=AC.createBufferSource(),b=AC.createBuffer(1,600,AC.sampleRate),d=b.getChannelData(0);
- for(let i=0;i<600;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/60);s.buffer=b;const g=AC.createGain();g.gain.value=.35;s.connect(g).connect(AC.destination);s.start()}
-function updAudio(){if(!au)return;const t=AC.currentTime,re=F.We/Om0,rr=F.Om/Om0,s=(p,v,k=.08)=>p.setTargetAtTime(v,t,k);
- const inside=camMode===0,att=inside?1:1/Math.max(1,camera.position.distanceTo(F.p)/8);
+/* ---------- audio (real-world recorded helicopter samples) ---------- */
+let AC,au,clickBuf=null;
+async function loadBuf(url){try{const r=await fetch(url);if(!r.ok)return null;return await AC.decodeAudioData(await r.arrayBuffer())}catch(e){return null}}
+function mkVoice(out,buf,ft,f,q=.7){if(!buf)return null;const s=AC.createBufferSource();s.buffer=buf;s.loop=true;s.playbackRate.value=1;
+ const g=AC.createGain();g.gain.value=0;let node=s;let flt=null;
+ if(ft){flt=AC.createBiquadFilter();flt.type=ft;flt.frequency.value=f;flt.Q.value=q;node=node.connect(flt)}
+ node.connect(g).connect(out);s.start();return{s,g,flt}}
+async function initAudio(){AC=new (window.AudioContext||window.webkitAudioContext)();
+ const out=AC.createBiquadFilter();out.type='lowpass';out.frequency.value=2400;const comp=AC.createDynamicsCompressor();const mg=AC.createGain();mg.gain.value=.78;
+ out.connect(comp).connect(mg).connect(AC.destination);
+ const dir='native/sounds/'+AIR+'/',sh='native/sounds/shared/';
+ const[bRot,bEng,bInt,bWind,bHorn,bSt,bApu,bClk]=await Promise.all([
+  loadBuf(dir+'rotor.ogg'),loadBuf(dir+'engine.ogg'),loadBuf(dir+'interior.ogg'),
+  loadBuf(sh+'wind.ogg'),loadBuf(sh+'horn.ogg'),loadBuf(sh+'starter.ogg'),loadBuf(sh+'apu.ogg'),loadBuf(sh+'click.ogg')]);
+ clickBuf=bClk;
+ const rot=mkVoice(out,bRot,'lowpass',14000),rotIn=mkVoice(out,bInt,'lowpass',12000),windV=mkVoice(out,bWind,'lowpass',500),horn=mkVoice(out,bHorn,'lowpass',1600);
+ const tb=MI8?[mkVoice(out,bEng,'lowpass',2200),mkVoice(out,bEng,'lowpass',2200)]:null;
+ const apu=MI8?mkVoice(out,bApu,'lowpass',1100):null;
+ const eng=MI8?null:mkVoice(out,bEng,'lowpass',2200),st=MI8?null:mkVoice(out,bSt,'lowpass',2800),cl=MI8?null:mkVoice(out,bSt,'lowpass',900);
+ au={out,rot,rotIn,eng,st,cl,windV,horn,tb,apu}}
+function sfxClick(){if(!AC||!clickBuf)return;const s=AC.createBufferSource();s.buffer=clickBuf;const g=AC.createGain();g.gain.value=.45;s.connect(g).connect(AC.destination);s.start()}
+function updAudio(){if(!au)return;const t=AC.currentTime,re=F.We/Om0,rr=F.Om/Om0,s=(p,v,k=.08)=>p&&p.setTargetAtTime(v,t,k);
+ const inside=camMode===0,att=inside?1:1/Math.max(1,camera.position.distanceTo(F.p)/12);
  const ias=F.v.clone().sub(wind).length(),load=clamp(Math.abs(F.T||0)/(MASS*9.81),0,1.6),desc=clamp(-F.v.y/4,0,1)*clamp(ias/25,0,1);
- s(au.rot.playbackRate,Math.max(.001,rr));s(au.slap.playbackRate,Math.max(.001,rr));s(au.rg.gain,att*.55*sstep(.02,.4,rr)*(.35+.65*load));
- s(au.sg.gain,att*.35*rr*rr*(desc+.15*load*sstep(.9,1,rr)));
- s(au.eng.playbackRate,Math.max(.001,re));s(au.ef.frequency,250+900*S.frac+400*re);
- s(au.eg.gain,(S.running?.22+.3*S.frac:re>.02?.15:0)*(inside?1:att*.8));s(au.xg.gain,S.running?(.05+.12*S.frac)*(inside?.6:att):0);
- s(au.tr.playbackRate,Math.max(.001,rr));s(au.tg.gain,(inside?.05:att*.25)*rr*rr*(.5+Math.abs(F.Ttr||0)/1200));
- s(au.wf.frequency,150+ias*25);s(au.wg.gain,clamp(ias/60,0,1)**2*(inside?.25:.15));
- s(au.go.frequency,30+870*rr);s(au.go2.frequency,45+1305*rr);s(au.gg.gain,(inside?.018:.004*att)*rr);
- s(au.so.frequency,80+500*re);s(au.stg.gain,S.starter?.12:0,.02);s(au.cg.gain,S.cm&&S.elec?.03:0,.02);
- s(au.hg.gain,S.low&&rr>.1?.07:0,.01);s(au.out.frequency,inside?2600:16000,.2);if(au.tb)updTurb(s,inside,att)}
+ const nomR=MI8?.95:1.02,rN=rr/nomR,rPitch=clamp(.28+.72*rN,.22,1.35),rEnv=sstep(.03,.55,rr)*(.42+.48*load+.28*desc);
+ const hasIn=!!au.rotIn,extMix=(inside&&hasIn)?.28:(inside?.72:1);
+ if(au.rot){s(au.rot.s.playbackRate,rPitch);s(au.rot.g.gain,att*.78*rEnv*extMix);s(au.rot.flt.frequency,clamp(1600+11000*clamp(rN,0,1)+2500*load+3000*desc,80,20000))}
+ if(au.rotIn){s(au.rotIn.s.playbackRate,rPitch);s(au.rotIn.g.gain,inside?.78*rEnv:0);s(au.rotIn.flt.frequency,clamp(2200+6500*clamp(rN,0,1)+1500*load,80,20000))}
+ if(MI8&&au.tb){const k=inside?.50:att*.72,duck=1-.65*sstep(.50,.95,rr);
+  S.eng.forEach((E,i)=>{const v=au.tb[i];if(!v)return;const n=clamp(E.ng/100,0,1.15),pw=clamp(E.p/1.45e6,0,1.2),act=E.ng>3||E.running||E.start;
+   const eg=act?(E.running?.16+.18*pw:.14*sstep(.03,.35,n))*k*duck*.72:0;
+   s(v.g.gain,eg);s(v.s.playbackRate,clamp((.55+.45*n)*(i===1?1.014:1),.40,1.18));s(v.flt.frequency,clamp(600+1600*n,80,20000))});
+  if(au.apu){const a=clamp(S.apu.n/100,0,1),stOn=S.eng.some(E=>E.start);
+   s(au.apu.g.gain,(.10*sstep(.02,.30,a)+(stOn?.06:0))*k);s(au.apu.s.playbackRate,clamp(.55+.45*a,.45,1.10));s(au.apu.flt.frequency,clamp(550+750*a+(stOn?350:0),80,20000))}}
+ else if(!MI8){const idleB=1-.65*sstep(.50,.95,rr),eg=(S.running?.26+.20*S.frac:re>.02?.14:0)*idleB*(inside?.60:att*.78);
+  if(au.eng){s(au.eng.g.gain,eg);s(au.eng.s.playbackRate,clamp(.48+.52*(re/.65),.38,1.30));s(au.eng.flt.frequency,clamp(550+1600*S.frac+800*clamp(re,0,1.2),80,20000))}
+  if(au.st){s(au.st.g.gain,S.starter?.24*(inside?.80:att):0,.03);s(au.st.s.playbackRate,clamp(.85+.55*re,.75,1.25),.03)}
+  if(au.cl){s(au.cl.g.gain,S.cm&&S.elec?.05*(inside?.8:att*.25):0,.03);s(au.cl.s.playbackRate,1.35,.03)}}
+ if(au.windV){const wf=clamp(ias/60,0,1)**2;s(au.windV.flt.frequency,clamp(240+ias*40,80,20000));s(au.windV.g.gain,wf*(inside?.28:.18*att));s(au.windV.s.playbackRate,clamp(.85+.30*clamp(ias/70,0,1),.8,1.25))}
+ if(au.horn){s(au.horn.g.gain,S.low&&rr>.1?.08:0,.02)}
+ s(au.out.frequency,inside?(hasIn?2800:1950):15000,.2)}
 $('start').onclick=()=>{$('start').style.display='none';try{initAudio()}catch(e){}lockMouse()};
-// Mi-8 turbine sounds: per-engine compressor whine + combustion roar, APU whine, air-starter hiss
-function initTurb(out,gn,flt,noise,osc){const tb=[0,1].map(()=>{const w1=osc('sine',3000),w2=osc('sine',5200),wg=gn(0);w1.connect(wg);w2.connect(wg);wg.connect(out);
-  const rg=gn(0),rf=flt('bandpass',600,.6);noise().connect(rf).connect(rg).connect(out);return{w1,w2,wg,rg,rf}});
- const ap=osc('sine',6000),apg=gn(0);ap.connect(apg).connect(out);const an=gn(0);noise().connect(flt('bandpass',1800,.8)).connect(an).connect(out);const hs=gn(0);noise().connect(flt('highpass',2500)).connect(hs).connect(out);au.tb={tb,ap,apg,an,hs}}
-function updTurb(s,inside,att){const T=au.tb,k=inside?1:att;
- S.eng.forEach((E,i)=>{const n=E.ng/100,e=T.tb[i];s(e.w1.frequency,60+3200*n);s(e.w2.frequency,90+5400*n);s(e.wg.gain,(E.ng>3?.01+.03*n*n:0)*k);s(e.rf.frequency,200+700*n);s(e.rg.gain,(E.running?.05+.25*E.p/1.45e6:E.ng>3?.03*n:0)*k)});
- const a=S.apu.n/100;s(T.ap.frequency,200+6500*a);s(T.apg.gain,a>.02?.02*k:0);s(T.an.gain,a*.08*k);s(T.hs.gain,S.eng.some(E=>E.start)?.06*k:0)}
 // aircraft picker (start screen + side panel): switching reloads the page with #r44 / #mi8
 document.querySelectorAll('.pick button').forEach(b=>{if(b.dataset.a===AIR)b.classList.add('on');b.onclick=e=>{e.stopPropagation();if(b.dataset.a!==AIR){location.hash=b.dataset.a;location.reload();return}$('start').onclick()}});
 $('air').value=AIR;$('air').onchange=e=>{location.hash=e.target.value;location.reload()};
