@@ -48,7 +48,7 @@ func _ready() -> void:
 	_build_ui()
 	var test_url := OS.get_environment("HELISIM_UPDATE_URL")   # testing: use a local server instead of GitHub
 	if test_url != "": BASE = test_url
-	var quiet := DisplayServer.get_name() == "headless" or OS.get_cmdline_user_args().size() > 0 or from_pack or OS.has_feature("editor")
+	var quiet := DisplayServer.get_name() == "headless" or OS.get_cmdline_user_args().size() > 0 or from_pack or OS.has_feature("editor") or int(me.build) == 0
 	if test_url != "" and not from_pack: quiet = false
 	if quiet:
 		proceed.call_deferred()
