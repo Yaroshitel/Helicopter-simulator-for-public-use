@@ -7,41 +7,105 @@ var M := {}                # materials
 var sim: Sim
 var HL_MAT: StandardMaterial3D
 
+var panel_mats: Array = [] # ShaderMaterials created by panel_quad (for dynamic backlighting)
+var ck_fill_light: OmniLight3D = null
+var ck_panel_light: OmniLight3D = null
+
+static var _SH_PANEL: Shader = null
+static var _SH_METAL: Shader = null
+static var _SH_SURF: Shader = null
+static var _TEX_NOISE_FINE: ImageTexture = null
+static var _TEX_NOISE_CRK: ImageTexture = null
+static var _TEX_NRM_FINE: ImageTexture = null
+static var _TEX_NRM_CRK: ImageTexture = null
+
+static func _ensure_cockpit_assets() -> void:
+	if _SH_PANEL == null:
+		_SH_PANEL = load("res://shaders/cockpit/cockpit_panel.gdshader")
+		_SH_METAL = load("res://shaders/cockpit/cockpit_metal.gdshader")
+		_SH_SURF = load("res://shaders/cockpit/cockpit_surface.gdshader")
+		var fine := Gfx.noise_img(256, .24, 21, 3)
+		var crk := Gfx.noise_img(256, .62, 23, 2)
+		_TEX_NOISE_FINE = Gfx.tex(fine)
+		_TEX_NOISE_CRK = Gfx.tex(crk)
+		_TEX_NRM_FINE = Gfx.nmap(fine, 1.8)
+		_TEX_NRM_CRK = Gfx.nmap(crk, 3.0)
+
+static func metal_mat(col: Color, rough := 0.28, metal := 0.70, rim := 0.28, knurl := 0.0, bounce := 0.10, brush := 38.0) -> ShaderMaterial:
+	_ensure_cockpit_assets()
+	var sm := ShaderMaterial.new()
+	sm.shader = _SH_METAL
+	sm.set_shader_parameter("albedo_color", col)
+	sm.set_shader_parameter("roughness_val", rough)
+	sm.set_shader_parameter("metallic_val", metal)
+	sm.set_shader_parameter("rim_glint", rim)
+	sm.set_shader_parameter("knurl_scale", knurl)
+	sm.set_shader_parameter("bounce_lift", bounce)
+	sm.set_shader_parameter("brush_scale", brush)
+	return sm
+
+static func surf_mat(col1: Color, col2: Color, rough := 0.72, metal := 0.06, uv_sc := 10.0, nstr := 1.4, mode := 0.0, sheen := 0.14, bounce := 0.04) -> ShaderMaterial:
+	_ensure_cockpit_assets()
+	var sm := ShaderMaterial.new()
+	sm.shader = _SH_SURF
+	sm.set_shader_parameter("albedo_color", col1)
+	sm.set_shader_parameter("secondary_color", col2)
+	sm.set_shader_parameter("noise_tex", _TEX_NOISE_CRK if mode < 0.5 else _TEX_NOISE_FINE)
+	sm.set_shader_parameter("uv_scale", uv_sc)
+	sm.set_shader_parameter("normal_strength", nstr)
+	sm.set_shader_parameter("roughness_val", rough)
+	sm.set_shader_parameter("metallic_val", metal)
+	sm.set_shader_parameter("pattern_mode", mode)
+	sm.set_shader_parameter("sheen_val", sheen)
+	sm.set_shader_parameter("bounce_lift", bounce)
+	return sm
+
 func _init_mats() -> void:
+	_ensure_cockpit_assets()
 	var paint := StandardMaterial3D.new(); paint.albedo_color = Color("f4f4f2"); paint.roughness = .2; paint.clearcoat_enabled = true; paint.clearcoat = 1; paint.clearcoat_roughness = .02
 	M.paint = paint
-	M.inner = StandardMaterial3D.new(); M.inner.albedo_color = Color("97938b"); M.inner.roughness = .95; M.inner.cull_mode = BaseMaterial3D.CULL_FRONT
-	M.inner.normal_enabled = true; M.inner.normal_texture = Gfx.nmap(Gfx.noise_img(256, .8, 31, 2), 2.0); M.inner.uv1_scale = Vector3(30, 60, 1)
+	M.inner = StandardMaterial3D.new(); M.inner.albedo_color = Color("8c8880"); M.inner.roughness = .92; M.inner.cull_mode = BaseMaterial3D.CULL_FRONT
+	M.inner.normal_enabled = true; M.inner.normal_texture = _TEX_NRM_CRK; M.inner.uv1_scale = Vector3(26, 48, 1)
 	var glass := StandardMaterial3D.new(); glass.albedo_color = Color(.66, .75, .8, .14); glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.roughness = .03; glass.cull_mode = BaseMaterial3D.CULL_DISABLED; glass.metallic_specular = 1.0
 	M.glass = glass
-	M.chrome = Gfx.mat(Color("e0e0e0"), .14, 1); M.steel = Gfx.mat(Color("8a8f96"), .5, .85); M.dark = Gfx.mat(Color("1c1e21"), .55, .3)
-	M.black = Gfx.mat(Color("0c0c0d"), .4, .2); M.eng = Gfx.mat(Color("50555c"), .6, .7); M.exh = Gfx.mat(Color("8a7563"), .45, .85)
+	# Custom PBR brushed/machined cockpit metals (gleam cleanly even inside shadowed cockpits!)
+	M.chrome = metal_mat(Color("e2e8f0"), 0.20, 0.72, 0.42, 0.0, 0.16, 44.0)
+	M.brushed = metal_mat(Color("bcc5d0"), 0.30, 0.68, 0.34, 0.0, 0.12, 52.0)
+	M.steel = metal_mat(Color("8e96a0"), 0.38, 0.72, 0.26, 0.0, 0.09, 36.0)
+	M.gunmetal = metal_mat(Color("343a42"), 0.34, 0.56, 0.32, 0.0, 0.10, 42.0)
+	M.anod = metal_mat(Color("2c3138"), 0.34, 0.54, 0.30, 0.0, 0.09, 40.0)
+	M.knurl = metal_mat(Color("2c3036"), 0.42, 0.30, 0.28, 1.8, 0.09, 28.0)
+	M.switch_tip = metal_mat(Color("eef2f6"), 0.26, 0.18, 0.24, 0.0, 0.20, 24.0)
+	M.white_ring = metal_mat(Color("f0f3f6"), 0.38, 0.06, 0.16, 0.0, 0.18, 20.0)
+	M.red_anod = metal_mat(Color("cf2420"), 0.32, 0.36, 0.34, 0.0, 0.11, 36.0)
+	M.yellow_anod = metal_mat(Color("e6b41c"), 0.36, 0.24, 0.28, 0.0, 0.12, 32.0)
+	M.brass = metal_mat(Color("cca44c"), 0.28, 0.70, 0.32, 0.0, 0.12, 42.0)
+	M.dark = surf_mat(Color("24272c"), Color("17191d"), 0.62, 0.14, 14.0, 1.1, 0.0, 0.14, 0.05)
+	M.black = surf_mat(Color("16181c"), Color("0e1013"), 0.50, 0.18, 16.0, 0.9, 0.0, 0.16, 0.045)
+	M.eng = Gfx.mat(Color("50555c"), .6, .7); M.exh = Gfx.mat(Color("8a7563"), .45, .85)
 	var blade := StandardMaterial3D.new(); blade.vertex_color_use_as_albedo = true; blade.roughness = .25; blade.metallic = .45; blade.cull_mode = BaseMaterial3D.CULL_DISABLED
 	M.blade = blade
-	M.seat = Gfx.mat(Color("6a4f38"), .85); M.red = Gfx.mat(Color("b01818"), .4, .2); M.gold = Gfx.mat(Color("b08a3a"), .35, .8)
-	M.white = paint
-	# cockpit material kit: textures are small, seamless and generated once
-	var fine := Gfx.noise_img(256, .22, 21, 3)
-	var lth := StandardMaterial3D.new(); lth.albedo_color = Color("5a4434"); lth.roughness = .5; lth.normal_enabled = true; lth.normal_texture = Gfx.nmap(fine, 1.6)
-	lth.uv1_scale = Vector3(3, 3, 3); lth.uv1_triplanar = true; lth.clearcoat_enabled = true; lth.clearcoat = .25; lth.clearcoat_roughness = .45
-	M.leather = lth
-	var crk := Gfx.noise_img(256, .6, 23, 2)
-	var cr := StandardMaterial3D.new(); cr.albedo_color = Color("2b2d30"); cr.roughness = .62; cr.normal_enabled = true; cr.normal_texture = Gfx.nmap(crk, 3.0)
-	cr.uv1_scale = Vector3(14, 14, 14); cr.uv1_triplanar = true
-	M.crinkle = cr
-	var cp := StandardMaterial3D.new(); cp.albedo_texture = Gfx.tex(Gfx.noise_img(256, .5, 25, 3, .12, .2)); cp.roughness = 1.0; cp.normal_enabled = true
-	cp.normal_texture = Gfx.nmap(Gfx.noise_img(256, .9, 27, 2), 4.0); cp.uv1_scale = Vector3(6, 6, 6); cp.uv1_triplanar = true
-	M.carpet = cp
-	var rb := StandardMaterial3D.new(); rb.albedo_color = Color("141516"); rb.roughness = .9; rb.normal_enabled = true; rb.normal_texture = Gfx.nmap(crk, 2.0)
-	rb.uv1_scale = Vector3(20, 20, 20); rb.uv1_triplanar = true
-	M.rubber = rb
-	var fb := StandardMaterial3D.new(); fb.albedo_color = Color("7b7a76"); fb.roughness = .95; fb.normal_enabled = true; fb.normal_texture = Gfx.nmap(Gfx.noise_img(256, .8, 29, 2), 2.0)
-	fb.uv1_scale = Vector3(8, 8, 8); fb.uv1_triplanar = true
-	M.fabric = fb
-	var gg := StandardMaterial3D.new(); gg.albedo_color = Color(.8, .85, .9, .07); gg.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; gg.roughness = .02; gg.metallic_specular = 1.0
+	M.seat = surf_mat(Color("624a38"), Color("463426"), 0.56, 0.02, 7.0, 1.3, 0.0, 0.20, 0.04)
+	M.red = M.red_anod; M.gold = M.brass; M.white = paint
+	# Richly shaded cockpit interior materials (leather, crinkle, vinyl, woven carpet, treadplate, quilted liner)
+	M.leather = surf_mat(Color("5b4535"), Color("3d2c20"), 0.48, 0.02, 6.0, 1.5, 0.0, 0.26, 0.045)
+	M.leather_dark = surf_mat(Color("31353b"), Color("1e2126"), 0.60, 0.03, 6.5, 1.5, 0.0, 0.14, 0.045)
+	M.crinkle = surf_mat(Color("2c3036"), Color("1c1f24"), 0.70, 0.10, 18.0, 1.7, 0.0, 0.12, 0.05)
+	M.vinyl = surf_mat(Color("24272c"), Color("16181c"), 0.74, 0.04, 14.0, 1.4, 0.0, 0.08, 0.04)
+	M.placard_dark = metal_mat(Color("1c2026"), 0.74, 0.14, 0.06, 0.0, 0.04, 24.0)
+	M.placard_yellow = metal_mat(Color("cda01a"), 0.70, 0.10, 0.06, 0.0, 0.04, 24.0)
+	M.carpet = surf_mat(Color("25272b"), Color("16181b"), 0.94, 0.0, 9.0, 1.8, 3.0, 0.06, 0.04)
+	M.tread = surf_mat(Color("828a92"), Color("4a5058"), 0.44, 0.62, 6.5, 1.6, 1.0, 0.24, 0.08)
+	M.quilt = surf_mat(Color("5d6861"), Color("3e4741"), 0.86, 0.02, 4.5, 1.5, 2.0, 0.10, 0.045)
+	M.rubber = surf_mat(Color("212328"), Color("131518"), 0.78, 0.04, 22.0, 1.5, 0.0, 0.18, 0.05)
+	M.fabric = surf_mat(Color("7b7a75"), Color("5c5b56"), 0.92, 0.0, 10.0, 1.4, 0.0, 0.08, 0.04)
+	var gg := StandardMaterial3D.new(); gg.albedo_color = Color(.78, .86, .92, .09); gg.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; gg.roughness = .02; gg.metallic_specular = 1.0
 	M.gglass = gg
-	M.anod = Gfx.mat(Color("1d1f22"), .35, .6)
+	var vg := StandardMaterial3D.new(); vg.albedo_color = Color(.10, .36, .20, .42); vg.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; vg.roughness = .06; vg.metallic_specular = 0.9; vg.cull_mode = BaseMaterial3D.CULL_DISABLED
+	M.visor_green = vg
+	var vs := StandardMaterial3D.new(); vs.albedo_color = Color(.10, .12, .16, .48); vs.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; vs.roughness = .06; vs.metallic_specular = 0.9; vs.cull_mode = BaseMaterial3D.CULL_DISABLED
+	M.visor_smoke = vs
 	HL_MAT = StandardMaterial3D.new(); HL_MAT.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; HL_MAT.albedo_color = Color(1, .82, .4, 0)
 	HL_MAT.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; HL_MAT.no_depth_test = true; HL_MAT.render_priority = 10
 
@@ -69,16 +133,16 @@ static func uv_of(K: Array, z: float, th: float, W: int, H: int) -> Vector2:
 	var t := acos(clampf(1.0 - 2.0 * (z - z0) / (z1 - z0), -1, 1)) / PI
 	return Vector2(t * W, fposmod(th, TAU) / TAU * H)
 
-## glass cover and screws for a round instrument at (x, y) on panel node p (panel faces +z)
-func gauge_glass(r: float, x: float, y: float, p: Node3D, screws := 0) -> void:
+## glass cover and 4-corner recessed aircraft mounting screws for a round instrument (panel faces +z)
+func gauge_glass(r: float, x: float, y: float, p: Node3D, screws := 4) -> void:
 	mk(Gfx.cyl(r, r, .002, 32), M.gglass, x, y, .007, p, false).rotation.x = PI / 2
 	for i in screws:
-		var a := PI / 4 + i * PI / 2 * (4.0 / screws) * .5
-		screw(x + cos(a) * r * 1.32, y + sin(a) * r * 1.32, .003, p, r * .1)
+		var a := PI / 4 + i * TAU / float(max(screws, 1))
+		screw(x + cos(a) * r * 1.15, y + sin(a) * r * 1.15, .0032, p, clampf(r * .078, .0024, .0042))
 
 func screw(x: float, y: float, z: float, p: Node3D, r := .004) -> void:
-	var s := mk(Gfx.cyl(r, r, r * .6, 10), M.chrome, x, y, z, p, false); s.rotation.x = PI / 2
-	mk(Gfx.box(r * 1.6, r * .3, r * .3), M.black, x, y, z + r * .35, p, false).rotation.z = randf() * PI
+	var s := mk(Gfx.cyl(r, r, r * .7, 10), M.brushed, x, y, z, p, false); s.rotation.x = PI / 2
+	mk(Gfx.box(r * 1.65, r * .28, r * .28), M.black, x, y, z + r * .36, p, false).rotation.z = fposmod(x * 73.1 + y * 41.7, PI)
 
 func mk(mesh: Mesh, m: Material, x := 0.0, y := 0.0, z := 0.0, p: Node3D = null, shadow := true) -> MeshInstance3D:
 	return Gfx.mi(p if p else model, mesh, m, Vector3(x, y, z), Vector3.ZERO, shadow)
@@ -258,16 +322,63 @@ func blur_disk(r: float, p: Node3D) -> MeshInstance3D:
 	var q := PlaneMesh.new(); q.size = Vector2(2 * r, 2 * r)
 	return mk(q, m, 0, 0, 0, p, false)
 
-## an instrument panel rendered by a 2D Control into a texture on a quad
-func panel_quad(w: float, h: float, ps: float, p: Node3D, drawer: Control) -> SubViewport:
-	# 1.0x resolution with 2x MSAA and UPDATE_ONCE: sharp dials without re-rendering every frame
+## tinted crinkle/enamel cockpit housing material backed by cockpit_surface.gdshader
+static func crinkle_mat(col: Color, rough := 0.64, metal := 0.14, uv_sc := 18.0) -> ShaderMaterial:
+	return surf_mat(col, col.darkened(0.32), rough, metal, uv_sc, 1.7, 0.0, 0.18, 0.055)
+
+## an instrument panel rendered by a 2D Control into a texture on a quad, shaded with cockpit_panel.gdshader
+func panel_quad(w: float, h: float, ps: float, p: Node3D, drawer: Control, top_shadow := 0.36, grain_str := 0.55) -> SubViewport:
+	_ensure_cockpit_assets()
 	var vp := SubViewport.new(); vp.size = Vector2i(int(w * ps), int(h * ps)); vp.transparent_bg = false
 	vp.msaa_2d = Viewport.MSAA_2X
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE; vp.disable_3d = true
 	drawer.size = Vector2(vp.size); vp.add_child(drawer); add_child(vp)
-	var m := StandardMaterial3D.new(); m.albedo_texture = vp.get_texture(); m.roughness = .55
-	m.emission_enabled = true; m.emission_texture = vp.get_texture(); m.emission_energy_multiplier = .32
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var m := ShaderMaterial.new()
+	m.shader = _SH_PANEL
+	m.set_shader_parameter("panel_tex", vp.get_texture())
+	m.set_shader_parameter("grain_tex", _TEX_NOISE_CRK)
+	m.set_shader_parameter("grain_scale", Vector2(maxf(10.0, w * 34.0), maxf(10.0, h * 34.0)))
+	m.set_shader_parameter("grain_strength", grain_str)
+	m.set_shader_parameter("base_roughness", 0.70)
+	m.set_shader_parameter("base_metallic", 0.12)
+	m.set_shader_parameter("top_shadow", top_shadow)
+	m.set_shader_parameter("edge_ao", 0.18)
+	m.set_shader_parameter("emission_base", 0.30)
+	m.set_shader_parameter("backlight_energy", 0.0)
+	panel_mats.append(m)
 	var q := QuadMesh.new(); q.size = Vector2(w, h)
 	mk(q, m, 0, 0, 0, p, false)
 	return vp
+
+## interior key/fill cockpit lighting rig so switches, bezels, and consoles show rich 3D specular modeling
+func setup_cockpit_lighting(seat_local: Vector3, nvg := false, soviet := false) -> void:
+	# Soft sky-bounce fill aft of brow so metallic switches & dark bezels gleam without glaring off screens
+	ck_fill_light = OmniLight3D.new()
+	ck_fill_light.light_color = Color("dde8f4")
+	ck_fill_light.light_energy = 0.38
+	ck_fill_light.omni_range = 2.8
+	ck_fill_light.omni_attenuation = 1.45
+	ck_fill_light.position = seat_local + Vector3(0.0, 0.28, -0.12)
+	model.add_child(ck_fill_light)
+
+	# Gentle lower cockpit console & switch-row wash light (warm civil / red Soviet / NVG green modern)
+	ck_panel_light = OmniLight3D.new()
+	ck_panel_light.light_color = Color("52ff98") if nvg else (Color("ff6e42") if soviet else Color("ffdfb0"))
+	ck_panel_light.light_energy = 0.18
+	ck_panel_light.omni_range = 1.65
+	ck_panel_light.omni_attenuation = 1.75
+	ck_panel_light.position = seat_local + Vector3(0.0, -0.10, -0.22)
+	model.add_child(ck_panel_light)
+
+func update_cockpit_lighting(el: bool, dome_on: bool, nvg := false, soviet := false) -> void:
+	var tint := Color("5cff9a") if nvg else (Color("ff8652") if soviet else Color("ffe2b8"))
+	var bl := (0.42 if dome_on else 0.18) if el else 0.0
+	for pm in panel_mats:
+		if pm is ShaderMaterial:
+			pm.set_shader_parameter("backlight_tint", tint)
+			pm.set_shader_parameter("backlight_energy", bl)
+	if ck_panel_light:
+		ck_panel_light.light_energy = (0.50 if dome_on else 0.20) if el else 0.06
+	if ck_fill_light:
+		ck_fill_light.light_energy = 0.56 if dome_on else 0.38
+

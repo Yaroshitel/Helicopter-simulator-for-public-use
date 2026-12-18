@@ -3,8 +3,8 @@ class_name R44 extends HeliBase
 
 var cyc: Node3D; var col: Node3D; var grip: Node3D; var peds: Array = []; var swash: Node3D; var swR: Node3D
 var rTilt: Node3D; var rSpin: Node3D; var trSpin: Node3D; var blades: Array = []; var blur: MeshInstance3D
-var SW := {}; var keyB: Node3D; var mixK: Node3D; var carbK: Node3D; var fuelL: Node3D; var rbL: Node3D
-var navL: Array = []; var strobeL: MeshInstance3D; var ldg: SpotLight3D; var ldg_flood: SpotLight3D; var taxi_omni: OmniLight3D; var dome_light: OmniLight3D; var ldg_lens: StandardMaterial3D
+var SW := {}; var SW_LED := {}; var keyB: Node3D; var mixK: Node3D; var carbK: Node3D; var fuelL: Node3D; var rbL: Node3D
+var navL: Array = []; var strobeL: MeshInstance3D; var ldg: SpotLight3D; var ldg_flood: SpotLight3D; var taxi_omni: OmniLight3D; var dome_light: OmniLight3D; var ldg_lens: StandardMaterial3D; var dome_lens_mat: StandardMaterial3D
 var panel_vp: SubViewport; var ped_vp: SubViewport; var pdraw: Gauges
 var ang := 0.0; var tra := 0.0
 
@@ -241,101 +241,165 @@ func _tail() -> void:
 	mk(Gfx.cyl(.045, .06, .2, 16), M.eng, -.02, 1.70, 6.22).rotation.x = PI / 2
 
 func _cockpit() -> void:
+	setup_cockpit_lighting(cam_seat() - Vector3(0, -1.15, 0), false, false)
+	# Woven dark charcoal aviation carpet floor + ribbed rubber heel wear mats under pedals
 	mk(Gfx.box(1.15, .04, 1.9), M.carpet, 0, .56, -.95, null, false)
-	# seats: leather cushions with stitched tufts, 4-point harness with buckle
-	var belt := Gfx.mat(Color("2a3140"), .85); var buckle: Material = M.chrome
 	for x in [-.33, .33]:
-		mk(Gfx.box(.5, .1, .5), M.dark, x, .63, -.5)
+		mk(rbox(.36, .012, .52, .005), M.rubber, x, .583, -1.26, null, false)
+		for k in 4:
+			mk(Gfx.box(.30, .004, .010), M.brushed, x, .590, -1.42 + k * .09, null, false)
+	# Side door kick-trim sills, leather armrests & chrome interior door latches
+	for sd in [-1.0, 1.0]:
+		mk(rbox(.06, .16, 1.15, .018), M.vinyl, sd * .59, .70, -.78, null, false)
+		mk(rbox(.07, .045, .44, .016), M.leather, sd * .58, .96, -.62, null, false)
+		mk(rbox(.022, .026, .11, .006), M.chrome, sd * .58, 1.04, -.94, null, false)
+		mk(Gfx.box(.015, .14, .28), M.leather_dark, sd * .57, .74, -.96, null, false) # map pocket
+	# Overhead cabin headliner trim bow, dome fixture, overhead eyeball fresh-air vents & sun visors
+	mk(rbox(.96, .028, .22, .012), M.fabric, 0, 1.88, -.68, null, false)
+	dome_lens_mat = CockpitDetail.dome_fixture(self, model, Vector3(0, 1.855, -.68), Vector3.ZERO, false)
+	for sd in [-1.0, 1.0]:
+		CockpitDetail.sun_visor(self, model, Vector3(sd * .28, 1.825, -.96), Vector3(.72, -sd * .12, 0), .30, .092, false)
+		CockpitDetail.eyeball_vent(self, model, Vector3(sd * .34, 1.858, -.68), Vector3(.85, -sd * .25, 0), .022)
+	# Braided windscreen/avionics wire loom hugging the curved windscreen center post
+	var loom_pts := PackedVector3Array()
+	for lz in [-1.62, -1.48, -1.30, -1.10, -.88]:
+		loom_pts.append(sec_pt(CAB_K, lz, PI / 2) + Vector3(0.012, -0.014, 0.006))
+	CockpitDetail.cable_loom(self, model, loom_pts, .0060)
+
+	# Seats: sculpted stitched saddle leather with side bolsters, 4-point harnesses & quick-release buckles
+	var belt := surf_mat(Color("2d3544"), Color("1e2430"), 0.86, 0.0, 12.0, 1.2, 0.0, 0.08, 0.04)
+	for x in [-.33, .33]:
+		mk(Gfx.box(.5, .1, .5), M.gunmetal, x, .63, -.5)
 		mk(rbox(.47, .1, .45, .04), M.leather, x, .73, -.48)
+		for sd in [-1.0, 1.0]:
+			mk(rbox(.07, .07, .44, .03), M.leather, x + sd * .21, .76, -.48)
 		var bk := grp(model, x, 1.06, -.2); bk.rotation.x = -.12
 		mk(rbox(.47, .6, .1, .04), M.leather, 0, 0, 0, bk)
-		for yy in [-.15, .05, .2]: mk(Gfx.box(.4, .006, .012), M.black, 0, yy, .05, bk)
+		for sd in [-1.0, 1.0]:
+			mk(rbox(.07, .56, .11, .03), M.leather, sd * .21, 0, .02, bk)
+		for yy in [-.15, .05, .2]: mk(Gfx.box(.38, .006, .012), M.black, 0, yy, .05, bk)
 		mk(rbox(.3, .17, .08, .035), M.leather, 0, .38, .01, bk)
 		for sd in [-1, 1]:
 			var a := Vector3(x + sd * .11, 1.34, -.15); var b := Vector3(x + sd * .05, .84, -.55)
 			mk(Gfx.line_tube(a, b, .022, 4), belt).scale = Vector3(1, 1, .25)
+			mk(Gfx.box(.044, .022, .008), M.brushed, x + sd * .085, 1.12, -.33, null, false)
 			mk(Gfx.line_tube(Vector3(x + sd * .22, .78, -.3), Vector3(x + sd * .04, .82, -.56), .022, 4), belt)
-		mk(Gfx.cyl(.045, .045, .015, 16), buckle, x, .83, -.57).rotation.x = PI / 2
-	mk(rbox(.34, .42, .6, .03), M.crinkle, 0, .78, -.7)
-	# circuit breakers on the console top
-	for i in 7:
-		for j in 2:
-			mk(Gfx.cyl(.007, .007, .014, 10), M.black, -.12 + i * .04, 1.0, -.88 + j * .05)
-	var cbl := Label3D.new(); cbl.text = "CIRCUIT BREAKERS"; cbl.font_size = 24; cbl.pixel_size = .0007; cbl.position = Vector3(0, .995, -.94); cbl.rotation.x = -PI / 2; cbl.modulate = Color("cccccc"); cbl.outline_size = 0
-	model.add_child(cbl)
-	# cyclic T-bar
+		mk(Gfx.cyl(.045, .045, .015, 16), M.chrome, x, .83, -.57).rotation.x = PI / 2
+		mk(Gfx.cyl(.018, .018, .018, 12), M.red_anod, x, .83, -.572).rotation.x = PI / 2
+
+	# Center console box + detailed Klixon circuit-breaker matrix with silver collars & white amp rings
+	mk(rbox(.34, .42, .62, .03), M.crinkle, 0, .78, -.7)
+	CockpitDetail.circuit_breaker_bank(self, model, Vector3(0, .992, -.85), Vector3(-PI / 2, 0, 0), 7, 2, .038, .046, "CIRCUIT BREAKERS")
+
+	# Cyclic T-bar with stitched boot, ribbed rubber grips, red PTT trigger & 4-way trim hat
 	cyc = grp(model, 0, .6, -.98)
-	mk(Gfx.cyl(.022, .028, .44, 12), M.black, 0, .22, 0, cyc)
-	mk(Gfx.cyl(.018, .018, .62, 12), M.black, .03, .44, 0, cyc).rotation.z = PI / 2
+	mk(Gfx.cyl(.062, .032, .11, 16), M.leather_dark, 0, .035, 0, cyc)
+	for k in 3:
+		mk(Gfx.torus(.044 - k * .006, .005, 16, 6), M.rubber, 0, .02 + k * .026, 0, cyc)
+	mk(Gfx.torus(.062, .004, 18, 6), M.chrome, 0, .005, 0, cyc)
+	mk(Gfx.cyl(.022, .028, .44, 12), M.gunmetal, 0, .22, 0, cyc)
+	mk(Gfx.cyl(.018, .018, .62, 12), M.gunmetal, .03, .44, 0, cyc).rotation.z = PI / 2
+	mk(Gfx.cyl(.026, .026, .05, 14), M.chrome, 0, .44, 0, cyc)
 	for x in [-.27, .33]:
 		mk(Gfx.cyl(.024, .022, .13, 16), M.rubber, x, .5, 0, cyc)
+		for k in 5:
+			mk(Gfx.torus(.0235, .0022, 16, 5), M.gunmetal, x, .455 + k * .021, 0, cyc)
 		mk(Gfx.sphere(.024, 12, 6, true), M.rubber, x, .565, 0, cyc)
-		mk(Gfx.cyl(.007, .007, .012, 8), M.red, x + .012, .555, -.02, cyc).rotation.x = PI / 2
-	mk(Gfx.cyl(.06, .03, .1, 16), M.rubber, 0, .03, 0, cyc)
+		mk(Gfx.cyl(.0075, .0075, .013, 10), M.red_anod, x + .012, .555, -.02, cyc).rotation.x = PI / 2
+		mk(Gfx.cyl(.0085, .0065, .014, 8), M.knurl, x - .006, .572, .008, cyc) # 4-way trim hat
 	hit("cyc", Vector3(.12, .2, .12), .33, .48, 0, cyc)
-	# collective + twist grip
+
+	# Collective + twist throttle grip with ribbed rings, friction collar & switch head
 	col = grp(model, .08, .66, -.18)
-	mk(Gfx.cyl(.018, .022, .6, 12), M.black, 0, 0, -.3, col).rotation.x = PI / 2
+	mk(Gfx.cyl(.018, .022, .6, 12), M.gunmetal, 0, 0, -.3, col).rotation.x = PI / 2
+	mk(Gfx.cyl(.026, .026, .024, 14), M.chrome, 0, 0, -.54, col).rotation.x = PI / 2
 	grip = grp(col, 0, 0, -.62)
 	mk(Gfx.cyl(.027, .027, .13, 20), M.rubber, 0, 0, 0, grip).rotation.x = PI / 2
-	for k in 5: mk(Gfx.torus(.027, .003, 20, 4), M.dark, 0, 0, -.05 + k * .025, grip)
-	mk(rbox(.05, .04, .05, .01), M.anod, 0, .02, -.08, grip)
-	mk(Gfx.box(.012, .02, .13), M.red, 0, .026, 0, grip)
+	for k in 5: mk(Gfx.torus(.0275, .003, 20, 4), M.gunmetal, 0, 0, -.05 + k * .025, grip)
+	mk(rbox(.054, .044, .056, .010), M.gunmetal, 0, .02, -.082, grip)
+	mk(Gfx.cyl(.004, .004, .018, 8), M.chrome, .016, .042, -.078, grip) # governor mini-toggle on collective head
+	mk(Gfx.sphere(.0055, 8, 6), M.red_anod, -.014, .042, -.080, grip)    # starter pushbutton
+	mk(Gfx.box(.012, .02, .13), M.red_anod, 0, .026, 0, grip)
 	hit("coll", Vector3(.08, .08, .36), 0, 0, -.32, col); hit("twist", Vector3(.08, .08, .14), 0, 0, -.62, col)
+
+	# Anti-torque pedals with brushed-aluminum anti-slip treads & steel linkages
 	for x in [.24, .43]:
-		var p := mk(rbox(.085, .13, .025, .008), M.rubber, x, .66, -1.5); p.rotation.x = -.5; peds.append(p)
-		mk(Gfx.cyl(.012, .012, .12, 8), M.steel, x, .6, -1.47)
+		var p := grp(model, x, .66, -1.5); p.rotation.x = -.5
+		mk(rbox(.088, .135, .022, .007), M.gunmetal, 0, 0, 0, p, false)
+		for k in 4:
+			mk(Gfx.box(.072, .012, .006), M.brushed, 0, -.042 + k * .028, .012, p, false)
+		peds.append(p)
+		mk(Gfx.cyl(.012, .012, .13, 8), M.steel, x, .6, -1.47)
 	for x in [-.24, -.43]:
-		mk(rbox(.085, .13, .025, .008), M.rubber, x, .66, -1.5).rotation.x = -.5
-		mk(Gfx.cyl(.012, .012, .12, 8), M.steel, x, .6, -1.47)
+		var p2 := grp(model, x, .66, -1.5); p2.rotation.x = -.5
+		mk(rbox(.088, .135, .022, .007), M.gunmetal, 0, 0, 0, p2, false)
+		for k in 4:
+			mk(Gfx.box(.072, .012, .006), M.brushed, 0, -.042 + k * .028, .012, p2, false)
+		mk(Gfx.cyl(.012, .012, .13, 8), M.steel, x, .6, -1.47)
 	hit("ped", Vector3(.3, .15, .1), .335, .66, -1.5, model)
-	# instrument panel
+
+	# Main instrument panel + contoured stitched vinyl glare shield + compass + limitations placard
 	var panel := grp(model, 0, 1.2, -1.42); panel.rotation.x = -.27
 	pdraw = R44Panel.new(); pdraw.heli = self; pdraw.PS = 1400
-	panel_vp = panel_quad(.8, .42, 1400, panel, pdraw)
+	panel_vp = panel_quad(.8, .42, 1400, panel, pdraw, 0.34, 0.55)
 	mk(rbox(.86, .48, .2, .025), M.crinkle, 0, 0, -.101, panel)
-	var hood := mk(rbox(.92, .035, .26, .016), M.crinkle, 0, .24, .04, panel); hood.rotation.x = .12
+	CockpitDetail.glareshield(self, panel, .92, .26, .24, .04, "civil")
 	for sx in [-.405, .405]:
-		for sy in [-.2, .2]: screw(sx, sy, .002, panel, .0045)
-	# magnetic compass on the glare shield
-	var cmp := grp(panel, .0, .3, .03)
-	mk(rbox(.07, .05, .05, .01), M.black, 0, 0, 0, cmp)
-	mk(Gfx.box(.04, .022, .002), Gfx.mat(Color("d8d2c0"), .5), 0, 0, .026, cmp)
-	mk(Gfx.box(.002, .022, .003), M.red, 0, 0, .027, cmp)
+		for sy in [-.2, .2]: screw(sx, sy, .003, panel, .0048)
+	CockpitDetail.compass(self, panel, Vector3(0.0, .302, .025), false)
+	CockpitDetail.placard(self, panel, Vector3(-.24, .258, .135), Vector3(-.55, 0, 0), .18, .032, "ROBINSON R44 RAVEN II", "VNE 130 KT · RPM 101-102%", "dark")
+	CockpitDetail.placard(self, panel, Vector3(.24, .258, .135), Vector3(-.55, 0, 0), .16, .032, "CAUTION: LOW-G", "AVOID ABRUPT FORWARD CYCLIC", "yellow")
+
+	# Lower avionics pedestal + full 3D radio/GPS bezels & dual-concentric tuning knobs
 	var ped := grp(model, 0, .8, -1.36); ped.rotation.x = -.5
 	var pd := R44Pedestal.new(); pd.heli = self; pd.PS = 1400
-	ped_vp = panel_quad(.3, .4, 1400, ped, pd)
+	ped_vp = panel_quad(.3, .4, 1400, ped, pd, 0.22, 0.45)
 	mk(rbox(.33, .43, .3, .02), M.crinkle, 0, 0, -.151, ped)
-	# switches
+	CockpitDetail.avionics_stack_3d(self, ped, .3, .4, "robinson")
+
+	# Gleaming machined toggle switches with hex lock-nuts, luminous tips, red hinged clutch guard & status LEDs
 	for sw in SWX:
-		var id: String = sw[0]; var p := grp(panel, sw[1], -.145, 0)
-		mk(Gfx.cyl(.009, .009, .008, 16), M.chrome, 0, 0, .004, p).rotation.x = PI / 2
-		var lev := grp(p, 0, 0, .008)
-		mk(Gfx.cyl(.003, .0035, .024, 8), M.chrome, 0, 0, .012, lev).rotation.x = PI / 2
-		mk(Gfx.sphere(.0045, 8, 4), M.chrome, 0, 0, .024, lev)
-		SW[id] = lev
-		if id == "clutch":
-			mk(Gfx.box(.004, .03, .03), M.red, -.014, 0, .015, p); mk(Gfx.box(.004, .03, .03), M.red, .014, 0, .015, p)
-		hit(id, Vector3(.045, .05, .04), 0, 0, .02, p)
+		var id: String = sw[0]
+		var is_clutch := id == "clutch"
+		var tip := "red" if is_clutch else ("yellow" if id in ["batt", "alt"] else "white")
+		var res := CockpitDetail.toggle(self, panel, Vector3(sw[1], -.145, .001), {
+			guard = is_clutch, tip = tip, led = true,
+			led_col = Color("ffae20") if is_clutch else Color("44f088"), scale = 1.0
+		})
+		SW[id] = res.pivot
+		if res.led_mat: SW_LED[id] = res.led_mat
+		hit(id, Vector3(.045, .055, .045), 0, 0, .02, res.root)
+
+	# All 16 round dials with stepped gunmetal bezels, silver inner chamfers, 4 corner screws & setting knobs
 	for g in GA:
-		var rim := mk(Gfx.torus(g.r + .002, .0045, 48, 8), M.anod, g.x, g.y, .004, panel); rim.rotation.x = PI / 2
-		gauge_glass(g.r, g.x, g.y, panel)
-		hit(g.id, Vector3(g.r * 1.8, g.r * 1.8, .01), g.x, g.y, .009, panel)
-	hit("ann", Vector3(.77, .036, .01), 0, .18, .006, panel)
-	var keyG := grp(panel, .27, -.14, .005)
-	mk(Gfx.cyl(.017, .019, .012, 20), M.chrome, 0, 0, 0, keyG).rotation.x = PI / 2
-	keyB = grp(keyG); mk(Gfx.box(.012, .034, .008), M.chrome, 0, .004, .012, keyB)
+		CockpitDetail.gauge_bezel(self, panel, g, false)
+		hit(g.id, Vector3(g.r * 1.8, g.r * 1.8, .012), g.x, g.y, .009, panel)
+	hit("ann", Vector3(.77, .036, .012), 0, .18, .006, panel)
+
+	# Detailed ignition key barrel + brushed hex collar + brass/chrome key bow + Robinson fob
+	var keyG := grp(panel, .27, -.14, .004)
+	mk(Gfx.cyl(.021, .022, .005, 20), M.gunmetal, 0, 0, .002, keyG, false).rotation.x = PI / 2
+	mk(Gfx.cyl(.017, .018, .010, 6), M.chrome, 0, 0, .006, keyG, false).rotation.x = PI / 2
+	mk(Gfx.cyl(.012, .012, .012, 16), M.brushed, 0, 0, .008, keyG, false).rotation.x = PI / 2
+	keyB = grp(keyG, 0, 0, .012)
+	mk(rbox(.012, .036, .006, .002), M.brass, 0, .004, .010, keyB, false)
+	mk(Gfx.torus(.009, .0015, 14, 6), M.chrome, 0, -.018, .014, keyB, false)
+	mk(rbox(.016, .028, .003, .002), M.red_anod, 0, -.036, .015, keyB, false)
 	hit("key", Vector3(.06, .06, .04), 0, 0, .01, keyG)
-	var knob := func(x: float, y: float, m: Material, id: String) -> Node3D:
-		var g := grp(ped, x, y, 0)
-		mk(Gfx.cyl(.004, .004, .06, 8), M.chrome, 0, 0, 0, g).rotation.x = PI / 2
-		var k := grp(g, 0, 0, .012); mk(Gfx.cyl(.015, .015, .02, 16), m, 0, 0, 0, k).rotation.x = PI / 2
-		hit(id, Vector3(.06, .06, .06), 0, 0, .02, g)
-		return k
-	mixK = knob.call(-.08, -.1, M.red, "mix"); carbK = knob.call(.08, -.1, M.black, "carb")
-	fuelL = grp(ped, -.08, -.165, .01); mk(Gfx.box(.014, .05, .014), M.red, 0, .018, 0, fuelL); hit("fuelV", Vector3(.06, .06, .04), 0, 0, .01, fuelL)
-	rbL = grp(ped, .08, -.165, .01); mk(Gfx.cyl(.006, .006, .04, 8), M.chrome, 0, 0, .02, rbL).rotation.x = PI / 2
-	mk(Gfx.box(.05, .012, .012), M.red, 0, 0, .04, rbL); hit("rbrake", Vector3(.06, .06, .06), 0, 0, .02, rbL)
+
+	# Vernier push-pull knobs (Mixture & Carb Heat), checkered Fuel Valve lever, & Rotor Brake T-handle
+	mixK = CockpitDetail.pull_knob(self, ped, Vector3(-.08, -.1, .002), M.red_anod, false)
+	hit("mix", Vector3(.06, .06, .06), -.08, -.1, .02, ped)
+	carbK = CockpitDetail.pull_knob(self, ped, Vector3(.08, -.1, .002), M.knurl, false)
+	hit("carb", Vector3(.06, .06, .06), .08, -.1, .02, ped)
+	var fv_base := grp(ped, -.08, -.165, .004)
+	mk(Gfx.cyl(.014, .015, .008, 16), M.brushed, 0, 0, .004, fv_base, false).rotation.x = PI / 2
+	fuelL = grp(fv_base, 0, 0, .008)
+	mk(Gfx.cyl(.007, .007, .014, 12), M.chrome, 0, 0, .004, fuelL, false).rotation.x = PI / 2
+	mk(rbox(.016, .052, .014, .004), M.red_anod, 0, .018, .008, fuelL, false)
+	hit("fuelV", Vector3(.06, .06, .04), 0, 0, .01, fv_base)
+	rbL = CockpitDetail.pull_knob(self, ped, Vector3(.08, -.165, .002), M.red_anod, true)
+	hit("rbrake", Vector3(.06, .06, .06), .08, -.165, .02, ped)
 
 ## small exterior parts: landing lights, door handles, hinges, antennas, cowling louvres, fuel cap, step plates
 func _details() -> void:
@@ -391,10 +455,14 @@ func animate(dt: float, t: float) -> void:
 	upd_rods()
 	cyc.rotation = Vector3(-C.cy * .22, 0, -C.cx * .18); col.rotation.x = C.coll * .32 - .08; grip.rotation.z = S.thr * 1.2
 	peds[0].position.z = -1.5 + C.ped * .07; peds[1].position.z = -1.5 - C.ped * .07
-	for sw in SWX: SW[sw[0]].rotation.x = -.6 if S[sw[0]] else .6
-	keyB.rotation.z = -(S.key - 2) * .5; mixK.position.z = .012 if S.mix else .045; carbK.position.z = .012 + S.carb * .035
-	fuelL.rotation.z = 0.0 if S.fuelV else -PI / 2; rbL.position.z = .03 if S.rbrake else .01
 	var el: bool = S.elec
+	for sw in SWX:
+		var k: String = sw[0]; var on: bool = bool(S[k])
+		SW[k].rotation.x = -.6 if on else .6
+		if SW_LED.has(k):
+			(SW_LED[k] as StandardMaterial3D).emission_energy_multiplier = 2.2 if (on and (el or k == "batt")) else 0.08
+	keyB.rotation.z = -(S.key - 2) * .5; mixK.position.z = .014 if S.mix else .048; carbK.position.z = .014 + S.carb * .035
+	fuelL.rotation.z = 0.0 if S.fuelV else -PI / 2; rbL.position.z = .034 if S.rbrake else .012
 	for l in navL: l.visible = el and S.nav
 	strobeL.visible = el and S.strobe and fmod(t * 1.2, 1.0) < .08
 	var ldg_on: bool = el and S.ldg
@@ -402,9 +470,12 @@ func animate(dt: float, t: float) -> void:
 	if ldg_flood: ldg_flood.light_energy = 16.0 if ldg_on else 0.0
 	if taxi_omni: taxi_omni.light_energy = 3.6 if ldg_on else 0.0
 	if ldg_lens: ldg_lens.emission_energy_multiplier = 9.0 if ldg_on else .2
+	var dome_on: bool = (el or S.batt) and S.get("dome", false)
 	if dome_light:
-		var dome_on: bool = (el or S.batt) and S.get("dome", false)
-		dome_light.light_energy = 1.15 if dome_on else (0.18 if el else 0.0)
+		dome_light.light_energy = 1.25 if dome_on else (0.22 if el else 0.0)
+	if dome_lens_mat:
+		dome_lens_mat.emission_energy_multiplier = 3.5 if dome_on else 0.2
+	update_cockpit_lighting(el, dome_on, false, false)
 
 var _ped_on := -1
 func redraw_panels() -> void:
@@ -422,17 +493,26 @@ func cam_seat() -> Vector3: return Vector3(.33, .5, -.55)
 class R44Panel extends Gauges:
 	func _draw() -> void:
 		var h: R44 = heli; var F: Sim = h.sim; var S: Dictionary = F.S; var el: bool = S.elec
-		draw_rect(Rect2(Vector2.ZERO, size), Color("24272b"))
+		panel_plate(Color("24282e"), [
+			[Rect2(P2(-.365, .155), Vector2(.46 * PS, .245 * PS)), "FLIGHT INSTRUMENTS"],
+			[Rect2(P2(.102, .155), Vector2(.292 * PS, .185 * PS)), "ENGINE · FUEL"],
+			[Rect2(P2(-.388, -.095), Vector2(.776 * PS, .105 * PS)), "ELECTRICAL · LIGHTS · IGNITION"],
+		])
 		for g in h.GA: dial(g)
-		var sw_lab := {avion = "AVIONICS", ldg = "LDG LT", nav = "NAV LT", dome = "DOME"}
+		var sw_lab := {avion = "AVION", ldg = "LDG", nav = "NAV", dome = "DOME", strobe = "STRB"}
 		for sw in R44.SWX:
-			txt(sw_lab.get(sw[0], sw[0].to_upper()), P2(sw[1], -.108), 15, Color("dddddd"))
+			var id: String = sw[0]
+			var is_cl := id == "clutch"
+			switch_legend(sw[1], -.145, sw_lab.get(id, id.to_upper()), "ENG" if is_cl else "ON", "DIS" if is_cl else "OFF", Color("eef2f6"), 13.0, is_cl)
 		var k := P2(.27, -.14)
+		draw_circle(k, 38, Color(0.06, 0.07, 0.08, 0.55))
+		draw_arc(k, 38, 0, TAU, 32, Color("6c7480"), 1.5, true)
 		var kl := ["OFF", "R", "L", "BOTH", "START"]
 		for i in 5:
-			var a := -PI / 2 + (i - 2) * .5; txt(kl[i], k + Vector2(cos(a), sin(a)) * 48, 13, Color("dddddd"))
-		txt("IGNITION", k + Vector2(0, 48), 13, Color("dddddd"))
-		draw_rect(Rect2(P2(-.385, .198), Vector2(.77 * PS, .036 * PS)), Color("555555"), false, 2)
+			var a := -PI / 2 + (i - 2) * .5
+			draw_line(k + Vector2(cos(a), sin(a)) * 28, k + Vector2(cos(a), sin(a)) * 37, Color("d8e0e8"), 2.0)
+			txt(kl[i], k + Vector2(cos(a), sin(a)) * 50, 12, Color("eef2f6"))
+		txt("IGNITION", k + Vector2(0, 50), 12, Color("ffd166"))
 		var e := Sim.euler_yxz(F.q); var hdg := fposmod(-rad_to_deg(e.y), 360.0); var vb := F.q.inverse() * (F.v - F.wind); var ias := maxf(0, -vb.z * 1.944)
 		var G := {}
 		for g in h.GA: G[g.id] = g
@@ -461,18 +541,23 @@ class R44Panel extends Gauges:
 class R44Pedestal extends Gauges:
 	func _draw() -> void:
 		var h: R44 = heli; var S: Dictionary = h.sim.S; var on: bool = S.avion and S.elec
-		draw_rect(Rect2(Vector2.ZERO, size), Color("1d1f22"))
+		panel_plate(Color("1e2127"))
 		var sx := size.x / 420.0; var sy := size.y / 560.0
-		var unit := func(y: float, hh: float, t: String, tx: String):
-			draw_rect(Rect2(Vector2(14 * sx, y * sy), Vector2(392 * sx, hh * sy)), Color("0d0e10"))
-			draw_rect(Rect2(Vector2(14 * sx, y * sy), Vector2(392 * sx, hh * sy)), Color("444444"), false)
-			txt(t, Vector2(22 * sx, (y + 12) * sy), 12, Color("999999"), HORIZONTAL_ALIGNMENT_LEFT)
-			if on: txt(tx, Vector2(90 * sx, (y + hh / 2) * sy), 26, Color("ffb347"), HORIZONTAL_ALIGNMENT_LEFT)
-			draw_circle(Vector2(370 * sx, (y + hh / 2) * sy), 14, Color("2a2c30"))
-		unit.call(14, 70, "COM/NAV", "122.850 ⇄ 121.500"); unit.call(94, 60, "XPDR", "1200   ALT"); unit.call(164, 46, "AUDIO", ""); unit.call(220, 120, "GPS", "")
+		var unit := func(y: float, hh: float, t: String, tx: String, col := Color("ffb347")):
+			draw_rect(Rect2(Vector2(14 * sx, y * sy), Vector2(392 * sx, hh * sy)), Color("0b0d10"))
+			draw_rect(Rect2(Vector2(14 * sx, y * sy), Vector2(392 * sx, hh * sy)), Color("4a525e"), false, 1.5)
+			txt(t, Vector2(24 * sx, (y + 13) * sy), 12, Color("a8b2be"), HORIZONTAL_ALIGNMENT_LEFT)
+			if on: txt(tx, Vector2(68 * sx, (y + hh * 0.56) * sy), 24, col, HORIZONTAL_ALIGNMENT_LEFT)
+		unit.call(14, 70, "COM/NAV  GTR 225", "122.850 ⇄ 121.500", Color("ffb84d"))
+		unit.call(94, 60, "XPDR  GTX 335", "1200   ALT   ADS-B", Color("48f09c"))
+		unit.call(164, 46, "AUDIO  GMA 350H", "COM1  ICS  PA  MKR", Color("b8d0e4"))
+		unit.call(220, 120, "GPS  GTN 650Xi", "", Color("5ec8ff"))
 		if on:
-			draw_rect(Rect2(Vector2(70 * sx, 240 * sy), Vector2(280 * sx, 90 * sy)), Color("103018"))
-			txt("GS 0 kt  TRK ---", Vector2(100 * sx, 262 * sy), 14, Color("44ff88"), HORIZONTAL_ALIGNMENT_LEFT)
-		for l in [["MIXTURE", 98, 392], ["CARB HEAT", 322, 392], ["FUEL VALVE", 98, 482], ["ROTOR BRAKE", 322, 482]]: txt(l[0], Vector2(l[1] * sx, l[2] * sy), 14, Color("dddddd"))
-		txt("PULL = CUT-OFF", Vector2(98 * sx, 452 * sy), 11, Color("ee4444")); txt("PULL = HOT", Vector2(322 * sx, 452 * sy), 11, Color("aaaaaa"))
-		txt("ON ↑   OFF →", Vector2(98 * sx, 545 * sy), 11, Color("aaaaaa")); txt("PULL = ON", Vector2(322 * sx, 545 * sy), 11, Color("aaaaaa"))
+			draw_rect(Rect2(Vector2(54 * sx, 240 * sy), Vector2(288 * sx, 84 * sy)), Color("0c2616"))
+			draw_rect(Rect2(Vector2(54 * sx, 240 * sy), Vector2(288 * sx, 84 * sy)), Color("2e6842"), false, 1.5)
+			txt("DTK 000°  GS 0 KT  TRK ---", Vector2(72 * sx, 266 * sy), 13, Color("52ff9a"), HORIZONTAL_ALIGNMENT_LEFT)
+			txt("VALLEY HELIPAD  ·  WPT 01", Vector2(72 * sx, 298 * sy), 12, Color("a0e8c0"), HORIZONTAL_ALIGNMENT_LEFT)
+		for l in [["MIXTURE", 98, 386], ["CARB HEAT", 322, 386], ["FUEL VALVE", 98, 476], ["ROTOR BRAKE", 322, 476]]:
+			txt(l[0], Vector2(l[1] * sx, l[2] * sy), 14, Color("eef2f6"))
+		txt("PULL = CUT-OFF", Vector2(98 * sx, 452 * sy), 11, Color("ff6655")); txt("PULL = HOT", Vector2(322 * sx, 452 * sy), 11, Color("c4ccd4"))
+		txt("ON ↑   OFF →", Vector2(98 * sx, 545 * sy), 11, Color("c4ccd4")); txt("PULL = ON", Vector2(322 * sx, 545 * sy), 11, Color("ff8866"))
