@@ -74,7 +74,7 @@ def build(out_path: str) -> None:
         nx=3.2, nt=2.5, nb=3.6, cf=0.44,
         mat_body=mat_paint, mat_glass=mat_glass, glass_fn=b407_glass, parent=fus, split_angle=34.0,
     )
-    H.add_cabin_interior(y_seat=1.32, z_floor=0.66, half_w=0.58, tandem=False, parent=fus)
+    H.add_cabin_interior(y_seat=1.12, z_floor=0.66, half_w=0.58, tandem=False, parent=fus)
 
     # Crisp 3D rectangular windscreen mullion, door pillars, handles, wipers & nose lamps
     H.add_box_polyline("B407_CenterPost", [(0.0, 2.66, 1.28), (0.0, 2.15, 1.76), (0.0, 1.35, 2.18)], 0.015, mat=mat_dark, parent=fus)

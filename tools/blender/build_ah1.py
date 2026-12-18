@@ -59,7 +59,7 @@ def build(out_path: str) -> None:
         (4.52,  [(0.0, 1.60), (0.28, 1.58), (0.35, 1.44), (0.33, 1.20), (0.24, 1.08), (0.0, 1.06)]),
         (4.92,  [(0.0, 1.50), (0.19, 1.48), (0.23, 1.38), (0.21, 1.24), (0.14, 1.18), (0.0, 1.16)]),
     ]
-    H.loft_faceted("AH1_MainHull", hull_st, mat=mat_grey, parent=fus, bevel_width=0.012, split_angle=22.0)
+    H.loft_faceted("AH1_MainHull", hull_st, mat=mat_grey, parent=fus, bevel_width=0.012, split_angle=22.0, open_top_y=(1.12, 4.55))
 
     # Lower ammo-bay side fairing cheeks & service louvers
     for sd in (-1.0, 1.0):

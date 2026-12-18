@@ -20,7 +20,7 @@ func door_th() -> Array:
 	return o
 
 var MM: Node3D; var rT: Node3D; var rS: Node3D; var bl: Array = []; var bz: MeshInstance3D; var sw: Node3D; var tS: Node3D
-var sticks: Array = []; var col: Node3D; var grp_: Node3D; var pd: Array = []; var nav8: Array = []; var bcn: Array = []; var ldgs: Array = []
+var sticks: Array = []; var col: Node3D; var grp_: Node3D; var pd: Array = []; var nav8: Array = []; var bcn: Array = []; var ldgs: Array = []; var ldg_flood: SpotLight3D; var taxi_omni: OmniLight3D; var dome_light: OmniLight3D
 var cl: Array = []; var rbH: Node3D; var selK: Node3D; var apuS: StandardMaterial3D; var stB: StandardMaterial3D; var SW8: Array = []
 var pn8_vp: SubViewport; var cn8_vp: SubViewport; var oh8_vp: SubViewport; var draws: Array = []
 var G8: Array = []; var WIN: Array = []
@@ -291,8 +291,14 @@ func _gear() -> void:
 	bcn = [lt.call(Color(1, .06, .06), 0, 3.12, 5.0, .09), lt.call(Color(1, .06, .06), 0, .46, -.6, .09)]
 	for x in [-.4, .4]:
 		mk(Gfx.cyl(.11, .11, .06, 16), M.chrome, x, .6, -6.3)
-		var s := SpotLight3D.new(); s.light_color = Color("fff4e0"); s.light_energy = 0; s.spot_range = 300; s.spot_angle = 18; s.position = Vector3(x, .55, -6.3)
-		MM.add_child(s); s.look_at_from_position(s.position, Vector3(x, -3, -20)); ldgs.append(s)
+		var s := SpotLight3D.new(); s.light_color = Color("fff6e6"); s.light_energy = 0; s.spot_range = 650; s.spot_angle = 36; s.spot_attenuation = 0.50; s.spot_angle_attenuation = 0.65; s.position = Vector3(x, .70, -6.3)
+		MM.add_child(s); s.look_at_from_position(s.position, Vector3(x, -1.6, -24)); ldgs.append(s)
+	ldg_flood = SpotLight3D.new(); ldg_flood.light_color = Color("fff1d8"); ldg_flood.light_energy = 0; ldg_flood.spot_range = 190; ldg_flood.spot_angle = 68; ldg_flood.spot_attenuation = 0.62; ldg_flood.spot_angle_attenuation = 0.55; ldg_flood.position = Vector3(0, .75, -6.3)
+	MM.add_child(ldg_flood); ldg_flood.look_at_from_position(ldg_flood.position, Vector3(0, -5.0, -16))
+	taxi_omni = OmniLight3D.new(); taxi_omni.light_color = Color("ffeed4"); taxi_omni.light_energy = 0; taxi_omni.omni_range = 34; taxi_omni.omni_attenuation = 1.05; taxi_omni.position = Vector3(0, .85, -6.7)
+	MM.add_child(taxi_omni)
+	dome_light = OmniLight3D.new(); dome_light.light_color = Color("ffe8c8"); dome_light.light_energy = 0; dome_light.omni_range = 3.8; dome_light.omni_attenuation = 1.0; dome_light.position = Vector3(0, 2.55, -5.75)
+	MM.add_child(dome_light)
 
 func _cockpit() -> void:
 	mk(Gfx.box(2.2, .05, 2.3), M.tread, 0, .95, -5.9, null, false)
@@ -405,7 +411,7 @@ func _cockpit() -> void:
 	stB = btn.call(cnG, "mstart", .13, .12, Color("f2f2f2")); btn.call(cnG, "mabort", .22, .12, Color("d22222"))
 	for t in [["msvc", -.22, func(): return S.svc, false], ["mpL", -.13, func(): return S.pL and S.pR, false], ["mfcL", -.03, func(): return S.fcock[0], true], ["mfcR", .06, func(): return S.fcock[1], true], ["mpbrake", .18, func(): return S.pbrake, false]]:
 		tog.call(cnG, t[0], t[1], -.09, t[2], t[3])
-	for t in [["batt", -.36, func(): return S.batt], ["mgenL", -.26, func(): return S.genL], ["mgenR", -.16, func(): return S.genR], ["mhyd", -.04, func(): return S.hyd], ["nav", .08, func(): return S.nav], ["mbeacon", .18, func(): return S.beacon], ["ldg", .28, func(): return S.ldg]]:
+	for t in [["batt", -.36, func(): return S.batt], ["mgenL", -.26, func(): return S.genL], ["mgenR", -.16, func(): return S.genR], ["mhyd", -.04, func(): return S.hyd], ["nav", .08, func(): return S.nav], ["mbeacon", .18, func(): return S.beacon], ["ldg", .28, func(): return S.ldg], ["dome", .38, func(): return S.dome]]:
 		tog.call(ohG, t[0], t[1], .1, t[2])
 	for i in 2:
 		var x: float = [-.25, -.13][i]
@@ -498,7 +504,13 @@ func animate(dt: float, t: float) -> void:
 	var el: bool = S.elec
 	for l in nav8: l.visible = el and S.nav
 	for i in 2: bcn[i].visible = el and S.beacon and fmod(t * 1.1 + i * .5, 1.0) < .12
-	for l in ldgs: l.light_energy = 8.0 if (el and S.ldg) else 0.0
+	var ldg_on: bool = el and S.ldg
+	for l in ldgs: l.light_energy = 26.0 if ldg_on else 0.0
+	if ldg_flood: ldg_flood.light_energy = 16.0 if ldg_on else 0.0
+	if taxi_omni: taxi_omni.light_energy = 3.8 if ldg_on else 0.0
+	if dome_light:
+		var dome_on: bool = (el or S.batt) and S.get("dome", false)
+		dome_light.light_energy = 1.25 if dome_on else (0.20 if el else 0.0)
 
 func redraw_panels() -> void:
 	# Only the main gauge panel changes dynamically; console and overhead are static (UPDATE_ONCE)
@@ -564,7 +576,7 @@ class Mi8Overhead extends Gauges:
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color("3e676a"))
 		var w := Color("e8eef5")
-		for l in [[-.36, "BATT"], [-.26, "GEN 1"], [-.16, "GEN 2"], [-.04, "HYD MAIN"], [.08, "NAV"], [.18, "BEACON"], [.28, "LDG LT"]]: txt(l[1], P2(l[0], .16), 14, w)
+		for l in [[-.36, "BATT"], [-.26, "GEN 1"], [-.16, "GEN 2"], [-.04, "HYD MAIN"], [.08, "NAV"], [.18, "BEACON"], [.28, "LDG LT"], [.38, "DOME"]]: txt(l[1], P2(l[0], .16), 14, w)
 		for i in 2:
 			var x: float = [-.25, -.13][i]
 			txt("ENG %d" % (i + 1), P2(x, .02), 14, w); txt("AUTO", P2(x + .055, -.03), 11, w); txt("IDLE", P2(x + .055, -.1), 11, w); txt("STOP", P2(x + .055, -.17), 11, w)

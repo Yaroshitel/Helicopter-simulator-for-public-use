@@ -165,6 +165,7 @@ def loft_faceted(
     bevel_width: float = 0.0,
     split_angle: float = 24.0,
     smooth: bool = True,
+    open_top_y: tuple[float, float] | None = None,
 ):
     """Builds a crisp, hard-surface multi-chine fuselage or cowling from explicit symmetric polygon stations.
 
@@ -198,9 +199,13 @@ def loft_faceted(
     for i in range(n_st - 1):
         u0 = (ordered[i][0] - y_min) / (y_max - y_min)
         u1 = (ordered[i + 1][0] - y_min) / (y_max - y_min)
+        ym = 0.5 * (ordered[i][0] + ordered[i + 1][0])
+        carve_top = open_top_y is not None and (open_top_y[0] <= ym <= open_top_y[1])
         r0 = v_rings[i]
         r1 = v_rings[i + 1]
         for j in range(n_rad):
+            if carve_top and (j == 0 or j == n_rad - 1):
+                continue
             jn = (j + 1) % n_rad
             # Map v so top=0.25, stbd=0.0, bottom=0.75, port=0.5 (matches camo/civil liveries!)
             v0 = (0.25 - j / float(n_rad)) % 1.0
@@ -681,29 +686,24 @@ def add_oleo_strut(name: str, p_top, p_bot, r_outer: float, mat_body, mat_chrome
 
 
 def add_cabin_interior(y_seat: float, z_floor: float, half_w: float, tandem: bool = False, parent=None):
-    """Adds opaque cabin floor, armored rear bulkhead, consoles, and sculpted seats with headrests."""
-    mat_floor = make_mat("CabinFloor", color=(0.11, 0.12, 0.13), roughness=0.88, metallic=0.15)
+    """Adds non-obstructing rear cabin bulkhead and sculpted seats cleanly behind the pilot camera.
+    (Avionics pedestals, cockpit floors, and military side consoles are built at high detail in Godot!)"""
     mat_seat = make_mat("CabinSeat", color=(0.17, 0.15, 0.14), roughness=0.68, metallic=0.08)
     mat_armor = make_mat("CabinArmor", color=(0.15, 0.16, 0.16), roughness=0.72, metallic=0.28)
-    add_box("InteriorFloor", half_w * 1.65, 1.55, 0.06, loc=(0.0, y_seat + 0.15, z_floor), mat=mat_floor, parent=parent)
-    add_box("InteriorBulkhead", half_w * 1.65, 0.08, 0.88, loc=(0.0, y_seat - 0.50, z_floor + 0.44), mat=mat_armor, parent=parent)
     if tandem:
-        for idx, ys in enumerate((y_seat, y_seat + 1.48)):
-            zf = z_floor - (0.26 if idx == 1 else 0.0)
-            add_box(f"SeatBase_{idx}", 0.44, 0.42, 0.10, loc=(0.0, ys, zf + 0.16), mat=mat_seat, parent=parent, bevel=0.02)
-            add_box(f"SeatBack_{idx}", 0.44, 0.09, 0.56, loc=(0.0, ys - 0.18, zf + 0.48), rot=(0.14, 0, 0), mat=mat_seat, parent=parent, bevel=0.02)
-            add_box(f"SeatArmorL_{idx}", 0.04, 0.36, 0.48, loc=(-0.24, ys - 0.04, zf + 0.42), mat=mat_armor, parent=parent)
-            add_box(f"SeatArmorR_{idx}", 0.04, 0.36, 0.48, loc=(0.24, ys - 0.04, zf + 0.42), mat=mat_armor, parent=parent)
-            # Side avionics consoles
-            add_box(f"SideConsL_{idx}", 0.14, 0.68, 0.22, loc=(-half_w * 0.72, ys + 0.12, zf + 0.24), mat=mat_armor, parent=parent)
-            add_box(f"SideConsR_{idx}", 0.14, 0.68, 0.22, loc=(half_w * 0.72, ys + 0.12, zf + 0.24), mat=mat_armor, parent=parent)
+        # Rear armored bulkhead cleanly behind pilot seat + sleek low-profile tandem seats (no side/pedestal blocks!)
+        add_box("InteriorBulkhead", half_w * 1.45, 0.06, 0.72, loc=(0.0, y_seat - 0.48, z_floor + 0.36), mat=mat_armor, parent=parent)
+        for idx, ys in enumerate((y_seat - 0.08, y_seat + 1.48)):
+            zf = z_floor - (0.28 if idx == 1 else 0.0)
+            add_box(f"SeatBase_{idx}", 0.40, 0.38, 0.08, loc=(0.0, ys, zf + 0.10), mat=mat_seat, parent=parent, bevel=0.02)
+            add_box(f"SeatBack_{idx}", 0.40, 0.07, 0.46, loc=(0.0, ys - 0.19, zf + 0.38), rot=(0.14, 0, 0), mat=mat_seat, parent=parent, bevel=0.02)
     else:
+        add_box("InteriorBulkhead", half_w * 1.55, 0.06, 0.80, loc=(0.0, y_seat - 0.52, z_floor + 0.42), mat=mat_armor, parent=parent)
         xs = (-half_w * 0.46, half_w * 0.46)
         for idx, xs_i in enumerate(xs):
-            add_box(f"SeatBase_{idx}", 0.40, 0.42, 0.09, loc=(xs_i, y_seat, z_floor + 0.16), mat=mat_seat, parent=parent, bevel=0.02)
-            add_box(f"SeatBack_{idx}", 0.40, 0.09, 0.52, loc=(xs_i, y_seat - 0.18, z_floor + 0.44), rot=(0.14, 0, 0), mat=mat_seat, parent=parent, bevel=0.02)
-            add_box(f"SeatHead_{idx}", 0.24, 0.08, 0.16, loc=(xs_i, y_seat - 0.22, z_floor + 0.76), mat=mat_seat, parent=parent, bevel=0.02)
-        add_box("CenterPedestal", 0.18, 0.65, 0.36, loc=(0.0, y_seat + 0.32, z_floor + 0.22), mat=mat_armor, parent=parent)
+            add_box(f"SeatBase_{idx}", 0.38, 0.38, 0.08, loc=(xs_i, y_seat - 0.06, z_floor + 0.14), mat=mat_seat, parent=parent, bevel=0.02)
+            add_box(f"SeatBack_{idx}", 0.38, 0.07, 0.48, loc=(xs_i, y_seat - 0.24, z_floor + 0.40), rot=(0.14, 0, 0), mat=mat_seat, parent=parent, bevel=0.02)
+            add_box(f"SeatHead_{idx}", 0.22, 0.07, 0.14, loc=(xs_i, y_seat - 0.28, z_floor + 0.70), mat=mat_seat, parent=parent, bevel=0.02)
 
 
 def build_rotor_blade_mesh(

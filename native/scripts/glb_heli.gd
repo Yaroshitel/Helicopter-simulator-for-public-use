@@ -18,7 +18,9 @@ var pdraw: CockpitPanels.MainPanel
 var ped_vp: SubViewport
 var ped_draw: CockpitPanels.CivilPedestal
 var _ped_on := -1
-var navL: Array = []; var strobeL: Array = []; var ldg: SpotLight3D
+var navL: Array = []; var strobeL: Array = []
+var ldg: SpotLight3D; var ldg_flood: SpotLight3D; var taxi_omni: OmniLight3D; var dome_light: OmniLight3D
+var ldg_lens: StandardMaterial3D
 var ang := 0.0; var tra := 0.0
 
 func _init(s: Sim) -> void:
@@ -137,11 +139,38 @@ func _setup_lights() -> void:
 		lt.call(Color(0.96, 0.96, 1.0), Vector3(0.0, top_y * 0.72, tail_z), 0.035)
 	]
 	strobeL = [lt.call(Color(1, 0.08, 0.06), Vector3(0.0, top_y * 0.95, tail_z - 0.25), 0.045)]
+	# Long-range forward searchlight + wide hover floodlight + close surround scatter (clearly lights 1 AM night!)
 	ldg = SpotLight3D.new()
-	ldg.light_color = Color("fff3dc"); ldg.light_energy = 0.0; ldg.spot_range = 280.0; ldg.spot_angle = 20.0
-	ldg.position = Vector3(0.0, 0.65, nose_z)
+	ldg.light_color = Color("fff6e6"); ldg.light_energy = 0.0
+	ldg.spot_range = 650.0; ldg.spot_angle = 34.0; ldg.spot_attenuation = 0.50; ldg.spot_angle_attenuation = 0.65
+	ldg.position = Vector3(0.0, 0.85, nose_z)
 	model.add_child(ldg)
-	ldg.look_at_from_position(ldg.position, Vector3(0.0, -2.5, nose_z - 14.0))
+	ldg.look_at_from_position(ldg.position, Vector3(0.0, -1.5, nose_z - 18.0))
+
+	ldg_flood = SpotLight3D.new()
+	ldg_flood.light_color = Color("fff1d8"); ldg_flood.light_energy = 0.0
+	ldg_flood.spot_range = 175.0; ldg_flood.spot_angle = 68.0; ldg_flood.spot_attenuation = 0.62; ldg_flood.spot_angle_attenuation = 0.55
+	ldg_flood.position = Vector3(0.0, 0.80, nose_z)
+	model.add_child(ldg_flood)
+	ldg_flood.look_at_from_position(ldg_flood.position, Vector3(0.0, -4.8, nose_z - 10.0))
+
+	taxi_omni = OmniLight3D.new()
+	taxi_omni.light_color = Color("ffeed4"); taxi_omni.light_energy = 0.0
+	taxi_omni.omni_range = 32.0; taxi_omni.omni_attenuation = 1.05
+	taxi_omni.position = Vector3(0.0, 0.85, nose_z - 0.5)
+	model.add_child(taxi_omni)
+
+	ldg_lens = Gfx.unshaded(Color("fff4dc"), 0.2)
+	mk(Gfx.sphere(0.055, 12, 8), ldg_lens, 0.0, 0.82, nose_z + 0.04, null, false)
+
+	# Cockpit interior dome/flood light (warm white on civil/Mi-24, NVG green on modern attack helis)
+	var seat_l: Vector3 = spec.cam_seat - Vector3(0, float(spec.model_y), 0)
+	var nvg: bool = str(spec.id) in ["mi35", "ah64", "ah1"]
+	dome_light = OmniLight3D.new()
+	dome_light.light_color = Color("70ffa8") if nvg else Color("ffe8c8")
+	dome_light.light_energy = 0.0; dome_light.omni_range = 3.2; dome_light.omni_attenuation = 1.0
+	dome_light.position = seat_l + Vector3(0.0, 0.26, -0.32)
+	model.add_child(dome_light)
 
 # ==============================================================================
 # BESPOKE R44/Mi-8-GRADE 3D COCKPIT BUILDER
@@ -354,27 +383,29 @@ func _make_switch_defs(_id: String, pw: float) -> Array:
 	var raw: Array
 	if sim.IS_TURBINE:
 		raw = [
-			["rbrake", -0.42, func(): return sim.S.rbrake, "R-BRK"],
-			["batt",   -0.315, func(): return sim.S.batt, "BATT"],
-			["msvc",   -0.21, func(): return sim.S.svc, "PUMP"],
-			["mfcL",   -0.105, func(): return sim.S.fcock[0], "FUEL"],
-			["mapuS",   0.00, func(): return sim.S.apu.on or sim.S.apu.start, "APU"],
-			["mstart",  0.105, func(): return sim.S.eng[sim.S.sel].running or sim.S.eng[sim.S.sel].start, "START"],
-			["mcondL",  0.21, func(): return sim.S.cond[0] >= 2, "COND"],
-			["mhyd",    0.315, func(): return sim.S.hyd, "HYD"],
-			["ldg",     0.42, func(): return sim.S.ldg, "LDG"],
+			["rbrake", -0.435, func(): return sim.S.rbrake, "R-BRK"],
+			["batt",   -0.338, func(): return sim.S.batt, "BATT"],
+			["msvc",   -0.242, func(): return sim.S.svc, "PUMP"],
+			["mfcL",   -0.145, func(): return sim.S.fcock[0], "FUEL"],
+			["mapuS",  -0.048, func(): return sim.S.apu.on or sim.S.apu.start, "APU"],
+			["mstart",  0.048, func(): return sim.S.eng[sim.S.sel].running or sim.S.eng[sim.S.sel].start, "START"],
+			["mcondL",  0.145, func(): return sim.S.cond[0] >= 2, "COND"],
+			["mhyd",    0.242, func(): return sim.S.hyd, "HYD"],
+			["ldg",     0.338, func(): return sim.S.ldg, "LDG"],
+			["dome",    0.435, func(): return sim.S.dome, "DOME"],
 		]
 	else:
 		raw = [
-			["rbrake", -0.42, func(): return sim.S.rbrake, "R-BRK"],
-			["fuelV",  -0.315, func(): return sim.S.fuelV, "FUEL"],
-			["batt",   -0.21, func(): return sim.S.batt, "BATT"],
-			["mix",    -0.105, func(): return sim.S.mix, "MIX"],
-			["key",     0.00, func(): return sim.S.key >= 3, "IGN"],
-			["clutch",  0.105, func(): return sim.S.clutch, "CLTCH"],
-			["gov",     0.21, func(): return sim.S.gov, "GOV"],
-			["nav",     0.315, func(): return sim.S.nav, "NAV"],
-			["ldg",     0.42, func(): return sim.S.ldg, "LDG"],
+			["rbrake", -0.435, func(): return sim.S.rbrake, "R-BRK"],
+			["fuelV",  -0.338, func(): return sim.S.fuelV, "FUEL"],
+			["batt",   -0.242, func(): return sim.S.batt, "BATT"],
+			["mix",    -0.145, func(): return sim.S.mix, "MIX"],
+			["key",    -0.048, func(): return sim.S.key >= 3, "IGN"],
+			["clutch",  0.048, func(): return sim.S.clutch, "CLTCH"],
+			["gov",     0.145, func(): return sim.S.gov, "GOV"],
+			["nav",     0.242, func(): return sim.S.nav, "NAV"],
+			["ldg",     0.338, func(): return sim.S.ldg, "LDG"],
+			["dome",    0.435, func(): return sim.S.dome, "DOME"],
 		]
 	var out: Array = []
 	for r in raw:
@@ -525,9 +556,11 @@ func _build_civil_pedestal_and_cabin(id: String, ck: Node3D, pz: float, panel_ma
 func _build_military_consoles_and_tub(id: String, ck: Node3D, pw: float, pz: float, panel_mat: Material, coam_mat: Material, is_sov: bool) -> void:
 	var tub_w := 0.78 if id == "ah1" else 0.94
 	var side_x := tub_w * 0.42
-	# Armored cockpit floor + sloped side sills + left & right angled switch consoles hugging the pilot!
+	# Armored cockpit floor + inner tub side-wall liners + sloped side sills + left & right angled switch consoles hugging the pilot!
 	mk(Gfx.box(tub_w, 0.04, 1.35), coam_mat, 0, -0.32, pz + 0.46, ck, false)
 	for sd in [-1.0, 1.0]:
+		# Inner cockpit tub side-wall liner (matches interior enamel/NVG finish, seals open hull rim cleanly!)
+		mk(Gfx.box(0.03, 0.42, 1.32), coam_mat, sd * (tub_w * 0.50), -0.11, pz + 0.45, ck, false)
 		var cons := grp(ck, sd * side_x, -0.10, pz + 0.44)
 		cons.rotation.z = sd * 0.16
 		mk(rbox(0.20, 0.24, 0.92, 0.016), panel_mat, 0, -0.06, 0, cons, false)
@@ -602,12 +635,19 @@ func animate(dt: float, t: float) -> void:
 	for sw in sw_nodes:
 		sw[0].rotation.x = -0.55 if sw[1].call() else 0.55
 
-	# Exterior lights
+	# Exterior & Cockpit lights
 	var el: bool = S.elec
+	var ldg_on: bool = el and S.ldg
 	for l in navL: l.visible = el and S.nav
 	var b_on: bool = S.get("beacon", false) or S.get("strobe", false)
 	for l in strobeL: l.visible = el and b_on and fmod(t * 1.15, 1.0) < 0.10
-	if ldg: ldg.light_energy = 7.0 if (el and S.ldg) else 0.0
+	if ldg: ldg.light_energy = 32.0 if ldg_on else 0.0
+	if ldg_flood: ldg_flood.light_energy = 16.0 if ldg_on else 0.0
+	if taxi_omni: taxi_omni.light_energy = 3.6 if ldg_on else 0.0
+	if ldg_lens: ldg_lens.emission_energy_multiplier = 9.0 if ldg_on else 0.15
+	if dome_light:
+		var dome_on: bool = (el or S.batt) and S.get("dome", false)
+		dome_light.light_energy = 1.15 if dome_on else (0.18 if el else 0.0)
 
 func redraw_panels() -> void:
 	if panel_vp and pdraw:

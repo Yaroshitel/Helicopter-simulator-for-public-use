@@ -112,7 +112,7 @@ def build(out_path: str) -> None:
         nx=3.4, nt=2.6, nb=3.8, cf=0.45,
         mat_body=mat_paint, mat_glass=mat_glass, glass_fn=h135_glass, parent=fus, split_angle=34.0,
     )
-    H.add_cabin_interior(y_seat=1.65, z_floor=0.68, half_w=0.64, tandem=False, parent=fus)
+    H.add_cabin_interior(y_seat=1.42, z_floor=0.68, half_w=0.64, tandem=False, parent=fus)
 
     # Crisp 3D structural window frames, windscreen wipers, door handles, sliding door track & nose light bar
     H.add_box_polyline("H135_CenterPost", [(0.0, 2.85, 1.24), (0.0, 2.38, 1.74), (0.0, 1.54, 2.25)], 0.016, mat=mat_dark, parent=fus)

@@ -441,6 +441,11 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_X: sim.C.ped = 0.0
 			KEY_M: ui.toggle_manual()
 			KEY_N: TOD.h = fmod(TOD.h + 1, 24.0)
+			KEY_F:
+				if e.shift_pressed:
+					use_control("dome", false)
+				else:
+					use_control("ldg", false)
 			KEY_H: ui.toggle_panels()
 			KEY_F1: ui.toggle_help()
 			KEY_I:

@@ -74,7 +74,7 @@ func reset() -> void:
 	p = Vector3(0, PHY.y0, 0); v = Vector3(); q = Quaternion(); w = Vector3()
 	Om = 0; We = 0; li = .03; a1 = 0; b1 = 0; is_crashed = false
 	sas.x = 0.0; sas.z = 0.0; sas.d = 0.0; Qref = 0.0; sas.sc = 1.0; sas.sp = 1.0
-	S.clear(); S.merge({batt = false, alt = false, avion = false, gov = false, strobe = false, nav = false, ldg = false, clutch = false, clutchE = 0.0, key = 0, mix = false, carb = 0.0, fuelV = false, rbrake = true,
+	S.clear(); S.merge({batt = false, alt = false, avion = false, gov = false, strobe = false, nav = false, ldg = false, dome = false, clutch = false, clutchE = 0.0, key = 0, mix = false, carb = 0.0, fuelV = false, rbrake = true,
 		twist = 0.0, running = false, fuelM = 24.0, fuelA = 14.0, oilT = 59.0, oilP = 0.0, cht = 59.0, ice = 0.0, batQ = 1.0, gi = 0.0, thr = 0.0, frac = 0.0, carbT = 15.0, amps = 0.0,
 		starter = false, cm = false, elec = false, low = false, hb = 1.0, sas = false, vsi = 0.0, map = 0.0, hobbs = 1234.5})
 	if MI8:

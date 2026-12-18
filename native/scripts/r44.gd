@@ -4,11 +4,11 @@ class_name R44 extends HeliBase
 var cyc: Node3D; var col: Node3D; var grip: Node3D; var peds: Array = []; var swash: Node3D; var swR: Node3D
 var rTilt: Node3D; var rSpin: Node3D; var trSpin: Node3D; var blades: Array = []; var blur: MeshInstance3D
 var SW := {}; var keyB: Node3D; var mixK: Node3D; var carbK: Node3D; var fuelL: Node3D; var rbL: Node3D
-var navL: Array = []; var strobeL: MeshInstance3D; var ldg: SpotLight3D; var ldg_lens: StandardMaterial3D
+var navL: Array = []; var strobeL: MeshInstance3D; var ldg: SpotLight3D; var ldg_flood: SpotLight3D; var taxi_omni: OmniLight3D; var dome_light: OmniLight3D; var ldg_lens: StandardMaterial3D
 var panel_vp: SubViewport; var ped_vp: SubViewport; var pdraw: Gauges
 var ang := 0.0; var tra := 0.0
 
-const SWX := [["clutch", -.345], ["batt", -.25], ["alt", -.19], ["avion", -.13], ["gov", -.07], ["strobe", -.01], ["nav", .05], ["ldg", .11]]
+const SWX := [["clutch", -.345], ["batt", -.25], ["alt", -.19], ["avion", -.13], ["gov", -.07], ["strobe", -.01], ["nav", .05], ["ldg", .11], ["dome", .17]]
 const CAB_K := [[-2.38, .01, 1.02, .99], [-2.3, .30, 1.22, .78], [-2.1, .50, 1.45, .62], [-1.8, .60, 1.66, .54], [-1.4, .65, 1.84, .50], [-.9, .66, 1.95, .49], [-.4, .65, 1.98, .50], [0, .58, 1.96, .56], [.15, .42, 1.90, .70], [.24, .02, 1.75, .95]]
 const COWL_K := [[-.6, .02, 1.97, 1.9], [-.35, .30, 2.2, 1.86], [0, .36, 2.3, 1.82], [.5, .38, 2.2, 1.38], [1.0, .33, 1.95, 1.25], [1.5, .27, 1.72, 1.16]]
 const COWL_O := {nx = 2.4, nt = 2.4, nb = 2.4, cf = .3}
@@ -170,8 +170,14 @@ func _body() -> void:
 	var lt := func(c: Color, x: float, y: float, z: float) -> MeshInstance3D: return mk(Gfx.sphere(.02, 10, 6), Gfx.unshaded(c, 6), x, y, z, null, false)
 	navL = [lt.call(Color(1, .13, .13), -.66, 1.2, -.9), lt.call(Color(.13, 1, .25), .66, 1.2, -.9), lt.call(Color.WHITE, 0, 1.62, 6.55)]
 	strobeL = lt.call(Color(1, .06, .06), 0, 2.52, 6.4)
-	ldg = SpotLight3D.new(); ldg.light_color = Color("fff4e0"); ldg.light_energy = 0; ldg.spot_range = 250; ldg.spot_angle = 20; ldg.position = Vector3(0, .75, -2.2)
-	model.add_child(ldg); ldg.look_at_from_position(ldg.position, Vector3(0, -2, -12))
+	ldg = SpotLight3D.new(); ldg.light_color = Color("fff6e6"); ldg.light_energy = 0; ldg.spot_range = 650; ldg.spot_angle = 34; ldg.spot_attenuation = 0.50; ldg.spot_angle_attenuation = 0.65; ldg.position = Vector3(0, .82, -2.2)
+	model.add_child(ldg); ldg.look_at_from_position(ldg.position, Vector3(0, -1.5, -20))
+	ldg_flood = SpotLight3D.new(); ldg_flood.light_color = Color("fff1d8"); ldg_flood.light_energy = 0; ldg_flood.spot_range = 175; ldg_flood.spot_angle = 68; ldg_flood.spot_attenuation = 0.62; ldg_flood.spot_angle_attenuation = 0.55; ldg_flood.position = Vector3(0, .78, -2.2)
+	model.add_child(ldg_flood); ldg_flood.look_at_from_position(ldg_flood.position, Vector3(0, -4.8, -12))
+	taxi_omni = OmniLight3D.new(); taxi_omni.light_color = Color("ffeed4"); taxi_omni.light_energy = 0; taxi_omni.omni_range = 32; taxi_omni.omni_attenuation = 1.05; taxi_omni.position = Vector3(0, .82, -2.6)
+	model.add_child(taxi_omni)
+	dome_light = OmniLight3D.new(); dome_light.light_color = Color("ffe8c8"); dome_light.light_energy = 0; dome_light.omni_range = 3.2; dome_light.omni_attenuation = 1.0; dome_light.position = Vector3(0, 1.85, -.95)
+	model.add_child(dome_light)
 	mk(Gfx.cyl(.004, .008, .35, 6), M.black, 0, 2.12, -.9).rotation.x = -.5
 
 func _hide() -> StandardMaterial3D:
@@ -391,8 +397,14 @@ func animate(dt: float, t: float) -> void:
 	var el: bool = S.elec
 	for l in navL: l.visible = el and S.nav
 	strobeL.visible = el and S.strobe and fmod(t * 1.2, 1.0) < .08
-	ldg.light_energy = 6.0 if (el and S.ldg) else 0.0
-	if ldg_lens: ldg_lens.emission_energy_multiplier = 8.0 if (el and S.ldg) else .2
+	var ldg_on: bool = el and S.ldg
+	ldg.light_energy = 32.0 if ldg_on else 0.0
+	if ldg_flood: ldg_flood.light_energy = 16.0 if ldg_on else 0.0
+	if taxi_omni: taxi_omni.light_energy = 3.6 if ldg_on else 0.0
+	if ldg_lens: ldg_lens.emission_energy_multiplier = 9.0 if ldg_on else .2
+	if dome_light:
+		var dome_on: bool = (el or S.batt) and S.get("dome", false)
+		dome_light.light_energy = 1.15 if dome_on else (0.18 if el else 0.0)
 
 var _ped_on := -1
 func redraw_panels() -> void:
@@ -412,7 +424,7 @@ class R44Panel extends Gauges:
 		var h: R44 = heli; var F: Sim = h.sim; var S: Dictionary = F.S; var el: bool = S.elec
 		draw_rect(Rect2(Vector2.ZERO, size), Color("24272b"))
 		for g in h.GA: dial(g)
-		var sw_lab := {avion = "AVIONICS", ldg = "LDG LT", nav = "NAV LT"}
+		var sw_lab := {avion = "AVIONICS", ldg = "LDG LT", nav = "NAV LT", dome = "DOME"}
 		for sw in R44.SWX:
 			txt(sw_lab.get(sw[0], sw[0].to_upper()), P2(sw[1], -.108), 15, Color("dddddd"))
 		var k := P2(.27, -.14)

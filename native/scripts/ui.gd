@@ -186,7 +186,8 @@ func build_game(air_id: String) -> void:
 		"[b]A / D[/b]           — Anti-torque pedals · [b]X[/b] center\n" +
 		"[b]T / G[/b]           — Throttle / governor grip\n" +
 		"[b]V / C[/b]           — Cockpit / Chase / Orbit · Wheel zoom\n" +
-		"[b]Z[/b] Reset view · [b]N[/b] +1 hour · [b]H[/b] Toggle drawer · [b]M[/b] Manual\n" +
+		"[b]Z[/b] Reset view · [b]F[/b] Landing light · [b]Shift+F[/b] Dome light\n" +
+		"[b]N[/b] +1 hour · [b]H[/b] Toggle drawer · [b]M[/b] Manual\n" +
 		"[b]P[/b] Pause · [b]Backspace[/b] Reset · [b]F11[/b] Fullscreen · [b]I[/b] AI Pilot")
 
 	# Minimal top status strip
