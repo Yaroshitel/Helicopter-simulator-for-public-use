@@ -43,7 +43,7 @@ func _ready() -> void:
 	cp.threshold = -4.0
 	cp.ratio = 3.0
 	AudioServer.add_bus_effect(out_bus, cp)
-	AudioServer.set_bus_volume_db(out_bus, linear_to_db(0.92))
+	AudioServer.set_bus_volume_db(out_bus, linear_to_db(0.78))
 
 	# Per-aircraft real-world recorded main rotor + flight loop
 	var rot_s := load_ogg(dir + "rotor.ogg", true)
@@ -64,16 +64,16 @@ func _ready() -> void:
 	if turb:
 		for i in sim.N_ENG:
 			var s_i: AudioStream = eng_s.duplicate() if (eng_s != null and i > 0) else eng_s
-			_voice("eng_%d" % i, s_i, "low", 14000.0)
-		_voice("apu", load_ogg(shared + "apu.ogg", true), "band", 2200.0, 0.5)
+			_voice("eng_%d" % i, s_i, "low", 2200.0)
+		_voice("apu", load_ogg(shared + "apu.ogg", true), "low", 1100.0)
 	else:
-		_voice("eng", eng_s, "low", 4500.0)
-		_voice("st", load_ogg(shared + "starter.ogg", true), "low", 4000.0)
-		_voice("cl", load_ogg(shared + "starter.ogg", true), "band", 950.0, 0.65)
+		_voice("eng", eng_s, "low", 2200.0)
+		_voice("st", load_ogg(shared + "starter.ogg", true), "low", 2800.0)
+		_voice("cl", load_ogg(shared + "starter.ogg", true), "low", 900.0)
 
 	# Shared real-world recorded cockpit & flight effects
 	_voice("wind", load_ogg(shared + "wind.ogg", true), "low", 500.0)
-	_voice("horn", load_ogg(shared + "horn.ogg", true), "", 0.0)
+	_voice("horn", load_ogg(shared + "horn.ogg", true), "low", 1600.0)
 	click_stream = load_ogg(shared + "click.ogg", false)
 
 	for k in V:
@@ -186,10 +186,10 @@ func update(inside: bool, dist: float) -> void:
 		_sv("rot_in", in_gain, rot_pitch, 0.18)
 		_cut("rot_in", 2200.0 + 6500.0 * clampf(r_norm, 0.0, 1.0) + 1500.0 * load)
 
-	# Engine / turbine layer
+	# Engine / turbine layer — warm, quiet ground-idle & cold-start undertone that ducks cleanly under the rotor
 	if F.IS_TURBINE:
-		var k_view := 0.62 if inside else att
-		var rot_duck := 1.0 - 0.35 * U.sstep(0.65, 0.98, rr)
+		var k_view := 0.50 if inside else att * 0.72
+		var rot_duck := 1.0 - 0.65 * U.sstep(0.50, 0.95, rr)
 		for i in F.N_ENG:
 			var E: Dictionary = S.eng[i]
 			var ng: float = clampf(E.ng / 100.0, 0.0, 1.15)
@@ -197,44 +197,44 @@ func update(inside: bool, dist: float) -> void:
 			var active: bool = E.ng > 3.0 or E.running or E.start
 			var eg := 0.0
 			if active:
-				eg = (0.28 + 0.36 * pwr) if E.running else (0.24 * U.sstep(0.03, 0.35, ng))
+				eg = (0.16 + 0.18 * pwr) if E.running else (0.14 * U.sstep(0.03, 0.35, ng))
 				eg *= k_view * rot_duck * (0.72 if F.N_ENG > 1 else 1.0)
 			# Subtle twin-engine detune for authentic acoustic beating between Engine 1 and Engine 2
-			var detune := 1.0 + (0.016 if i == 1 else 0.0)
-			var epitch := clampf((0.40 + 0.64 * ng) * detune, 0.30, 1.35)
+			var detune := 1.0 + (0.014 if i == 1 else 0.0)
+			var epitch := clampf((0.55 + 0.45 * ng) * detune, 0.40, 1.18)
 			_sv("eng_%d" % i, eg, epitch, 0.18)
-			_cut("eng_%d" % i, 1400.0 + 12000.0 * ng)
+			_cut("eng_%d" % i, 600.0 + 1600.0 * ng)
 
-		# APU + air-starter bleed spool
+		# Quiet muffled APU / air-starter spool
 		var a: float = clampf(S.apu.n / 100.0, 0.0, 1.0)
 		var starting := bool(S.eng[0].start) or (F.N_ENG > 1 and bool(S.eng[1].start))
-		var apu_g := (0.22 * U.sstep(0.02, 0.30, a) + (0.14 if starting else 0.0)) * k_view
-		_sv("apu", apu_g, clampf(0.45 + 0.60 * a, 0.35, 1.25), 0.18)
-		_cut("apu", 1200.0 + 3800.0 * a + (1200.0 if starting else 0.0))
+		var apu_g := (0.10 * U.sstep(0.02, 0.30, a) + (0.06 if starting else 0.0)) * k_view
+		_sv("apu", apu_g, clampf(0.55 + 0.45 * a, 0.45, 1.10), 0.18)
+		_cut("apu", 550.0 + 750.0 * a + (350.0 if starting else 0.0))
 	else:
-		# Piston engine (Lycoming O-360 / IO-540): prominent at ground idle before clutch engagement,
-		# blends under the full-RPM flight recording as rotor RPM climbs.
+		# Piston engine (Lycoming O-360 / IO-540): warm ground idle before clutch engagement,
+		# ducks smoothly beneath the full-RPM flight recording once the rotor spins up.
 		var run: bool = S.get("running", false)
 		var frac: float = float(S.get("frac", 0.0))
-		var idle_blend := 1.0 - 0.52 * U.sstep(0.55, 0.96, rr)
-		var eg := ((0.44 + 0.34 * frac) if run else (0.22 if re > 0.02 else 0.0)) * idle_blend * (0.70 if inside else att * 0.90)
-		var epitch := clampf(0.42 + 0.58 * (re / 0.65), 0.32, 1.45)
+		var idle_blend := 1.0 - 0.65 * U.sstep(0.50, 0.95, rr)
+		var eg := ((0.26 + 0.20 * frac) if run else (0.14 if re > 0.02 else 0.0)) * idle_blend * (0.60 if inside else att * 0.78)
+		var epitch := clampf(0.48 + 0.52 * (re / 0.65), 0.38, 1.30)
 		_sv("eng", eg, epitch, 0.20)
-		_cut("eng", 650.0 + 2600.0 * frac + 1200.0 * clampf(re, 0.0, 1.2))
-		_sv("st", 0.35 * (0.85 if inside else att) if S.starter else 0.0, clampf(0.85 + 0.65 * re, 0.75, 1.35), 0.5)
-		_sv("cl", 0.08 * (0.9 if inside else att * 0.3) if (S.cm and S.elec) else 0.0, 1.65, 0.4)
+		_cut("eng", 550.0 + 1600.0 * frac + 800.0 * clampf(re, 0.0, 1.2))
+		_sv("st", 0.24 * (0.80 if inside else att) if S.starter else 0.0, clampf(0.85 + 0.55 * re, 0.75, 1.25), 0.5)
+		_sv("cl", 0.05 * (0.8 if inside else att * 0.25) if (S.cm and S.elec) else 0.0, 1.35, 0.4)
 
 	# Airspeed wind rush
 	var wf := pow(clampf(ias / 60.0, 0.0, 1.0), 2.0)
-	_cut("wind", 260.0 + ias * 45.0)
-	_sv("wind", wf * (0.34 if inside else 0.22 * att), clampf(0.85 + 0.35 * clampf(ias / 70.0, 0.0, 1.0), 0.8, 1.3), 0.15)
+	_cut("wind", 240.0 + ias * 40.0)
+	_sv("wind", wf * (0.28 if inside else 0.18 * att), clampf(0.85 + 0.30 * clampf(ias / 70.0, 0.0, 1.0), 0.8, 1.25), 0.15)
 
-	# Low-rotor-RPM cockpit warning horn
-	_sv("horn", 0.26 if (S.low and rr > 0.1) else 0.0, 1.0, 0.75)
+	# Gentle low-rotor-RPM headset warning horn (non-piercing)
+	_sv("horn", 0.08 if (S.low and rr > 0.1) else 0.0, 1.0, 0.75)
 
 	# Master cockpit acoustic insulation low-pass filter
 	if out_bus >= 0:
 		var lp := AudioServer.get_bus_effect(out_bus, 0) as AudioEffectLowPassFilter
 		if lp:
-			var target_cut := (3600.0 if has_interior else 2400.0) if inside else 18000.0
+			var target_cut := (2800.0 if has_interior else 1950.0) if inside else 15000.0
 			lp.cutoff_hz += (target_cut - lp.cutoff_hz) * 0.15

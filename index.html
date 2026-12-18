@@ -1469,17 +1469,17 @@ function mkVoice(out,buf,ft,f,q=.7){if(!buf)return null;const s=AC.createBufferS
  if(ft){flt=AC.createBiquadFilter();flt.type=ft;flt.frequency.value=f;flt.Q.value=q;node=node.connect(flt)}
  node.connect(g).connect(out);s.start();return{s,g,flt}}
 async function initAudio(){AC=new (window.AudioContext||window.webkitAudioContext)();
- const out=AC.createBiquadFilter();out.type='lowpass';out.frequency.value=3200;const comp=AC.createDynamicsCompressor();const mg=AC.createGain();mg.gain.value=.92;
+ const out=AC.createBiquadFilter();out.type='lowpass';out.frequency.value=2400;const comp=AC.createDynamicsCompressor();const mg=AC.createGain();mg.gain.value=.78;
  out.connect(comp).connect(mg).connect(AC.destination);
  const dir='native/sounds/'+AIR+'/',sh='native/sounds/shared/';
  const[bRot,bEng,bInt,bWind,bHorn,bSt,bApu,bClk]=await Promise.all([
   loadBuf(dir+'rotor.ogg'),loadBuf(dir+'engine.ogg'),loadBuf(dir+'interior.ogg'),
   loadBuf(sh+'wind.ogg'),loadBuf(sh+'horn.ogg'),loadBuf(sh+'starter.ogg'),loadBuf(sh+'apu.ogg'),loadBuf(sh+'click.ogg')]);
  clickBuf=bClk;
- const rot=mkVoice(out,bRot,'lowpass',14000),rotIn=mkVoice(out,bInt,'lowpass',12000),windV=mkVoice(out,bWind,'lowpass',500),horn=mkVoice(out,bHorn,'',0);
- const tb=MI8?[mkVoice(out,bEng,'lowpass',14000),mkVoice(out,bEng,'lowpass',14000)]:null;
- const apu=MI8?mkVoice(out,bApu,'bandpass',2200,.5):null;
- const eng=MI8?null:mkVoice(out,bEng,'lowpass',4500),st=MI8?null:mkVoice(out,bSt,'lowpass',4000),cl=MI8?null:mkVoice(out,bSt,'bandpass',950,.65);
+ const rot=mkVoice(out,bRot,'lowpass',14000),rotIn=mkVoice(out,bInt,'lowpass',12000),windV=mkVoice(out,bWind,'lowpass',500),horn=mkVoice(out,bHorn,'lowpass',1600);
+ const tb=MI8?[mkVoice(out,bEng,'lowpass',2200),mkVoice(out,bEng,'lowpass',2200)]:null;
+ const apu=MI8?mkVoice(out,bApu,'lowpass',1100):null;
+ const eng=MI8?null:mkVoice(out,bEng,'lowpass',2200),st=MI8?null:mkVoice(out,bSt,'lowpass',2800),cl=MI8?null:mkVoice(out,bSt,'lowpass',900);
  au={out,rot,rotIn,eng,st,cl,windV,horn,tb,apu}}
 function sfxClick(){if(!AC||!clickBuf)return;const s=AC.createBufferSource();s.buffer=clickBuf;const g=AC.createGain();g.gain.value=.45;s.connect(g).connect(AC.destination);s.start()}
 function updAudio(){if(!au)return;const t=AC.currentTime,re=F.We/Om0,rr=F.Om/Om0,s=(p,v,k=.08)=>p&&p.setTargetAtTime(v,t,k);
@@ -1489,19 +1489,19 @@ function updAudio(){if(!au)return;const t=AC.currentTime,re=F.We/Om0,rr=F.Om/Om0
  const hasIn=!!au.rotIn,extMix=(inside&&hasIn)?.28:(inside?.72:1);
  if(au.rot){s(au.rot.s.playbackRate,rPitch);s(au.rot.g.gain,att*.78*rEnv*extMix);s(au.rot.flt.frequency,clamp(1600+11000*clamp(rN,0,1)+2500*load+3000*desc,80,20000))}
  if(au.rotIn){s(au.rotIn.s.playbackRate,rPitch);s(au.rotIn.g.gain,inside?.78*rEnv:0);s(au.rotIn.flt.frequency,clamp(2200+6500*clamp(rN,0,1)+1500*load,80,20000))}
- if(MI8&&au.tb){const k=inside?.62:att,duck=1-.35*sstep(.65,.98,rr);
+ if(MI8&&au.tb){const k=inside?.50:att*.72,duck=1-.65*sstep(.50,.95,rr);
   S.eng.forEach((E,i)=>{const v=au.tb[i];if(!v)return;const n=clamp(E.ng/100,0,1.15),pw=clamp(E.p/1.45e6,0,1.2),act=E.ng>3||E.running||E.start;
-   const eg=act?(E.running?.28+.36*pw:.24*sstep(.03,.35,n))*k*duck*.72:0;
-   s(v.g.gain,eg);s(v.s.playbackRate,clamp((.40+.64*n)*(i===1?1.016:1),.30,1.35));s(v.flt.frequency,clamp(1400+12000*n,80,20000))});
+   const eg=act?(E.running?.16+.18*pw:.14*sstep(.03,.35,n))*k*duck*.72:0;
+   s(v.g.gain,eg);s(v.s.playbackRate,clamp((.55+.45*n)*(i===1?1.014:1),.40,1.18));s(v.flt.frequency,clamp(600+1600*n,80,20000))});
   if(au.apu){const a=clamp(S.apu.n/100,0,1),stOn=S.eng.some(E=>E.start);
-   s(au.apu.g.gain,(.22*sstep(.02,.30,a)+(stOn?.14:0))*k);s(au.apu.s.playbackRate,clamp(.45+.60*a,.35,1.25));s(au.apu.flt.frequency,clamp(1200+3800*a+(stOn?1200:0),80,20000))}}
- else if(!MI8){const idleB=1-.52*sstep(.55,.96,rr),eg=(S.running?.44+.34*S.frac:re>.02?.22:0)*idleB*(inside?.70:att*.90);
-  if(au.eng){s(au.eng.g.gain,eg);s(au.eng.s.playbackRate,clamp(.42+.58*(re/.65),.32,1.45));s(au.eng.flt.frequency,clamp(650+2600*S.frac+1200*clamp(re,0,1.2),80,20000))}
-  if(au.st){s(au.st.g.gain,S.starter?.35*(inside?.85:att):0,.03);s(au.st.s.playbackRate,clamp(.85+.65*re,.75,1.35),.03)}
-  if(au.cl){s(au.cl.g.gain,S.cm&&S.elec?.08*(inside?.9:att*.3):0,.03);s(au.cl.s.playbackRate,1.65,.03)}}
- if(au.windV){const wf=clamp(ias/60,0,1)**2;s(au.windV.flt.frequency,clamp(260+ias*45,80,20000));s(au.windV.g.gain,wf*(inside?.34:.22*att));s(au.windV.s.playbackRate,clamp(.85+.35*clamp(ias/70,0,1),.8,1.3))}
- if(au.horn){s(au.horn.g.gain,S.low&&rr>.1?.26:0,.02)}
- s(au.out.frequency,inside?(hasIn?3600:2400):18000,.2)}
+   s(au.apu.g.gain,(.10*sstep(.02,.30,a)+(stOn?.06:0))*k);s(au.apu.s.playbackRate,clamp(.55+.45*a,.45,1.10));s(au.apu.flt.frequency,clamp(550+750*a+(stOn?350:0),80,20000))}}
+ else if(!MI8){const idleB=1-.65*sstep(.50,.95,rr),eg=(S.running?.26+.20*S.frac:re>.02?.14:0)*idleB*(inside?.60:att*.78);
+  if(au.eng){s(au.eng.g.gain,eg);s(au.eng.s.playbackRate,clamp(.48+.52*(re/.65),.38,1.30));s(au.eng.flt.frequency,clamp(550+1600*S.frac+800*clamp(re,0,1.2),80,20000))}
+  if(au.st){s(au.st.g.gain,S.starter?.24*(inside?.80:att):0,.03);s(au.st.s.playbackRate,clamp(.85+.55*re,.75,1.25),.03)}
+  if(au.cl){s(au.cl.g.gain,S.cm&&S.elec?.05*(inside?.8:att*.25):0,.03);s(au.cl.s.playbackRate,1.35,.03)}}
+ if(au.windV){const wf=clamp(ias/60,0,1)**2;s(au.windV.flt.frequency,clamp(240+ias*40,80,20000));s(au.windV.g.gain,wf*(inside?.28:.18*att));s(au.windV.s.playbackRate,clamp(.85+.30*clamp(ias/70,0,1),.8,1.25))}
+ if(au.horn){s(au.horn.g.gain,S.low&&rr>.1?.08:0,.02)}
+ s(au.out.frequency,inside?(hasIn?2800:1950):15000,.2)}
 $('start').onclick=()=>{$('start').style.display='none';try{initAudio()}catch(e){}lockMouse()};
 // aircraft picker (start screen + side panel): switching reloads the page with #r44 / #mi8
 document.querySelectorAll('.pick button').forEach(b=>{if(b.dataset.a===AIR)b.classList.add('on');b.onclick=e=>{e.stopPropagation();if(b.dataset.a!==AIR){location.hash=b.dataset.a;location.reload();return}$('start').onclick()}});
