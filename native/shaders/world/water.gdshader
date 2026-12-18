@@ -34,12 +34,15 @@ void fragment() {
 	vec2 p = wpos.xz;
 	bool river = length(p - vec2(230.0, 265.0)) > 190.0;
 	vec2 fl = river ? flow : vec2(0.004, 0.006);
+	float dist = length(wpos - CAMERA_POSITION_WORLD);
+	float fine = 1.0 - smoothstep(60.0, 450.0, dist);
 	vec3 n1 = texture(normal_tex, p / 23.0 + fl * TIME * 0.05).rgb * 2.0 - 1.0;
 	vec3 n2 = texture(normal_tex, p / 9.0 + fl * TIME * 0.11 + vec2(0.37, 0.11)).rgb * 2.0 - 1.0;
-	vec3 n3 = texture(normal_tex, p / 3.1 - vec2(TIME * 0.013, -TIME * 0.009) + fl * TIME * 0.3).rgb * 2.0 - 1.0;
-	float dist = length(wpos - CAMERA_POSITION_WORLD);
-	float fine = 1.0 - smoothstep(60.0, 600.0, dist);
-	vec2 nxz = n1.xy * 0.45 + n2.xy * 0.35 + n3.xy * 0.3 * fine;
+	vec2 nxz = n1.xy * 0.50 + n2.xy * 0.35;
+	if (fine > 0.02) {
+		vec3 n3 = texture(normal_tex, p / 3.1 - vec2(TIME * 0.013, -TIME * 0.009) + fl * TIME * 0.3).rgb * 2.0 - 1.0;
+		nxz += n3.xy * 0.25 * fine;
+	}
 	vec3 nw = normalize(vec3(nxz.x, 2.2, nxz.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 

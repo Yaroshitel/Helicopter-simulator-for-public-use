@@ -1,8 +1,8 @@
 extends Node3D
 ## Helicopter Flying Simulator — native desktop edition. Scene wiring, input, camera, day/night, lessons, HUD.
 
-static var aircraft := ""          # "r44" / "mi8"; survives the scene reload used to switch aircraft
-static var settings := {sens = 1.0, tod = 15.5, cyc = 1.0, wind = 3.0, sas = false, quality = 1, lesson = "start"}
+static var aircraft := ""          # aircraft id; survives scene reloads
+static var settings := {sens = 1.0, tod = 15.5, cyc = 1.0, wind = 3.0, sas = false, quality = 1, fps_cap = 60, lesson = "start"}
 
 var sim: Sim
 var heli: HeliBase
@@ -102,6 +102,7 @@ func _auto() -> void:
 		if AUTO.has("ai-pilot"): ai_bridge.set_pilot_by_key(AUTO["ai-pilot"])
 		ai_bridge.spawn_hover_10m(true)
 		ai_bridge.enabled = true
+		ai_bridge.show_hud(true)
 		if not AUTO.has("shot") and not AUTO.has("tour"):
 			return
 	if AUTO.has("autoplay"):
@@ -120,12 +121,16 @@ var cam_override = null
 func _tour(dir: String) -> void:
 	ui.visible = false; paused = true; settings.quality = int(AUTO.get("q", "2")); apply_quality(settings.quality)
 	var mi8 := sim.MI8; var d := 34.0 if mi8 else 14.0
-	var V := {ext = {cam = 0 + 2, orb = {a = .9, e = .2, d = d}}, rear = {cam = 2, orb = {a = 3.6, e = .35, d = d * 1.1}},
+	var V := {ext = {cam = 2, orb = {a = .85, e = .18, d = d}}, rear = {cam = 2, orb = {a = 3.55, e = .28, d = d * 1.05}},
+		front = {cam = 2, orb = {a = .18, e = .12, d = d * .92}}, side = {cam = 2, orb = {a = 1.57, e = .08, d = d * 1.05}},
 		cock = {cam = 0, look = FWD}, cockL = {cam = 0, look = {y = .75 if not mi8 else -.7, p = -.45}}, cockD = {cam = 0, look = {y = FWD.y, p = -.5}},
 		air = {pos = Vector3(110, 55, 150), at = Vector3(-10, 0, -40)}, town = {pos = Vector3(640, 140, -520), at = Vector3(1150, 0, 250)},
+		town_close = {pos = Vector3(1060, 26, -240), at = Vector3(1150, 14, -140)},
+		town_night = {pos = Vector3(1060, 26, -240), at = Vector3(1150, 14, -140), tod = 22.5},
+		cars = {pos = Vector3(53, 3.2, 37.5), at = Vector3(56, 0.9, 30.2)},
 		low = {pos = Vector3(-14, 2.0, 70), at = Vector3(-140, 2, 230)}, hills = {pos = Vector3(-500, 160, -700), at = Vector3(-1500, 60, -1700)},
-		close = {cam = 2, orb = {a = .55, e = .12, d = d * .5}}, closeL = {cam = 2, orb = {a = -1.9, e = .1, d = d * .5}}, top = {cam = 2, orb = {a = 1.2, e = .9, d = d * .7}},
-		night = {cam = 2, orb = {a = .9, e = .2, d = d}, tod = 22.5}, dusk = {pos = Vector3(-60, 30, 120), at = Vector3(0, 2, -40), tod = 19.6},
+		close = {cam = 2, orb = {a = .55, e = .12, d = d * .55}}, closeL = {cam = 2, orb = {a = -1.9, e = .1, d = d * .55}}, top = {cam = 2, orb = {a = 1.2, e = .9, d = d * .75}},
+		night = {cam = 2, orb = {a = .85, e = .18, d = d}, tod = 22.5}, dusk = {pos = Vector3(-60, 30, 120), at = Vector3(0, 2, -40), tod = 19.6},
 		river = {pos = Vector3(560, 40, -300), at = Vector3(700, -3, 300)}, plant = {pos = Vector3(950, 90, 300), at = Vector3(1200, 20, 700)}}
 	var tod0: float = TOD.h
 	var names: PackedStringArray = AUTO.get("views", "ext,rear,cock,cockL,air,town,low,hills,river,plant").split(",")
@@ -166,58 +171,79 @@ func _env() -> void:
 	moon_l = DirectionalLight3D.new(); moon_l.light_color = Color("8ea6ff"); moon_l.light_energy = 0; moon_l.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	moon_l.shadow_enabled = true; moon_l.shadow_opacity = .35; moon_l.directional_shadow_max_distance = 200; add_child(moon_l)
 	var mimg := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	var mrng := RandomNumberGenerator.new(); mrng.seed = 19
 	for y in 128:
 		for x in 128:
 			var d := Vector2(x - 64, y - 64).length() / 64.0
-			var c := Color(1, 1, .97, 1) if d < .22 else Color(.78, .82, 1, .35 * (1 - (d - .22) / .78))
-			if d < .22 and Vector2(x - 58, y - 60).length() < 4.5: c = Color(.75, .75, .7)
+			var c := Color(0, 0, 0, 0)
+			if d < .34:
+				var limb := sqrt(maxf(0.0, 1.0 - pow(d / .34, 2.0)))
+				var mare := 0.86 + 0.14 * sin(x * 0.11 + y * 0.07) * cos(x * 0.08 - y * 0.09)
+				var lum := (.72 + .28 * limb) * mare
+				c = Color(lum, lum * .99, lum * .94, smoothstep(.34, .31, d))
+			elif d < .95:
+				var glow := pow(1.0 - (d - .34) / .61, 2.6) * .22
+				c = Color(.76, .82, .98, glow)
 			mimg.set_pixel(x, y, c)
 	var mm := StandardMaterial3D.new(); mm.albedo_texture = Gfx.tex(mimg); mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; mm.disable_fog = true; mm.billboard_keep_scale = true; mm.albedo_color = Color(2.2, 2.2, 2.2, 1)
-	var q := QuadMesh.new(); q.size = Vector2(900, 900)
+	mm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; mm.disable_fog = true; mm.billboard_keep_scale = true; mm.albedo_color = Color(1.35, 1.35, 1.3, 1)
+	var q := QuadMesh.new(); q.size = Vector2(210, 210)
 	moon = MeshInstance3D.new(); moon.mesh = q; moon.material_override = mm; moon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(moon)
 
 func _stars() -> ImageTexture:
 	var img := Image.create(2048, 1024, false, Image.FORMAT_RGB8); img.fill(Color.BLACK)
 	var rng := RandomNumberGenerator.new(); rng.seed = 3
-	for i in 6000:
-		var x := rng.randi() % 2048; var y := rng.randi() % 512
-		var b := rng.randf_range(.25, 1.0) * (3.0 if rng.randf() < .03 else 1.0)
-		img.set_pixel(x, y, Color.from_hsv(.55 + rng.randf() * .15, .3, clampf(b, 0, 1)))
+	for i in 3200:
+		var x := rng.randi() % 2048; var y := rng.randi() % 500
+		var mag := pow(rng.randf(), 3.2)
+		var b := clampf(.14 + mag * .86, 0.0, 1.0)
+		var hue := .58 + rng.randf() * .12 if rng.randf() < .7 else .09 + rng.randf() * .05
+		img.set_pixel(x, y, Color.from_hsv(hue, .22, b))
 	return ImageTexture.create_from_image(img)
+
+func apply_fps_cap(cap: int) -> void:
+	settings.fps_cap = cap
+	if AUTO.has("bench"):
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		Engine.max_fps = 0
+		return
+	Engine.max_fps = cap
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if cap > 0 else DisplayServer.VSYNC_DISABLED)
 
 func apply_quality(qv: int) -> void:
 	settings.quality = qv
+	apply_fps_cap(settings.fps_cap)
 	var vp := get_viewport()
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X][qv]
 	vp.scaling_3d_scale = [.75, 1.0, 1.0][qv]
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if qv == 0 else Viewport.SCREEN_SPACE_AA_DISABLED
 	vp.use_debanding = qv > 0
-	sun.directional_shadow_max_distance = [150.0, 320.0, 500.0][qv]
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if qv == 0 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = [160.0, 280.0, 420.0][qv]
 	sun.directional_shadow_split_1 = .06; sun.directional_shadow_split_2 = .18; sun.directional_shadow_split_3 = .45
 	sun.directional_shadow_blend_splits = qv > 0
-	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][qv], true)
+	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 2048][qv], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][qv])
-	RenderingServer.positional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][qv])
-	# ambient occlusion in creases (medium+), bounced light & reflections (high, tuned for smooth frame times)
-	env.ssao_enabled = qv >= 1; env.ssao_radius = 1.2; env.ssao_intensity = 1.6; env.ssao_power = 1.4; env.ssao_detail = .6; env.ssao_light_affect = .1; env.ssao_ao_channel_affect = .4
-	RenderingServer.environment_set_ssao_quality([RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, RenderingServer.ENV_SSAO_QUALITY_MEDIUM][qv], true, .5, 2, 50, 300)
-	env.ssil_enabled = qv == 2; env.ssil_radius = 3.5; env.ssil_intensity = .75
-	env.ssr_enabled = qv == 2; env.ssr_max_steps = 24; env.ssr_fade_in = .2; env.ssr_fade_out = 2.0; env.ssr_depth_tolerance = .4
+	RenderingServer.positional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW][qv])
+	# Thermal-friendly post-processing: skip SSIL (heavy GPU load) and keep SSAO/SSR lean
+	env.ssao_enabled = qv >= 1; env.ssao_radius = 1.1; env.ssao_intensity = 1.35; env.ssao_power = 1.35; env.ssao_detail = .5; env.ssao_light_affect = .1; env.ssao_ao_channel_affect = .35
+	RenderingServer.environment_set_ssao_quality([RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, RenderingServer.ENV_SSAO_QUALITY_LOW][qv], true, .5, 2, 50, 260)
+	env.ssil_enabled = false
+	env.ssr_enabled = qv == 2; env.ssr_max_steps = 16; env.ssr_fade_in = .25; env.ssr_fade_out = 2.0; env.ssr_depth_tolerance = .4
 	env.glow_enabled = qv > 0
-	sky_mat.set_shader_parameter("exposure", .9)
+	sky_mat.set_shader_parameter("exposure", .92)
 	if world and world.has_meta("terrain_mat"):
 		(world.get_meta("terrain_mat") as ShaderMaterial).set_shader_parameter("detail_k", [.5, .8, 1.0][qv])
 	if grass:
-		var gr: float = [14.0, 24.0, 34.0][qv]
+		var gr: float = [12.0, 20.0, 28.0][qv]
 		var sp: float = (grass.material_override as ShaderMaterial).get_shader_parameter("spacing")
 		var n := mini(grass.multimesh.instance_count, int(PI * gr * gr / (sp * sp)))
 		grass.multimesh.visible_instance_count = n
 		(grass.material_override as ShaderMaterial).set_shader_parameter("radius", gr)
 	if world:
-		var near_end: float = [220.0, 380.0, 520.0][qv]
-		var far_end: float = [2500.0, 4500.0, 7000.0][qv]
-		var tree_sh := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if qv > 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var near_end: float = [180.0, 300.0, 440.0][qv]
+		var far_end: float = [2400.0, 4200.0, 6500.0][qv]
+		var tree_sh := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if qv == 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for n in world.get_tree().get_nodes_in_group("lod_near"):
 			var gi := n as GeometryInstance3D; gi.visibility_range_end = near_end; gi.cast_shadow = tree_sh
 		for n in world.get_tree().get_nodes_in_group("lod_far"):
@@ -227,17 +253,25 @@ func apply_quality(qv: int) -> void:
 func _traffic(lanes: Array) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 11
 	var cms := Gfx.car_meshes()
-	var paint := Gfx.mat(Color.WHITE, .22, .35); paint.clearcoat_enabled = true; paint.clearcoat = .6
+	var paint := Gfx.mat(Color.WHITE, .24, .35); paint.clearcoat_enabled = true; paint.clearcoat = .65
+	var rim := Gfx.mat(Color("b8bec6"), .28, .85)
+	var hl := Gfx.unshaded(Color("fff0cc"), 1.0); night_lights.append([hl, Color("fff0cc")])
+	var tl := Gfx.unshaded(Color("ff2218"), 0.9); night_lights.append([tl, Color("ff2218")])
 	for i in 22:
 		var P: Array = lanes[i % 4]; var L := 0.0
 		for k in range(1, P.size()): L += P[k].distance_to(P[k - 1])
 		traffic_cars.append({P = P, L = L, u = rng.randf(), v = (6 + rng.randf() * 6) * (1 if rng.randf() < .5 else -1), c = WorldBuilder.CARC[rng.randi() % 9]})
-	for part in [[cms[0], paint, true], [cms[1], Gfx.mat(Color("101418"), .06, .4), false], [cms[2], Gfx.mat(Color("1a1b1d"), .8, .1), false]]:
+	for part in [[cms[0], paint, true, true], [cms[1], Gfx.mat(Color("121820"), .05, .45), false, false],
+			[cms[2], Gfx.mat(Color("181a1d"), .85, .1), false, false], [cms[3], rim, false, false],
+			[cms[4], hl, false, false], [cms[5], tl, false, false]]:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = part[2]; mm.mesh = part[0]; mm.instance_count = 22
 		if part[2]:
 			for i in 22: mm.set_instance_color(i, traffic_cars[i].c)
 			part[1].vertex_color_use_as_albedo = true
-		var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = part[1]; world.add_child(o); traffic_mm.append(mm)
+		var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = part[1]
+		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if part[3] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		o.visibility_range_end = 1600
+		world.add_child(o); traffic_mm.append(mm)
 
 func _upd_traffic(dt: float) -> void:
 	for i in traffic_cars.size():
@@ -255,16 +289,18 @@ func _upd_traffic(dt: float) -> void:
 ## the grass patch follows the camera in whole grid steps; the rotor downwash flattens it
 func _upd_grass() -> void:
 	if not grass: return
+	var c := cam.global_position
+	var vis := c.y - U.ground_h(c.x, c.z) < 160.0
+	grass.visible = vis
+	if not vis: return
 	var gm := grass.material_override as ShaderMaterial
 	var sp: float = gm.get_shader_parameter("spacing")
-	var c := cam.global_position
 	grass.global_position = Vector3(roundf(c.x / sp) * sp, 0, roundf(c.z / sp) * sp)
-	grass.visible = c.y - U.ground_h(c.x, c.z) < 260
 	var rr := sim.Om / sim.Om0
 	var tk := clampf(sim.T / (sim.MASS * 9.81), 0, 1.4) if sim.T else 0.0
-	gm.set_shader_parameter("rotor_pos", sim.p + sim.q * Vector3(0, 2.55 if sim.MI8 else 1.97, 0))
+	gm.set_shader_parameter("rotor_pos", sim.p + sim.q * sim.HUB)
 	gm.set_shader_parameter("rotor_r", sim.R)
-	gm.set_shader_parameter("rotor_k", U.sstep(.2, .9, rr) * (.35 + .65 * tk) * (1.4 if sim.MI8 else 1.0))
+	gm.set_shader_parameter("rotor_k", U.sstep(.2, .9, rr) * (.35 + .65 * tk) * clampf(sim.R / 5.0, .8, 1.6))
 	gm.set_shader_parameter("wind_v", sim.wind)
 
 func _smoke(src: Array) -> void:
@@ -287,14 +323,12 @@ func _smoke(src: Array) -> void:
 # ------------------------------------------------------------------ day / night (latitude 50° N, early summer)
 func tod_update(dt: float, t: float) -> void:
 	TOD.h = fposmod(TOD.h + dt * TOD.speed / 60.0, 24.0)
-	# Throttle cloud_time (~15 Hz) so Sky incremental radiance cubemap doesn't re-bake every single frame
-	if t - _last_cloud_t >= .066 or _last_cloud_t < 0.0:
-		_last_cloud_t = t
-		sky_mat.set_shader_parameter("cloud_time", t)
-	if _last_tod >= 0.0 and absf(TOD.h - _last_tod) < .002:
+	# Visible clouds animate via built-in TIME in sky.gdshader; only touch sky uniforms when TOD moves significantly
+	if _last_tod >= 0.0 and absf(TOD.h - _last_tod) < .004:
 		moon.position = cam.global_position + moon_dir * 7000
 		return
 	_last_tod = TOD.h
+	sky_mat.set_shader_parameter("cloud_time", t)
 	var H: float = (TOD.h - 12) / 12 * PI; var cd := cos(DEC); var sd := sin(DEC)
 	sun_dir = Vector3(-cd * sin(H), sd * sin(LAT) + cd * cos(LAT) * cos(H), -(sd * cos(LAT) - cd * sin(LAT) * cos(H))).normalized()
 	moon_dir = Vector3(-sun_dir.x * .9 + .25, absf(sun_dir.y) * .8 + .15, -sun_dir.z * .9).normalized()
@@ -305,15 +339,15 @@ func tod_update(dt: float, t: float) -> void:
 	sun.basis = Basis.looking_at(-sun_dir, Vector3.UP if absf(sun_dir.y) < .99 else Vector3.FORWARD)
 	sun.light_color = Color("ffc896").lerp(Color("fff4e6"), U.sstep(.03, .4, y))
 	sun.light_energy = SUN_MAX * U.sstep(-.03, .15, y) * (.6 + .4 * U.sstep(.08, .45, y))
-	# long low-sun shadows fade out instead of blacking out half the airfield
+	sun.visible = sun.light_energy > 0.005
 	sun.shadow_opacity = SUN_SHADOW * U.sstep(-.02, .14, y)
 	sun.shadow_enabled = y > -.03
 	moon_l.basis = Basis.looking_at(-moon_dir, Vector3.UP)
-	moon_l.light_energy = .25 * night; moon_l.shadow_enabled = y <= -.03 and night > .1
+	moon_l.light_energy = .22 * night; moon_l.visible = moon_l.light_energy > 0.005; moon_l.shadow_enabled = y <= -.03 and night > .15
 	light_dir = sun_dir if y > -.03 else moon_dir
-	env.ambient_light_energy = .4 + .42 * day; env.ambient_light_color = Color("1c2436").lerp(Color("c4ccd6"), day)
+	env.ambient_light_energy = .36 + .44 * day; env.ambient_light_color = Color("161e2e").lerp(Color("c4ccd6"), day)
 	env.fog_light_color = Color("070b16").lerp(Color("b9cadb"), day).lerp(Color("d8a27a"), lowK * up * .3)
-	env.tonemap_exposure = 1.0 + .5 * (1 - day)
+	env.tonemap_exposure = 1.0 + .35 * (1 - day)
 	cloud_col = Color(.05, .06, .09).lerp(Color(1, 1, 1), day).lerp(Color(1, .62, .45), lowK * up * .35)
 	var sc := sun.light_color * sun.light_energy * 1.6
 	sky_mat.set_shader_parameter("cloud_lit", Vector3(sc.r, sc.g, sc.b) + Vector3(.03, .04, .07) * night)
@@ -323,10 +357,10 @@ func tod_update(dt: float, t: float) -> void:
 	(moon.material_override as StandardMaterial3D).albedo_color.a = 1 - day
 	var nk := 1 - U.sstep(-.02, .12, y)
 	for l in night_lights:
-		var m: StandardMaterial3D = l[0]; m.emission_energy_multiplier = .3 + 7 * nk; m.albedo_color = (l[1] as Color) * (.3 + .7 * nk)
+		var m: StandardMaterial3D = l[0]; m.emission_energy_multiplier = .3 + 5.5 * nk; m.albedo_color = (l[1] as Color) * (.3 + .7 * nk)
 	for w in night_windows: (w[0] as StandardMaterial3D).emission_energy_multiplier = w[1] * nk
-	flood.light_energy = 6.0 * nk
-	env.glow_intensity = .3 + .5 * nk
+	flood.light_energy = 5.0 * nk; flood.visible = nk > 0.02
+	env.glow_intensity = .25 + .22 * nk
 	for s in smoke:
 		var g: Gradient = s.color_ramp; var cc := Color(.82, .82, .82) * cloud_col
 		for i in g.get_point_count():

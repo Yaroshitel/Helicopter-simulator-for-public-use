@@ -64,12 +64,58 @@ static func ubox(w: float, h: float, d: float, tu: float, tv: float) -> ArrayMes
 	for s in [1, -1]:
 		var y := h if s > 0 else 0.0
 		var P := [Vector3(-hw, y, -hd), Vector3(hw, y, -hd), Vector3(hw, y, hd), Vector3(-hw, y, hd)]
-		var idx := [0, 1, 2, 0, 2, 3] if s < 0 else [0, 2, 1, 0, 3, 2]
+		var idx := [0, 1, 2, 0, 2, 3] if s > 0 else [0, 2, 1, 0, 3, 2]
 		for k in idx:
-			caps.set_normal(Vector3(0, s, 0)); caps.set_uv(Vector2(P[k].x / 4, P[k].z / 4)); caps.add_vertex(P[k])
+			caps.set_normal(Vector3(0, s, 0)); caps.set_uv(Vector2(P[k].x / 6.0, P[k].z / 6.0)); caps.add_vertex(P[k])
 	walls.generate_tangents(); caps.generate_tangents()
 	walls.commit(am); caps.commit(am)
 	return am
+
+## building with raised rooftop parapet rim & recessed roof deck: surface 0 = walls, surface 1 = roof/parapet
+static func ubox_building(w: float, h: float, d: float, tu: float, tv: float, parapet := 0.55) -> ArrayMesh:
+	var am := ubox(w, h, d, tu, tv)
+	if parapet <= 0.05: return am
+	var pt := 0.36
+	var rim := merge([
+		[box(w + 0.08, parapet, pt), xf(Vector3(0, h + parapet * 0.5 - 0.05, d * 0.5 - pt * 0.5))],
+		[box(w + 0.08, parapet, pt), xf(Vector3(0, h + parapet * 0.5 - 0.05, -d * 0.5 + pt * 0.5))],
+		[box(pt, parapet, d - pt * 2.0 + 0.08), xf(Vector3(w * 0.5 - pt * 0.5, h + parapet * 0.5 - 0.05, 0))],
+		[box(pt, parapet, d - pt * 2.0 + 0.08), xf(Vector3(-w * 0.5 + pt * 0.5, h + parapet * 0.5 - 0.05, 0))]
+	])
+	# append parapet into surface 1 (roof/trim)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.append_from(am, 1, Transform3D())
+	st.append_from(rim, 0, Transform3D())
+	st.generate_tangents()
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, am.surface_get_arrays(0))
+	st.commit(out)
+	return out
+
+## half-cylinder arch roof along X axis (span = 2*r along Z, length = len along X), base at y = 0
+static func arch_roof(r: float, length: float, seg := 24) -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hl := length * 0.5
+	for i in seg:
+		var a0 := float(i) / seg * PI; var a1 := float(i + 1) / seg * PI
+		var c0 := cos(a0); var s0 := sin(a0); var c1 := cos(a1); var s1 := sin(a1)
+		var p00 := Vector3(-hl, s0 * r, c0 * r); var p10 := Vector3(hl, s0 * r, c0 * r)
+		var p11 := Vector3(hl, s1 * r, c1 * r); var p01 := Vector3(-hl, s1 * r, c1 * r)
+		var n0 := Vector3(0, s0, c0); var n1 := Vector3(0, s1, c1)
+		var u0 := float(i) / seg; var u1 := float(i + 1) / seg
+		for v in [[p00, n0, Vector2(0, u0)], [p01, n1, Vector2(0, u1)], [p11, n1, Vector2(1, u1)],
+				  [p00, n0, Vector2(0, u0)], [p11, n1, Vector2(1, u1)], [p10, n0, Vector2(1, u0)]]:
+			st.set_normal(v[1]); st.set_uv(v[2]); st.add_vertex(v[0])
+		# front and back semicircular gable end caps
+		for sx in [-1.0, 1.0]:
+			var cen := Vector3(sx * hl, 0, 0)
+			var qa := Vector3(sx * hl, s0 * r, c0 * r); var qb := Vector3(sx * hl, s1 * r, c1 * r)
+			var en := Vector3(sx, 0, 0)
+			var tri := [cen, qa, qb] if sx > 0 else [cen, qb, qa]
+			for vv in tri:
+				st.set_normal(en); st.set_uv(Vector2(vv.z / r, vv.y / r)); st.add_vertex(vv)
+	st.generate_tangents()
+	return st.commit()
 
 ## horizontal plane (y up) of w × d centred at origin with uv repeat
 static func plane(w: float, d: float, rep := Vector2.ONE) -> ArrayMesh:
@@ -130,13 +176,23 @@ static func multi(parent: Node, mesh: Mesh, m: Material, L: Array, shadow := tru
 	parent.add_child(o)
 	return o
 
-## merge primitive meshes (each with its own transform) into one ArrayMesh surface
+## merge primitive/array meshes (each with its own transform) into one clean non-indexed ArrayMesh surface
 static func merge(parts: Array) -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for p in parts:
 		var mesh: Mesh = p[0]; var xf: Transform3D = p[1]
 		for s in mesh.get_surface_count():
-			st.append_from(mesh, s, xf)
+			var tmp := SurfaceTool.new()
+			tmp.create_from(mesh, s)
+			tmp.deindex()
+			var arr := tmp.commit_to_arrays()
+			var V: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var UV = arr[Mesh.ARRAY_TEX_UV]
+			var has_uv: bool = UV != null and UV.size() == V.size()
+			for i in V.size():
+				if has_uv: st.set_uv(UV[i])
+				else: st.set_uv(Vector2.ZERO)
+				st.add_vertex(xf * V[i])
 	st.generate_normals()
 	return st.commit()
 
@@ -196,40 +252,88 @@ static func line_tube(a: Vector3, b: Vector3, r: float, seg := 8) -> ArrayMesh:
 		basis = Basis(Vector3.RIGHT, PI)
 	return merge([[c, Transform3D(basis, mid)]])
 
-## extruded 2D outline: pts are [z, y] pairs, thickness d along x (centred)
+## extruded 2D outline: pts are [z, y] pairs, thickness d along x (centred), guaranteed outward winding
 static func extrude(pts: Array, d: float, x0 := 0.0) -> ArrayMesh:
 	var poly := PackedVector2Array()
 	for p in pts: poly.append(Vector2(p[0], p[1]))
-	var tri := Geometry2D.triangulate_polygon(poly)
-	if tri.is_empty():
-		poly.reverse(); tri = Geometry2D.triangulate_polygon(poly)
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var ccw := 0.0
-	for i in poly.size(): ccw += poly[i].x * poly[(i + 1) % poly.size()].y - poly[(i + 1) % poly.size()].x * poly[i].y
-	for s in [-1, 1]:
-		for k in range(0, tri.size(), 3):
-			var idx := [tri[k], tri[k + 1], tri[k + 2]] if (s > 0) == (ccw > 0) else [tri[k], tri[k + 2], tri[k + 1]]
-			for ii in idx:
-				st.set_uv(poly[ii] / 2.0); st.add_vertex(Vector3(x0 + s * d / 2, poly[ii].y, poly[ii].x))
+	var area2 := 0.0
 	for i in poly.size():
 		var a := poly[i]; var b := poly[(i + 1) % poly.size()]
-		var q := [Vector3(x0 - d / 2, a.y, a.x), Vector3(x0 + d / 2, a.y, a.x), Vector3(x0 + d / 2, b.y, b.x), Vector3(x0 - d / 2, b.y, b.x)]
-		var ids := [0, 2, 1, 0, 3, 2] if ccw > 0 else [0, 1, 2, 0, 2, 3]
+		area2 += a.x * b.y - b.x * a.y
+	if area2 < 0.0:
+		poly.reverse()   # enforce CCW in 2D (z, y)
+	var tri := Geometry2D.triangulate_polygon(poly)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for s in [-1.0, 1.0]:
+		for k in range(0, tri.size(), 3):
+			# 3D mapping (x0 + s*d/2, y2d, z2d): test normal via (c-a).cross(b-a) aligns with (s, 0, 0)
+			var p0 := Vector3(x0 + s * d * 0.5, poly[tri[k]].y, poly[tri[k]].x)
+			var p1 := Vector3(x0 + s * d * 0.5, poly[tri[k + 1]].y, poly[tri[k + 1]].x)
+			var p2 := Vector3(x0 + s * d * 0.5, poly[tri[k + 2]].y, poly[tri[k + 2]].x)
+			var wn := (p2 - p0).cross(p1 - p0)
+			var order := [tri[k], tri[k + 1], tri[k + 2]] if wn.x * s > 0.0 else [tri[k], tri[k + 2], tri[k + 1]]
+			for ii in order:
+				st.set_uv(poly[ii] / 2.0); st.add_vertex(Vector3(x0 + s * d * 0.5, poly[ii].y, poly[ii].x))
+	for i in poly.size():
+		var a := poly[i]; var b := poly[(i + 1) % poly.size()]
+		var q: Array[Vector3] = [Vector3(x0 - d * 0.5, a.y, a.x), Vector3(x0 + d * 0.5, a.y, a.x), Vector3(x0 + d * 0.5, b.y, b.x), Vector3(x0 - d * 0.5, b.y, b.x)]
+		# outward 2D normal for CCW edge a->b is (b.y - a.y, -(b.x - a.x)) in (z, y), i.e., 3D (0, -(b.x - a.x), b.y - a.y)
+		var out3 := Vector3(0.0, -(b.x - a.x), b.y - a.y)
+		var wn: Vector3 = (q[2] - q[0]).cross(q[1] - q[0])
+		var ids := [0, 1, 2, 0, 2, 3] if wn.dot(out3) > 0.0 else [0, 2, 1, 0, 3, 2]
 		for ii in ids:
 			st.set_uv(Vector2(q[ii].x, q[ii].z)); st.add_vertex(q[ii])
 	st.generate_normals()
 	return st.commit()
 
-## a passenger car (front = +z): [painted body, glass, tyres + trim]
+## a sculpted passenger car (front = +z): [painted body, dark glass, tyres/trim, alloy rims & lights]
 static func car_meshes() -> Array:
-	var body := merge([[extrude([[-2.22, .34], [-2.27, .72], [-2.08, .97], [-1.5, 1.03], [.95, 1.03], [2.0, .9], [2.27, .68], [2.22, .34], [1.65, .3], [1.38, .58], [1.1, .3], [-1.1, .3], [-1.38, .58], [-1.65, .3]], 1.78), Transform3D()],
-		[box(1.48, .05, 1.32), xf(Vector3(0, 1.43, -.37))]])
-	var glass := merge([[extrude([[-1.5, 1.0], [-1.08, 1.41], [.32, 1.43], [.93, 1.0]], 1.6), Transform3D()],
-		[box(.32, .1, .04), xf(Vector3(-.62, .78, 2.25))], [box(.32, .1, .04), xf(Vector3(.62, .78, 2.25))]])
+	# Lower sculpted body + wheel arch cutouts + tapered greenhouse roof + A/B/C pillars + side mirrors
+	var lower_prof := [
+		[-2.24, 0.30], [-2.28, 0.58], [-2.16, 0.94], [-1.52, 1.00], [0.96, 1.00],
+		[1.92, 0.88], [2.26, 0.66], [2.22, 0.30], [1.72, 0.28], [1.62, 0.52],
+		[1.38, 0.62], [1.14, 0.52], [1.04, 0.28], [-1.04, 0.28], [-1.14, 0.52],
+		[-1.38, 0.62], [-1.62, 0.52], [-1.72, 0.28]
+	]
+	var roof_prof := [[-1.36, 1.02], [-1.04, 1.44], [0.28, 1.46], [0.84, 1.02]]
+	var body_parts := [
+		[extrude(lower_prof, 1.76), Transform3D()],
+		[extrude(roof_prof, 1.44), Transform3D()],
+		# hood power-bulge & side mirrors
+		[box(1.36, 0.08, 1.12), xf(Vector3(0, 0.97, 1.42), Vector3(0.08, 0, 0))],
+		[box(0.18, 0.09, 0.12), xf(Vector3(0.92, 1.05, 0.45))],
+		[box(0.18, 0.09, 0.12), xf(Vector3(-0.92, 1.05, 0.45))]
+	]
+	var body := merge(body_parts)
+	# Tinted cabin glass slightly wider/longer than roof shell so windows read cleanly around pillars
+	var glass_prof := [[-1.44, 0.99], [-1.08, 1.39], [0.30, 1.41], [0.90, 0.99]]
+	var glass := merge([
+		[extrude(glass_prof, 1.52), Transform3D()],
+		# subtle windshield/rear-glass overhang
+		[box(1.38, 0.03, 0.72), xf(Vector3(0, 1.21, 0.60), Vector3(0.56, 0, 0))],
+		[box(1.36, 0.03, 0.58), xf(Vector3(0, 1.21, -1.25), Vector3(-0.78, 0, 0))]
+	])
 	var trim := []
 	for z in [-1.38, 1.38]:
-		for x in [-.8, .8]:
-			trim.append([cyl(.33, .33, .22, 14), xf(Vector3(x, .33, z), Vector3(0, 0, PI / 2))])
-	trim.append([box(1.8, .16, .12), xf(Vector3(0, .42, 2.24))]); trim.append([box(1.8, .16, .12), xf(Vector3(0, .42, -2.24))])
-	trim.append([box(1.5, .1, .04), xf(Vector3(0, .8, -2.25))])
-	return [body, glass, merge(trim)]
+		for x in [-0.82, 0.82]:
+			trim.append([cyl(0.32, 0.32, 0.23, 14), xf(Vector3(x, 0.32, z), Vector3(0, 0, PI / 2))])
+	# front/rear bumpers, lower rocker sills, front grille
+	trim.append([box(1.80, 0.17, 0.14), xf(Vector3(0, 0.39, 2.24))])
+	trim.append([box(1.80, 0.18, 0.14), xf(Vector3(0, 0.40, -2.24))])
+	trim.append([box(1.78, 0.09, 2.15), xf(Vector3(0, 0.28, 0.0))])
+	trim.append([box(0.92, 0.16, 0.06), xf(Vector3(0, 0.66, 2.25))])
+	# alloy rims + chrome hubcaps
+	var rims := []
+	for z in [-1.38, 1.38]:
+		for x in [-0.82, 0.82]:
+			rims.append([cyl(0.19, 0.19, 0.25, 12), xf(Vector3(x, 0.32, z), Vector3(0, 0, PI / 2))])
+	# headlights & taillights
+	var lights_f := merge([
+		[box(0.34, 0.11, 0.05), xf(Vector3(-0.63, 0.72, 2.24))],
+		[box(0.34, 0.11, 0.05), xf(Vector3(0.63, 0.72, 2.24))]
+	])
+	var lights_r := merge([
+		[box(0.38, 0.11, 0.05), xf(Vector3(-0.62, 0.78, -2.24))],
+		[box(0.38, 0.11, 0.05), xf(Vector3(0.62, 0.78, -2.24))]
+	])
+	return [body, glass, merge(trim), merge(rims), lights_f, lights_r]

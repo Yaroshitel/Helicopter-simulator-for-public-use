@@ -126,8 +126,14 @@ func _build_hud() -> void:
 	panel.add_child(_hud_label)
 
 	_hud_layer.add_child(panel)
+	_hud_layer.visible = false
 	add_child(_hud_layer)
 	_refresh_hud(0.0)
+
+
+func show_hud(v: bool) -> void:
+	if _hud_layer:
+		_hud_layer.visible = v
 
 
 func set_pilot_by_key(key: String) -> void:
@@ -142,6 +148,7 @@ func toggle_ai() -> void:
 	enabled = not enabled
 	_need_reset = true
 	_marker.visible = enabled
+	show_hud(enabled)
 	if enabled and sim:
 		# If currently flying well above ground, hold target near current height; otherwise 10m above pad
 		if sim.agl > 2.5:
