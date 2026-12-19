@@ -196,6 +196,65 @@ func _verify_cold_start_and_shut(sim: Sim, ctrl: Dictionary, les: Dictionary, hi
 			break
 	chk(sh_done == sh_list.size(), "Shutdown completed all %d/%d steps" % [sh_done, sh_list.size()])
 
+func _xf(n: Node3D) -> Transform3D:
+	var t := n.transform
+	var p := n.get_parent()
+	while p is Node3D:
+		t = (p as Node3D).transform * t
+		p = p.get_parent()
+	return t
+
+func _pick_xf(hits: Array, o: Vector3, d: Vector3, maxd: float) -> String:
+	var best := ""; var bd := maxd
+	for h in hits:
+		var n: Node3D = h.node
+		var xf := _xf(n)
+		var inv := xf.affine_inverse()
+		var lo := inv * o; var ld := inv.basis * d
+		var half: Vector3 = h.size / 2; var t0 := -1e9; var t1 := 1e9; var ok := true
+		for ax in 3:
+			if absf(ld[ax]) < 1e-9:
+				if absf(lo[ax]) > half[ax]: ok = false; break
+			else:
+				var a := (-half[ax] - lo[ax]) / ld[ax]; var b := (half[ax] - lo[ax]) / ld[ax]
+				t0 = maxf(t0, minf(a, b)); t1 = minf(t1, maxf(a, b))
+		if ok and t1 >= t0 and t0 > 0:
+			var dist := (xf * (lo + ld * t0) - o).length()
+			if dist < bd: bd = dist; best = h.id
+	return best
+
+func _verify_pick_and_tooltips(heli: HeliBase, sim: Sim, ctrl: Dictionary, les: Dictionary) -> void:
+	var cam_p: Vector3 = heli.cam_seat()
+	var req := {}
+	for k in ["start", "shut"]:
+		for st in les[k]: req[str(st[0])] = true
+	if not sim.IS_TURBINE:
+		req["strobe"] = true; req["carb"] = true
+	else:
+		req["mbeacon"] = true
+		if sim.N_ENG > 1:
+			req["mfcR"] = true; req["mgenR"] = true; req["mcondR"] = true
+	var blocked: Array = []
+	for h in heli.hits:
+		var cid: String = str(h.id)
+		if not req.has(cid) or cid in ["coll", "cyc", "twist", "ped", "ann", "mAnn", "oilp", "cat"]:
+			continue
+		var vec := _xf(h.node).origin - cam_p
+		var picked := _pick_xf(heli.hits, cam_p, vec.normalized(), float(sim.PHY.pick))
+		if picked != cid:
+			blocked.append("%s(hit:%s)" % [cid, picked])
+	chk(blocked.is_empty(), "All checklist switches unobstructed to click ray" + ("" if blocked.is_empty() else " (BLOCKED: " + str(blocked) + ")"))
+
+	var bad_tips: Array = []
+	for cid in req:
+		if not ctrl.has(cid): continue
+		var txt := str(ctrl[cid].n) + " " + str(ctrl[cid].d)
+		if sim.AIR != "mi8" and "Mi-8" in txt:
+			bad_tips.append(cid + ":Mi-8")
+		if sim.AIR != "r44" and "R44" in txt:
+			bad_tips.append(cid + ":R44")
+	chk(bad_tips.is_empty(), "Tooltips match aircraft model" + ("" if bad_tips.is_empty() else " (WRONG: " + str(bad_tips) + ")"))
+
 func _init() -> void:
 	var ids: Array = AircraftDB.all_ids()
 	chk(ids.size() == 10, "Fleet has 10 aircraft (got %d)" % ids.size())
@@ -227,6 +286,7 @@ func _init() -> void:
 		var ctrl := Catalog.build(sim)
 		var les := Catalog.lessons(sim, func(): return 6.0)
 		_verify_cold_start_and_shut(sim, ctrl, les, hit_set)
+		_verify_pick_and_tooltips(heli, sim, ctrl, les)
 		heli.animate(0.016, 1.0)
 		root.remove_child(heli)
 		heli.free()

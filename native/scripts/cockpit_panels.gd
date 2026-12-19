@@ -110,10 +110,10 @@ class MainPanel extends Gauges:
 			"mabort": return ["ABRT", ""]
 		return ["ON", "OFF"]
 
-	func _draw_switches_bar(ph_m: float, col: Color = Color("eef2f6")) -> void:
-		var sw_y := -ph_m * 0.40
+	func _draw_switches_bar(ph_m: float, col: Color = Color("eef2f6"), sw_y_override := 999.0) -> void:
+		var sw_y := sw_y_override if sw_y_override < 900.0 else (-ph_m * 0.40)
 		# Engraved horizontal divider line separating instruments from lower switch panel
-		var div_y := P2(0.0, sw_y + 0.044).y
+		var div_y := P2(0.0, sw_y + 0.042).y
 		draw_line(Vector2(16, div_y), Vector2(size.x - 16, div_y), Color(0, 0, 0, 0.55), 2.0)
 		draw_line(Vector2(16, div_y + 2), Vector2(size.x - 16, div_y + 2), Color(1, 1, 1, 0.16), 1.0)
 		var fsz := 10.0 if sw_defs.size() >= 11 else 11.5
@@ -198,8 +198,8 @@ class MainPanel extends Gauges:
 	# ------------------------------------------------------------------ 1. ROBINSON R22 BETA II
 	func _draw_r22(F: Sim, S: Dictionary, el: bool, e: Vector3, hdg: float, ias_kt: float, alt_ft: float, vs_fpm: float, nr: float, eng_pct: float, fuel_pct: float) -> void:
 		panel_plate(Color("262a31"), [
-			[Rect2(P2(-0.255, 0.125), Vector2(0.415 * PS, 0.205 * PS)), "FLIGHT"],
-			[Rect2(P2(0.158, 0.125), Vector2(0.105 * PS, 0.205 * PS)), "ENG"],
+			[Rect2(P2(-0.255, 0.152), Vector2(0.415 * PS, 0.205 * PS)), "FLIGHT"],
+			[Rect2(P2(0.158, 0.152), Vector2(0.105 * PS, 0.205 * PS)), "ENG"],
 		])
 		var G := {}; for g in gauges_def: G[g.id] = g
 		_draw_dials_and_values(G, F, S, el, e, hdg, ias_kt, alt_ft, vs_fpm, nr, eng_pct, 0.0, fuel_pct, 0.0, false)
@@ -209,12 +209,12 @@ class MainPanel extends Gauges:
 			["LOW RPM", "#ff3030", S.low], ["STARTER", "#ffb000", S.get("starter", false)],
 			["GOV OFF", "#ffb000", not S.get("gov", true)], ["R-BRAKE", "#ffb000", S.rbrake],
 		]
-		var aw := 0.50 / float(lamps.size())
+		var aw := 0.54 / float(lamps.size())
 		for i in lamps.size():
-			ann(-0.25 + i * aw, 0.148, aw * 0.92, 0.022, lamps[i][0], Color(lamps[i][1]), el and lamps[i][2], 9)
-		_draw_switches_bar(0.32)
+			ann(-0.27 + i * aw, 0.175, aw * 0.92, 0.022, lamps[i][0], Color(lamps[i][1]), el and lamps[i][2], 9)
+		_draw_switches_bar(0.37, Color("eef2f6"), -0.088)
 		# Ignition key dial markings on far right of R22 switch bar (matching 3D ignition key barrel)
-		var kp := P2(0.425 * 0.56, -0.32 * 0.40)
+		var kp := P2(0.425 * 0.62, -0.088)
 		draw_circle(kp, 25, Color(0.06, 0.07, 0.08, 0.55))
 		draw_arc(kp, 25, 0, TAU, 28, Color("6c7480"), 1.4, true)
 		var kl := ["OFF", "R", "L", "BOTH", "STRT"]
@@ -223,6 +223,21 @@ class MainPanel extends Gauges:
 			draw_line(kp + Vector2(cos(ka), sin(ka)) * 19, kp + Vector2(cos(ka), sin(ka)) * 25, Color("d8e0e8"), 1.6)
 			txt(kl[ki], kp + Vector2(cos(ka), sin(ka)) * 34, 8.5, Color("eef2f6"))
 		txt("IGN", kp + Vector2(0, 34), 9.5, Color("ffd166"))
+		# Lower unobstructed engine & rotor control strip (Rotor Brake, Fuel Valve, Mixture, Carb Heat)
+		var d2_y := P2(0.0, -0.118).y
+		draw_line(Vector2(16, d2_y), Vector2(size.x - 16, d2_y), Color(0, 0, 0, 0.55), 2.0)
+		draw_line(Vector2(16, d2_y + 2), Vector2(size.x - 16, d2_y + 2), Color(1, 1, 1, 0.14), 1.0)
+		for ctrl_lbl in [
+			[-0.21, "ROTOR BRAKE", "PULL = ON", Color("ff8866")],
+			[-0.07, "FUEL VALVE",  "ON ↑  OFF →", Color("c4ccd4")],
+			[ 0.07, "MIXTURE",     "IN = RICH", Color("ff7766")],
+			[ 0.21, "CARB HEAT",   "PULL = HOT", Color("c4ccd4")],
+		]:
+			var cp := P2(float(ctrl_lbl[0]), -0.148)
+			draw_rect(Rect2(cp - Vector2(72, 32), Vector2(144, 60)), Color(0.05, 0.06, 0.07, 0.42))
+			draw_rect(Rect2(cp - Vector2(72, 32), Vector2(144, 60)), Color(0.50, 0.56, 0.62, 0.35), false, 1.2)
+			txt(str(ctrl_lbl[1]), cp + Vector2(0, -23), 10.5, Color("eef2f6"))
+			txt(str(ctrl_lbl[2]), cp + Vector2(0,  21), 9.0, ctrl_lbl[3])
 
 	# ------------------------------------------------------------------ 2. ROBINSON R66 TURBINE
 	func _draw_r66(F: Sim, S: Dictionary, el: bool, e: Vector3, hdg: float, ias_kt: float, alt_ft: float, agl_ft: float, vs_fpm: float, nr: float, eng_pct: float, trq: float, egt: float, fuel_pct: float) -> void:
@@ -439,16 +454,11 @@ class CivilPedestal extends Gauges:
 			unit.call(228, 112, "GPS  GTN 650Xi", "DTK 000°  GS 0 KT", Color("5ec8ff"), 56.0)
 			unit.call(354, 76, "RR300 TURBINE · ECS", "FUEL  ·  CABIN HEAT  ·  BLEED", Color("b4d0e6"))
 		else:
-			unit.call(14, 66, "COM / NAV  GTR 225", "122.850 ⇄ 121.500", Color("ffb84d"), 56.0)
-			unit.call(88, 54, "XPDR  GTX 335", "1200   ALT", Color("48f09c"))
-			unit.call(150, 46, "AUDIO  GMA 350", "COM  ICS  AUX", Color("d0dce8"))
-			unit.call(204, 102, "GPS  GTN 650Xi", "DTK 000°  GS 0 KT", Color("5ec8ff"), 56.0)
-			for l in [["MIXTURE", 104, 344], ["CARB HEAT", 296, 344], ["FUEL VALVE", 104, 434], ["ROTOR BRAKE", 296, 434]]:
-				txt(l[0], Vector2(l[1] * sx, l[2] * sy), 12.5, Color("eef2f6"))
-			txt("PULL = CUT-OFF", Vector2(104 * sx, 416 * sy), 9.5, Color("ff6655"))
-			txt("PULL = HOT", Vector2(296 * sx, 416 * sy), 9.5, Color("c4ccd4"))
-			txt("ON ↑  OFF →", Vector2(104 * sx, 504 * sy), 9.5, Color("c4ccd4"))
-			txt("PULL = ON", Vector2(296 * sx, 504 * sy), 9.5, Color("ff8866"))
+			unit.call(14, 72, "COM / NAV  GTR 225", "122.850 ⇄ 121.500", Color("ffb84d"), 56.0)
+			unit.call(96, 60, "XPDR  GTX 335", "1200   ALT", Color("48f09c"))
+			unit.call(166, 52, "AUDIO  GMA 350", "COM  ICS  AUX", Color("d0dce8"))
+			unit.call(228, 112, "GPS  GTN 650Xi", "DTK 000°  GS 0 KT", Color("5ec8ff"), 56.0)
+			unit.call(354, 76, "R22 BETA II · LYCOMING O-360", "CARB  ·  CLUTCH  ·  GOV", Color("b4d0e6"))
 
 
 # ==============================================================================

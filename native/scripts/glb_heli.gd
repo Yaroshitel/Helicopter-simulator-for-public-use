@@ -210,7 +210,7 @@ func _build_cockpit() -> void:
 	var pw := 0.62; var ph := 0.34; var pz := -0.68; var py := 0.27; var tilt := -0.24
 	var panel_col := Color("242930")
 	match id:
-		"r22":     pw = 0.56; ph = 0.32; pz = -0.64; py = 0.25; tilt = -0.25; panel_col = Color("262a31")
+		"r22":     pw = 0.62; ph = 0.37; pz = -0.64; py = 0.26; tilt = -0.24; panel_col = Color("262a31")
 		"r66":     pw = 0.64; ph = 0.34; pz = -0.70; py = 0.26; tilt = -0.25; panel_col = Color("232830")
 		"bell407": pw = 0.72; ph = 0.34; pz = -0.72; py = 0.26; tilt = -0.24; panel_col = Color("21262d")
 		"h135":    pw = 0.76; ph = 0.33; pz = -0.72; py = 0.26; tilt = -0.23; panel_col = Color("22272f")
@@ -253,7 +253,7 @@ func _build_cockpit() -> void:
 	_add_glareshield_hardware(id, pw, ph, panel, coam_mat)
 
 	# 5. Clickable Lower Switch Row — Gleaming Machined Toggles with Hex Nuts, Luminous Tips, Hinged Guards & LEDs!
-	var sw_y := -ph * 0.40
+	var sw_y := -0.088 if id == "r22" else (-ph * 0.40)
 	var sw_sc := 0.86 if pdraw.sw_defs.size() >= 11 else 0.94
 	for sd in pdraw.sw_defs:
 		_mount_toggle(panel, str(sd[0]), Vector3(float(sd[1]), sw_y, 0.001), sd[2], is_nvg, sw_sc)
@@ -268,6 +268,20 @@ func _build_cockpit() -> void:
 		mk(Gfx.torus(0.007, 0.0012, 12, 6), M.chrome, 0, -0.014, 0.012, keyB, false)
 		mk(rbox(0.013, 0.022, 0.0026, 0.0015), M.red_anod, 0, -0.028, 0.013, keyB, false)
 		hit("key", Vector3(0.052, 0.052, 0.042), 0, 0, 0.012, keyG)
+		# Dedicated unobstructed lower panel strip for Rotor Brake, Fuel Valve, Mixture & Carb Heat (above cyclic & console!)
+		var cy2 := -0.148
+		rbL = CockpitDetail.pull_knob(self, panel, Vector3(-0.21, cy2, 0.002), M.red_anod, true)
+		hit("rbrake", Vector3(0.064, 0.048, 0.058), -0.21, cy2, 0.022, panel)
+		var fv_base := grp(panel, -0.07, cy2, 0.004)
+		mk(Gfx.cyl(0.012, 0.013, 0.008, 16), M.brushed, 0, 0, 0.004, fv_base, false).rotation.x = PI / 2
+		fuelL = grp(fv_base, 0, 0, 0.008)
+		mk(Gfx.cyl(0.006, 0.006, 0.012, 12), M.chrome, 0, 0, 0.004, fuelL, false).rotation.x = PI / 2
+		mk(rbox(0.014, 0.042, 0.012, 0.004), M.red_anod, 0, 0.014, 0.008, fuelL, false)
+		hit("fuelV", Vector3(0.058, 0.048, 0.048), 0, 0, 0.014, fv_base)
+		mixK = CockpitDetail.pull_knob(self, panel, Vector3(0.07, cy2, 0.002), M.red_anod, false)
+		hit("mix", Vector3(0.056, 0.048, 0.058), 0.07, cy2, 0.022, panel)
+		carbK = CockpitDetail.pull_knob(self, panel, Vector3(0.21, cy2, 0.002), M.knurl, false)
+		hit("carb", Vector3(0.056, 0.048, 0.058), 0.21, cy2, 0.022, panel)
 
 	# 6. Physical Cabin Enclosure: Pedestal + CBs + Trim + Overhead (Civil) OR Armored Consoles + Tub + Looms (Military)
 	if not is_mil:
@@ -334,17 +348,17 @@ func _make_gauges_def(id: String) -> Array:
 	match id:
 		"r22":
 			return [
-				{id = "tach", x = -0.195, y = 0.068, r = 0.043, o = {min = 0, max = 110, a0 = 0.72 * PI, a1 = 2.28 * PI, maj = 20, mn = 5, lab = [0, 40, 80, 100], arcs = [[97, 104, "#2bb24c", 0.84], [104, 110, "#dd2222", 0.84]], t = "ENG/ROTOR"}},
-				{id = "asi",  x = -0.098, y = 0.068, r = 0.043, o = {min = 0, max = 120, a0 = -0.5 * PI + 0.22, a1 = 1.5 * PI - 0.22, maj = 20, mn = 5, lab = [0, 20, 40, 60, 80, 100, 120], arcs = [[102, 120, "#dd2222", 0.86]], t = "KNOTS"}},
-				{id = "ai",   x =  0.000, y = 0.068, r = 0.046},
-				{id = "alt",  x =  0.098, y = 0.068, r = 0.043, o = {min = 0, max = 10, a0 = -0.5 * PI, a1 = 1.5 * PI, maj = 1, mn = 0.2, lab = [0, 2, 4, 6, 8], t = "ALT 100ft"}},
-				{id = "map",  x = -0.195, y = -0.024, r = 0.041, o = {min = 10, max = 30, a0 = 0.72 * PI, a1 = 2.28 * PI, maj = 5, mn = 1, lab = [10, 15, 20, 25, 30], arcs = [[15, 23, "#2bb24c", 0.84], [24, 30, "#dd2222", 0.84]], t = "MAN PRESS"}},
-				{id = "vsi",  x = -0.098, y = -0.024, r = 0.041, o = {min = -2, max = 2, a0 = 0.1 * PI, a1 = 1.9 * PI, maj = 1, mn = 0.2, lab = [-2, -1, 0, 1, 2], t = "VSI x1000"}},
-				{id = "dg",   x =  0.000, y = -0.024, r = 0.043},
-				{id = "cat",  x =  0.098, y = -0.024, r = 0.036, o = {min = -30, max = 30, a0 = 0.75 * PI, a1 = 2.25 * PI, maj = 15, mn = 5, lab = [-30, 0, 30], arcs = [[-15, 5, "#ffb000", 0.84]], t = "CARB °C"}},
-				{id = "oilp", x =  0.198, y = 0.074, r = 0.028, o = {min = 0, max = 100, a0 = 0.75 * PI, a1 = 2.25 * PI, maj = 25, mn = 10, lab = [0, 50, 100], arcs = [[55, 95, "#2bb24c", 0.84]], t = "OIL P"}},
-				{id = "oilt", x =  0.198, y = 0.012, r = 0.028, o = {min = 50, max = 250, a0 = 0.75 * PI, a1 = 2.25 * PI, maj = 50, mn = 25, lab = [50, 150, 250], arcs = [[100, 210, "#2bb24c", 0.84]], t = "OIL T"}},
-				{id = "fuel", x =  0.198, y = -0.048, r = 0.028, o = {min = 0, max = 100, a0 = 0.75 * PI, a1 = 2.25 * PI, maj = 25, mn = 10, lab = [0, 50, 100], arcs = [[0, 15, "#dd2222", 0.84]], t = "FUEL"}},
+				{id = "tach", x = -0.195, y = 0.096, r = 0.043, o = {min = 0, max = 110, a0 = 0.72 * PI, a1 = 2.28 * PI, maj = 20, mn = 5, lab = [0, 40, 80, 100], arcs = [[97, 104, "#2bb24c", 0.84], [104, 110, "#dd2222", 0.84]], t = "ENG/ROTOR"}},
+				{id = "asi",  x = -0.098, y = 0.096, r = 0.043, o = {min = 0, max = 120, a0 = -0.5 * PI + 0.22, a1 = 1.5 * PI - 0.22, maj = 20, mn = 5, lab = [0, 20, 40, 60, 80, 100, 120], arcs = [[102, 120, "#dd2222", 0.86]], t = "KNOTS"}},
+				{id = "ai",   x =  0.000, y = 0.096, r = 0.046},
+				{id = "alt",  x =  0.098, y = 0.096, r = 0.043, o = {min = 0, max = 10, a0 = -0.5 * PI, a1 = 1.5 * PI, maj = 1, mn = 0.2, lab = [0, 2, 4, 6, 8], t = "ALT 100ft"}},
+				{id = "map",  x = -0.195, y = 0.004, r = 0.041, o = {min = 10, max = 30, a0 = 0.72 * PI, a1 = 2.28 * PI, maj = 5, mn = 1, lab = [10, 15, 20, 25, 30], arcs = [[15, 23, "#2bb24c", 0.84], [24, 30, "#dd2222", 0.84]], t = "MAN PRESS"}},
+				{id = "vsi",  x = -0.098, y = 0.004, r = 0.041, o = {min = -2, max = 2, a0 = 0.1 * PI, a1 = 1.9 * PI, maj = 1, mn = 0.2, lab = [-2, -1, 0, 1, 2], t = "VSI x1000"}},
+				{id = "dg",   x =  0.000, y = 0.004, r = 0.043},
+				{id = "cat",  x =  0.098, y = 0.004, r = 0.036, o = {min = -30, max = 30, a0 = 0.75 * PI, a1 = 2.25 * PI, maj = 15, mn = 5, lab = [-30, 0, 30], arcs = [[-15, 5, "#ffb000", 0.84]], t = "CARB °C"}},
+				{id = "oilp", x =  0.198, y = 0.102, r = 0.028, o = {min = 0, max = 100, a0 = 0.75 * PI, a1 = 2.25 * PI, maj = 25, mn = 10, lab = [0, 50, 100], arcs = [[55, 95, "#2bb24c", 0.84]], t = "OIL P"}},
+				{id = "oilt", x =  0.198, y = 0.040, r = 0.028, o = {min = 50, max = 250, a0 = 0.75 * PI, a1 = 2.25 * PI, maj = 50, mn = 25, lab = [50, 150, 250], arcs = [[100, 210, "#2bb24c", 0.84]], t = "OIL T"}},
+				{id = "fuel", x =  0.198, y = -0.020, r = 0.028, o = {min = 0, max = 100, a0 = 0.75 * PI, a1 = 2.25 * PI, maj = 25, mn = 10, lab = [0, 50, 100], arcs = [[0, 15, "#dd2222", 0.84]], t = "FUEL"}},
 			]
 		"r66":
 			return [
@@ -690,7 +704,7 @@ func _build_civil_pedestal_and_cabin(id: String, ck: Node3D, pw: float, pz: floa
 
 	# Lower avionics pedestal + full 3D machined bezels, dual-concentric knobs & backlit buttons!
 	var ped_w := 0.28 if id == "r22" else (0.30 if id == "r66" else 0.34)
-	var ped_h := 0.38 if id == "r22" else 0.36
+	var ped_h := 0.36
 	var ped := grp(ck, 0.0, -0.05, pz + 0.08)
 	ped.rotation.x = -0.48
 	ped_draw = CockpitPanels.CivilPedestal.new()
@@ -701,23 +715,9 @@ func _build_civil_pedestal_and_cabin(id: String, ck: Node3D, pw: float, pz: floa
 	mk(rbox(ped_w + 0.036, ped_h + 0.036, 0.25, 0.018), panel_mat, 0, 0, -0.126, ped, false)
 	CockpitDetail.avionics_stack_3d(self, ped, ped_w, ped_h, "robinson" if is_rob else ped_draw.variant)
 
-	# Center console box between seats with authentic Klixon circuit breaker matrix (silver collars + white amp rings!)
-	mk(rbox(ped_w + 0.02, 0.24, 0.56, 0.022), panel_mat, 0, -0.18, pz + 0.46, ck, false)
-	CockpitDetail.circuit_breaker_bank(self, ck, Vector3(0, -0.058, pz + 0.40), Vector3(-PI / 2, 0, 0), 6, 2, 0.036, 0.044, "CIRCUIT BREAKERS")
-	if id == "r22":
-		# Interactive Robinson R22 piston pedestal controls: Mixture, Carb Heat, Fuel Valve, Rotor Brake
-		mixK = CockpitDetail.pull_knob(self, ped, Vector3(-0.068, -0.095, 0.002), M.red_anod, false)
-		hit("mix", Vector3(0.058, 0.058, 0.06), -0.068, -0.095, 0.02, ped)
-		carbK = CockpitDetail.pull_knob(self, ped, Vector3(0.068, -0.095, 0.002), M.knurl, false)
-		hit("carb", Vector3(0.058, 0.058, 0.06), 0.068, -0.095, 0.02, ped)
-		var fv_base := grp(ped, -0.068, -0.155, 0.004)
-		mk(Gfx.cyl(0.013, 0.014, 0.008, 16), M.brushed, 0, 0, 0.004, fv_base, false).rotation.x = PI / 2
-		fuelL = grp(fv_base, 0, 0, 0.008)
-		mk(Gfx.cyl(0.0065, 0.0065, 0.013, 12), M.chrome, 0, 0, 0.004, fuelL, false).rotation.x = PI / 2
-		mk(rbox(0.015, 0.048, 0.013, 0.004), M.red_anod, 0, 0.016, 0.008, fuelL, false)
-		hit("fuelV", Vector3(0.058, 0.058, 0.045), 0, 0, 0.012, fv_base)
-		rbL = CockpitDetail.pull_knob(self, ped, Vector3(0.068, -0.155, 0.002), M.red_anod, true)
-		hit("rbrake", Vector3(0.058, 0.058, 0.06), 0.068, -0.155, 0.02, ped)
+	# Center console box between seats (set cleanly aft & lower than the angled avionics pedestal)
+	mk(rbox(ped_w + 0.02, 0.18, 0.44, 0.020), panel_mat, 0, -0.21, pz + 0.56, ck, false)
+	CockpitDetail.circuit_breaker_bank(self, ck, Vector3(0, -0.118, pz + 0.52), Vector3(-PI / 2, 0, 0), 6, 2, 0.036, 0.044, "CIRCUIT BREAKERS")
 
 # ------------------------------------------------------------------ Military Armored Side Consoles, Power Levers, Jettison & Cockpit Tub
 func _build_military_consoles_and_tub(id: String, ck: Node3D, pw: float, pz: float, panel_mat: Material, panel_col: Color, coam_mat: Material, is_sov: bool, is_nvg: bool) -> void:

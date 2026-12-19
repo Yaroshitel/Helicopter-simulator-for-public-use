@@ -10,6 +10,91 @@ static func text() -> Dictionary:
 
 static func OO(b) -> String: return "ON" if b else "OFF"
 
+static func _tailor_piston_tooltips(out: Dictionary, sim: Sim) -> void:
+	if sim.AIR == "r44":
+		return
+	var nm: String = str(sim.SPEC.name)
+	var sh: String = str(sim.SPEC.short)
+	for k in out:
+		out[k].n = str(out[k].n).replace("R44", sh)
+		out[k].d = str(out[k].d).replace("R44", sh)
+	if out.has("asi"):
+		out.asi.d = "Speed through the air in knots (pitot-static, no power needed). Red line %s (Vne). Unreliable below ~20 kt and when moving sideways or backwards." % str(sim.SPEC.vne_desc)
+	if out.has("cyc"):
+		out.cyc.n = "CYCLIC (%s T-bar)" % sh
+	if out.has("rbrake"):
+		out.rbrake.d = "Stops and locks the %s rotor when parked. Must be released before start (R-BRAKE light). Never apply above ~50 %% rotor RPM." % sh
+	if out.has("fuelV"):
+		out.fuelV.d = "Opens fuel flow from the tanks to the %s engine (%s)." % [nm, str(sim.SPEC.engine_desc)]
+
+static func _tailor_turbine_tooltips(out: Dictionary, sim: Sim) -> void:
+	var nm: String = str(sim.SPEC.name)
+	var sh: String = str(sim.SPEC.short)
+	var is_mi8: bool = sim.AIR == "mi8"
+	var is_single: bool = sim.N_ENG == 1
+	var is_h135: bool = sim.AIR == "h135"
+	var elec_loc := "overhead" if (is_mi8 or is_h135) else ("panel" if is_single else "right console")
+	var tgt_nr := 95 if sim.IS_SOVIET else 100
+	var hyd_unit := "kgf/cm²" if sim.SPEC.metric else "bar"
+
+	# Add tooltips for GLB turbine gauge IDs so hovering any dial in R66/B407/Mi-24/Mi-35/AH-64/AH-1 shows clear info
+	var glb_ga := {
+		asi = ["AIRSPEED indicator", "Indicated airspeed (%s max Vne)." % str(sim.SPEC.vne_desc)],
+		ai = ["ATTITUDE indicator", "Gyro artificial horizon showing pitch and bank. Requires DC electrical power."],
+		alt = ["ALTIMETER", "Barometric altitude above sea level."],
+		vsi = ["VERTICAL SPEED indicator", "Climb and descent rate. Avoid steep descents at low airspeed to prevent vortex ring state."],
+		dg = ["HEADING / COMPASS indicator", "Magnetic heading indicator. Requires electrical power."],
+		tach = ["DUAL TACHOMETER (N2 / Nr)", "Shows power-turbine and main-rotor RPM in %%. Normal governed flight speed is %d %%." % tgt_nr],
+		nr = ["ROTOR RPM (Nr %)", "Main rotor speed in %%. Normal flight range centered around %d %%." % tgt_nr],
+		trq = ["TORQUE indicator (%)", "Transmission torque load as a percentage of maximum continuous rating."],
+		eng = ["GAS GENERATOR RPM (Ng / N1 %)", "Turbine compressor speed in %%. Ground idle ~66 %%, flight 72–100 %%."],
+		egt = ["TURBINE GAS TEMP (EGT / MGT / TGT °C)", "Exhaust / inter-turbine gas temperature. Monitor closely during start to avoid hot starts."],
+		hyd = ["HYDRAULIC PRESSURE", "Main flight-control hydraulic pressure (%s). Normal operating range 45–65 %s." % [hyd_unit, hyd_unit]],
+		fuel = ["FUEL QUANTITY (%)", "Remaining Jet-A turbine fuel percentage."],
+		oilp = ["ENGINE OIL PRESSURE", "Turbine lubrication oil pressure."],
+	}
+	for gid in glb_ga:
+		if not out.has(gid):
+			out[gid] = {n = glb_ga[gid][0], d = glb_ga[gid][1]}
+
+	if is_mi8:
+		return
+
+	if is_single:
+		out.batt = {n = "BATTERY (master)", d = "Connects the 28 V battery on the %s to the DC bus. Powers the electric starter, boost pump, annunciators, and instruments until the generator comes online." % nm}
+		out.mgenL = {n = "GENERATOR", d = "Engine-driven 28 V DC starter-generator on the %s. Switch ON once the turbine reaches ground idle to power the bus and recharge the battery." % sh}
+		out.mhyd = {n = "HYDRAULICS — Flight Control Boost", d = "Powers the hydraulic flight-control servos on the %s. The gearbox-driven pump builds pressure once the rotor spins up — switch ON at idle and wait for pressure > 40 %s." % [nm, hyd_unit]}
+		out.mbeacon = {n = "BEACON (anti-collision)", d = "Flashing red anti-collision beacon on the %s tail fin. Switch ON before starting the engine and whenever the rotor is turning." % sh}
+		out.msvc = {n = "FUEL BOOST PUMP", d = "Electric boost pump supplying pressurized Jet-A fuel from the tank to the %s turbine (%s). Must be ON before start." % [sh, str(sim.SPEC.engine_desc)]}
+		out.mfcL = {n = "FUEL SHUTOFF VALVE (guarded)", d = "Firewall fuel shutoff valve for the %s turbine. Must be OPEN for fuel to reach the engine; close during shutdown or fire." % sh}
+		out.mstart = {n = "ENGINE START", d = "Engages the electric starter-generator on the %s to spool the gas generator (Ng) and ignite the turbine to ground idle (~66 %% Ng)." % sh}
+		out.mcondL = {n = "CONDITION / FUEL CONTROL LEVER", d = "STOP: cuts off fuel. IDLE: ground idle (~66 %% Ng) for start and warm-up. AUTO / FLIGHT: governs the rotor at %d %% Nr. Click to advance, right-click to retard." % tgt_nr}
+	else:
+		out.batt = {n = "BATTERIES (%s)" % elec_loc, d = "Connects the 24–28 V batteries on the %s to the DC bus. Powers the APU starter, engine start system, fuel pumps, warning lights, and instruments until the generators come online." % nm}
+		out.mgenL = {n = "GENERATOR 1 (%s)" % elec_loc, d = "Engine 1 electrical generator on the %s. Switch ON once engine 1 reaches ground idle." % sh}
+		out.mgenR = {n = "GENERATOR 2 (%s)" % elec_loc, d = "Engine 2 electrical generator on the %s. Switch ON once engine 2 reaches ground idle." % sh}
+		out.mhyd = {n = "HYDRAULICS — MAIN system", d = "Powers the main hydraulic flight-control boosters on the %s (%s). Gearbox-driven pumps build pressure once the rotor turns; backup hydraulics take over automatically if main pressure drops." % [nm, str(sim.SPEC.mtow_desc)]}
+		out.mbeacon = {n = "BEACON (anti-collision)", d = "Flashing red anti-collision beacons on the %s tail fin and belly. Switch ON before starting the APU or engines." % sh}
+		out.msvc = {n = "FEED / BOOST FUEL PUMP", d = "Electric boost pump supplying pressurized fuel to the APU and both %s engines (%s). Must be ON before starting." % [sh, str(sim.SPEC.engine_desc)]}
+		if not sim.IS_SOVIET:
+			out.mfcL = {n = "FUEL SHUTOFF VALVE 1 (guarded)", d = "Engine 1 firewall fuel shutoff valve on the %s. Must be OPEN before starting engine 1." % sh}
+			out.mfcR = {n = "FUEL SHUTOFF VALVE 2 (guarded)", d = "Engine 2 firewall fuel shutoff valve on the %s. Must be OPEN before starting engine 2." % sh}
+			out.mapuS = {n = "APU START", d = "Starts the %s Auxiliary Power Unit to supply electrical power and bleed air for engine starting. Requires battery and fuel boost pump ON." % sh}
+			out.mapuX = {n = "APU STOP", d = "Shuts the %s APU down once both main engines and generators are online." % sh}
+		out.mcondL = {n = "ENGINE 1 CONDITION LEVER", d = "STOP: fuel cut-off. IDLE: ground idle (~66 %% Ng) for start. AUTO: governs rotor at %d %% Nr. Click to advance, right-click to retard." % tgt_nr}
+		out.mcondR = {n = "ENGINE 2 CONDITION LEVER", d = "Same as engine 1, for engine 2 on the %s. Click to advance, right-click to retard." % sh}
+
+	out.ldg = {n = "LANDING / SEARCH LIGHT", d = "Nose-mounted high-intensity landing and taxi floodlights on the %s for night operations." % sh}
+	out.rbrake = {n = "ROTOR BRAKE", d = "Brakes the %s main-rotor drive when parked. Release before engine start; apply after shutdown below ~30 %% Nr." % sh}
+	out.mpbrake = {n = "PARKING BRAKE (wheel brakes)", d = "Locks the main landing-gear wheels on the %s (%s). Release before taxi or lift-off." % [sh, str(sim.SPEC.gear_desc)]}
+	out.coll = {n = "COLLECTIVE lever", d = "W raise / S lower. Changes pitch of all %d main rotor blades on the %s (%s) together to control climb and descent." % [int(sim.SPEC.blades), sh, str(sim.SPEC.engine_desc)]}
+	out.twist = {n = "THROTTLE / GOVERNOR twist grip", d = "T open / G close. Fully closed holds ground idle; fully open gives the %s governor full authority to hold %d %% Nr automatically." % [sh, tgt_nr]}
+	out.cyc = {n = "CYCLIC stick", d = "Mouse. Tilts the %s main rotor disc (%s · %s) to control pitch, roll, and airspeed." % [sh, str(sim.SPEC.rotor_desc), str(sim.SPEC.mtow_desc)]}
+	if sim.DIR > 0.0:
+		out.ped = {n = "ANTI-TORQUE PEDALS", d = "A left / D right, X centre. The %s main rotor turns COUNTER-CLOCKWISE (seen from above), so torque yaws the nose RIGHT — hold LEFT pedal (A) in a hover." % sh}
+	else:
+		out.ped = {n = "ANTI-TORQUE PEDALS", d = "A left / D right, X centre. The %s main rotor turns CLOCKWISE (seen from above), so torque yaws the nose LEFT — hold RIGHT pedal (D) in a hover." % sh}
+
 static func build(sim: Sim) -> Dictionary:
 	var T := text(); var S := sim.S; var C := sim.C
 	var out := {}
@@ -19,6 +104,7 @@ static func build(sim: Sim) -> Dictionary:
 		for id in T.ga: if not out.has(id): out[id] = {n = T.ga[id].n, d = T.ga[id].d}
 		if T.ga.has("alt"): out["galt"] = {n = T.ga.alt.n, d = T.ga.alt.d}
 		out["dome"] = {n = "Cockpit Dome Light", d = "Interior cockpit flood/dome light for illuminating instruments, consoles, and switches at night."}
+		_tailor_piston_tooltips(out, sim)
 		var tg := func(k: String): return func(_b := false): S[k] = not S[k]
 		for k in ["batt", "alt", "avion", "gov", "strobe", "nav", "ldg", "dome", "clutch", "mix", "fuelV", "rbrake"]: out[k].a = tg.call(k)
 		out.carb.a = func(_b := false): S.carb = fmod(S.carb + .5, 1.5)
@@ -39,6 +125,7 @@ static func build(sim: Sim) -> Dictionary:
 			var base: String = id.trim_suffix("2")
 			if not out.has(id): out[id] = {n = T.g8names[id], d = T.guide8.get(base, "")}
 		out["dome"] = {n = "Cockpit Dome Light", d = "Interior cockpit flood/dome light for illuminating instruments, consoles, and switches at night."}
+		_tailor_turbine_tooltips(out, sim)
 		var tg := func(k: String): return func(_b := false): S[k] = not S[k]
 		for k in ["batt", "nav", "ldg", "dome", "rbrake"]: out[k].a = tg.call(k)
 		out.mgenL.a = tg.call("genL"); out.mgenR.a = tg.call("genR"); out.mhyd.a = tg.call("hyd"); out.mbeacon.a = tg.call("beacon"); out.msvc.a = tg.call("svc"); out.mpbrake.a = tg.call("pbrake")
@@ -55,8 +142,9 @@ static func build(sim: Sim) -> Dictionary:
 		out.mcondL.a = func(b := false): S.cond[0] = clampi(S.cond[0] + (-1 if b else 1), 0, 2)
 		out.mcondR.a = func(b := false): S.cond[1] = clampi(S.cond[1] + (-1 if b else 1), 0, 2)
 		var cn := ["STOP", "IDLE", "AUTO"]
+		var hyd_u := "kgf/cm²" if sim.SPEC.metric else "bar"
 		var g := {batt = func(): return OO(sim.S.batt), mgenL = func(): return OO(sim.S.genL), mgenR = func(): return OO(sim.S.genR),
-			mhyd = func(): return "%s · main %d / backup %d kgf/cm²" % [OO(sim.S.hyd), int(sim.S.hydP), int(sim.S.hydB)], nav = func(): return OO(sim.S.nav),
+			mhyd = func(): return "%s · main %d / backup %d %s" % [OO(sim.S.hyd), int(sim.S.hydP), int(sim.S.hydB), hyd_u], nav = func(): return OO(sim.S.nav),
 			mbeacon = func(): return OO(sim.S.beacon), ldg = func(): return OO(sim.S.ldg), dome = func(): return OO(sim.S.dome), msvc = func(): return OO(sim.S.svc), mpL = func(): return OO(sim.S.pL and sim.S.pR),
 			mfcL = func(): return "OPEN" if sim.S.fcock[0] else "CLOSED", mfcR = func(): return "OPEN" if sim.S.fcock[1] else "CLOSED",
 			mapuS = func(): return "APU running" if sim.S.apu.on else ("starting… %d %%" % int(sim.S.apu.n) if sim.S.apu.start else "off"),
@@ -64,7 +152,7 @@ static func build(sim: Sim) -> Dictionary:
 			mstart = func(): return "starting engine %d" % (sim.S.sel + 1) if sim.S.eng[sim.S.sel].start else "ready", mabort = func(): return "",
 			mcondL = func(): return cn[sim.S.cond[0]], mcondR = func(): return cn[sim.S.cond[1]], rbrake = func(): return "APPLIED" if sim.S.rbrake else "RELEASED",
 			mpbrake = func(): return "ON" if sim.S.pbrake else "OFF", coll = func(): return "%d %% · blade pitch %.1f°" % [roundi(sim.C.coll * 100), sim.th * 57.3],
-			twist = func(): return "%d %% right" % roundi(sim.S.twist * 100), cyc = func(): return "fwd %d %%, right %d %%" % [roundi(sim.C.cy * 100), roundi(sim.C.cx * 100)],
+			twist = func(): return "%d %% open" % roundi(sim.S.twist * 100), cyc = func(): return "fwd %d %%, right %d %%" % [roundi(sim.C.cy * 100), roundi(sim.C.cx * 100)],
 			ped = func(): return "%d %% (+ = right)" % roundi(sim.C.ped * 100), mAnn = func(): return "powered" if sim.S.elec else "no power"}
 		for k in g: out[k].g = g[k]
 	return out
@@ -82,7 +170,7 @@ static func lessons(sim: Sim, ht: Callable) -> Dictionary:
 			["mcondL", "Condition lever — IDLE", func(): return S.cond[0] >= 1],
 			["mstart", "ENGINE START — spool turbine to ground idle (Ng > 64 %)", func(): return S.eng[0].running and S.eng[0].ng > 64],
 			["mgenL", "Generator — ON", func(): return S.genL],
-			["mhyd", "Hydraulics — ON", func(): return S.hyd and S.hydP > 40],
+			["mhyd", "Hydraulics — ON (wait for pressure > 40)", func(): return S.hyd and S.hydP > 40],
 			["mcondL", "Condition lever — FLIGHT / AUTO", func(): return S.cond[0] == 2],
 			["twist", "Throttle grip — OPEN (T): rotor accelerates to 100 %", func(): return sim.Om / sim.Om0 > .96],
 			["coll", "Collective — raise slowly (W) to a 1–3 m hover", func(): return sim.agl > .6 and sim.agl < 3.5],
