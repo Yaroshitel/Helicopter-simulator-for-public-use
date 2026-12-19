@@ -140,7 +140,7 @@ func _tour(dir: String) -> void:
 	var mi8 := sim.AIR == "mi8"
 	var V := {ext = {cam = 2, orb = {a = .85, e = .18, d = d}}, rear = {cam = 2, orb = {a = 3.55, e = .28, d = d * 1.05}},
 		front = {cam = 2, orb = {a = .18, e = .12, d = d * .92}}, side = {cam = 2, orb = {a = 1.57, e = .08, d = d * 1.05}},
-		cock = {cam = 0, look = FWD}, cockL = {cam = 0, look = {y = .75 if not mi8 else -.7, p = -.45}}, cockD = {cam = 0, look = {y = FWD.y, p = -.5}},
+		cock = {cam = 0, look = FWD}, cockL = {cam = 0, look = {y = .75 if not mi8 else -.7, p = -.45}}, cockD = {cam = 0, look = {y = FWD.y, p = -.5}}, cockB = {cam = 0, look = {y = PI, p = -.18}},
 		air = {pos = Vector3(110, 55, 150), at = Vector3(-10, 0, -40)}, town = {pos = Vector3(640, 140, -520), at = Vector3(1150, 0, 250)},
 		town_close = {pos = Vector3(1060, 26, -240), at = Vector3(1150, 14, -140)},
 		town_night = {pos = Vector3(1060, 26, -240), at = Vector3(1150, 14, -140), tod = 22.5},

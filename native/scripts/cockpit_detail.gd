@@ -425,3 +425,182 @@ static func emergency_handle(h: HeliBase, parent: Node3D, pos: Vector3, rot := V
 		h.mk(Gfx.cyl(0.0075, 0.0075, 0.014, 10), h.M.yellow_anod if k % 2 == 0 else h.M.black, 0, yy, 0.022, g, false)
 	for sy in [-0.034, 0.034]:
 		h.mk(Gfx.cyl(0.005, 0.005, 0.024, 8), h.M.chrome, 0, sy, 0.011, g, false).rotation.x = PI / 2
+
+# ==============================================================================
+# 360-DEGREE CABIN & REAR INTERIOR HARDWARE KIT (SEATS, BULKHEADS, RACKS, GEAR)
+# ==============================================================================
+
+## Sculpted civil aviation bucket seat with side bolsters, stitched cushions, chrome-post headrest & 4-point harness.
+## Positioned with seat pan bottom at pos.y and backrest facing -Z (pass rot_y = PI for rear-facing VIP club seats).
+static func seat_civil(h: HeliBase, parent: Node3D, pos: Vector3, w := 0.44, leather_mat: Material = null, with_harness := true, rot_y := 0.0) -> Node3D:
+	var g := h.grp(parent, pos.x, pos.y, pos.z)
+	g.rotation.y = rot_y
+	var lm: Material = leather_mat if leather_mat != null else h.M.leather
+	var belt_m := HeliBase.surf_mat(Color("28303e"), Color("1a202a"), 0.86, 0.0, 12.0, 1.2, 0.0, 0.08, 0.04)
+	# Under-seat aluminum structural base box + fore/aft adjustment rails
+	h.mk(HeliBase.rbox(w * 0.92, 0.09, 0.42, 0.015), h.M.gunmetal, 0, 0.045, 0.0, g, false)
+	for sx in [-w * 0.38, w * 0.38]:
+		h.mk(Gfx.box(0.022, 0.014, 0.44), h.M.steel, sx, 0.007, 0.0, g, false)
+	# Sculpted seat cushion + raised thigh bolsters + stitched center pleats
+	h.mk(HeliBase.rbox(w, 0.085, 0.44, 0.034), lm, 0, 0.125, -0.02, g, false)
+	for sx in [-w * 0.44, w * 0.44]:
+		h.mk(HeliBase.rbox(0.068, 0.072, 0.43, 0.028), lm, sx, 0.150, -0.02, g, false)
+	for sz in [-0.12, 0.0, 0.11]:
+		h.mk(Gfx.box(w * 0.72, 0.005, 0.010), h.M.black, 0, 0.168, sz, g, false)
+	# Angled sculpted backrest + side lumbar bolsters + horizontal stitched ribs
+	var bk := h.grp(g, 0, 0.43, 0.19)
+	bk.rotation.x = 0.14
+	h.mk(HeliBase.rbox(w * 0.96, 0.56, 0.088, 0.034), lm, 0, 0, 0, bk, false)
+	for sx in [-w * 0.43, w * 0.43]:
+		h.mk(HeliBase.rbox(0.068, 0.52, 0.105, 0.028), lm, sx, 0, -0.018, bk, false)
+	for yy in [-0.15, 0.0, 0.15]:
+		h.mk(Gfx.box(w * 0.70, 0.006, 0.010), h.M.black, 0, yy, -0.045, bk, false)
+	# Backrest rear composite shell + map storage pocket
+	h.mk(HeliBase.rbox(w * 0.88, 0.50, 0.018, 0.008), h.M.vinyl, 0, 0, 0.042, bk, false)
+	h.mk(HeliBase.rbox(w * 0.70, 0.22, 0.018, 0.006), h.M.leather_dark, 0, -0.08, 0.056, bk, false)
+	# Contoured headrest on twin brushed-chrome posts
+	for sx in [-0.055, 0.055]:
+		h.mk(Gfx.cyl(0.0065, 0.0065, 0.11, 10), h.M.chrome, sx, 0.30, 0.0, bk, false)
+	h.mk(HeliBase.rbox(w * 0.62, 0.155, 0.078, 0.030), lm, 0, 0.37, -0.008, bk, false)
+	# 4-point shoulder & lap harness webbing + brushed adjusters + quick-release chrome/red buckle
+	if with_harness:
+		for sd in [-1.0, 1.0]:
+			var sb := h.mk(Gfx.box(0.034, 0.46, 0.008), belt_m, sd * w * 0.20, 0.02, -0.047, bk, false)
+			sb.rotation.z = sd * 0.10
+			h.mk(Gfx.box(0.040, 0.018, 0.011), h.M.brushed, sd * w * 0.19, 0.06, -0.050, bk, false)
+			h.mk(Gfx.line_tube(Vector3(sd * w * 0.44, 0.17, 0.08), Vector3(sd * 0.05, 0.185, -0.08), 0.016, 4), belt_m, 0, 0, 0, g, false)
+		h.mk(Gfx.cyl(0.036, 0.036, 0.014, 16), h.M.chrome, 0, 0.19, -0.09, g, false).rotation.x = PI / 2
+		h.mk(Gfx.cyl(0.015, 0.015, 0.017, 12), h.M.red_anod, 0, 0.19, -0.092, g, false).rotation.x = PI / 2
+	return g
+
+## Authentic combat helicopter armored Kevlar/boron-carbide bucket seat with twin crash-attenuating rails,
+## armored cheek wings, quilted ballistic cushions, 5-point military harness, inertia reel & rotary buckle.
+static func seat_armored(h: HeliBase, parent: Node3D, pos: Vector3, armor_mat: Material = null, pad_mat: Material = null, w := 0.46) -> Node3D:
+	var g := h.grp(parent, pos.x, pos.y, pos.z)
+	var am: Material = armor_mat if armor_mat != null else HeliBase.surf_mat(Color("343b36"), Color("222724"), 0.56, 0.36, 12.0, 1.5, 0.0, 0.14, 0.05)
+	var pm: Material = pad_mat if pad_mat != null else h.M.leather_dark
+	var belt_m := HeliBase.surf_mat(Color("3a4438"), Color("252c24"), 0.88, 0.0, 12.0, 1.2, 0.0, 0.08, 0.04)
+	# Twin vertical crash-attenuating steel energy-absorber guide tubes behind the bucket
+	for sx in [-w * 0.34, w * 0.34]:
+		h.mk(Gfx.cyl(0.016, 0.016, 0.78, 12), h.M.steel, sx, 0.38, 0.25, g, false)
+		h.mk(Gfx.cyl(0.024, 0.024, 0.07, 12), h.M.gunmetal, sx, 0.12, 0.25, g, false)
+		h.mk(Gfx.cyl(0.024, 0.024, 0.07, 12), h.M.gunmetal, sx, 0.64, 0.25, g, false)
+	h.mk(Gfx.box(w * 0.74, 0.038, 0.042), h.M.gunmetal, 0, 0.72, 0.25, g, false) # upper inertia reel crossbar
+	h.mk(HeliBase.rbox(0.08, 0.06, 0.06, 0.012), h.M.gunmetal, 0, 0.72, 0.28, g, false) # inertia reel drum cleanly behind headrest
+	# Armored seat bucket pan + armored side thigh/torso wings (Kevlar/steel shell)
+	h.mk(HeliBase.rbox(w + 0.04, 0.09, 0.44, 0.018), am, 0, 0.05, 0.0, g, false)
+	h.mk(HeliBase.rbox(w * 0.90, 0.065, 0.40, 0.024), pm, 0, 0.115, -0.01, g, false)
+	for sd in [-1.0, 1.0]:
+		# Armored side cheek plates wrapping torso & thighs (distinctive Apache/Hind/Cobra look!)
+		h.mk(HeliBase.rbox(0.032, 0.56, 0.24, 0.010), am, sd * (w * 0.50), 0.36, 0.10, g, false)
+		h.mk(HeliBase.rbox(0.028, 0.18, 0.42, 0.008), am, sd * (w * 0.50), 0.14, -0.01, g, false)
+		for bk in 3:
+			h.screw(sd * (w * 0.48), 0.20 + bk * 0.16, 0.0, g, 0.0032)
+	# Angled armored backrest plate + ribbed ballistic cushion + helmet headrest
+	var bk := h.grp(g, 0, 0.44, 0.19)
+	bk.rotation.x = 0.12
+	h.mk(HeliBase.rbox(w, 0.62, 0.045, 0.014), am, 0, 0, 0.02, bk, false)
+	h.mk(HeliBase.rbox(w * 0.88, 0.56, 0.055, 0.022), pm, 0, 0, -0.015, bk, false)
+	for yy in [-0.18, -0.06, 0.06, 0.18]:
+		h.mk(Gfx.box(w * 0.78, 0.007, 0.010), h.M.black, 0, yy, -0.044, bk, false)
+	# Contoured armored headrest with helmet clearance recess
+	h.mk(HeliBase.rbox(w * 0.56, 0.16, 0.065, 0.018), am, 0, 0.37, 0.01, bk, false)
+	h.mk(HeliBase.rbox(w * 0.48, 0.13, 0.045, 0.018), pm, 0, 0.37, -0.018, bk, false)
+	# 5-point military harness + chrome D-rings + rotary quick-release buckle
+	for sd in [-1.0, 1.0]:
+		var sb := h.mk(Gfx.box(0.036, 0.48, 0.008), belt_m, sd * 0.09, 0.02, -0.045, bk, false)
+		sb.rotation.z = sd * 0.10
+		h.mk(Gfx.box(0.042, 0.020, 0.011), h.M.brushed, sd * 0.088, 0.07, -0.048, bk, false)
+		h.mk(Gfx.line_tube(Vector3(sd * w * 0.44, 0.16, 0.08), Vector3(sd * 0.05, 0.175, -0.08), 0.018, 4), belt_m, 0, 0, 0, g, false)
+	h.mk(Gfx.cyl(0.038, 0.038, 0.016, 16), h.M.gunmetal, 0, 0.18, -0.09, g, false).rotation.x = PI / 2
+	h.mk(Gfx.cyl(0.028, 0.028, 0.018, 16), h.M.chrome, 0, 0.18, -0.092, g, false).rotation.x = PI / 2
+	h.mk(Gfx.cyl(0.012, 0.012, 0.020, 12), h.M.red_anod, 0, 0.18, -0.094, g, false).rotation.x = PI / 2
+	return g
+
+## Halon aircraft fire extinguisher mounted in brushed steel clamping bracket with brass valve & pressure gauge.
+static func fire_extinguisher(h: HeliBase, parent: Node3D, pos: Vector3, rot := Vector3.ZERO, sc := 1.0) -> Node3D:
+	var g := h.grp(parent, pos.x, pos.y, pos.z)
+	g.rotation = rot
+	g.scale = Vector3.ONE * sc
+	h.mk(Gfx.box(0.064, 0.30, 0.008), h.M.gunmetal, 0, 0, -0.046, g, false)
+	for sy in [-0.075, 0.065]:
+		h.mk(Gfx.torus(0.045, 0.0045, 16, 6), h.M.brushed, 0, sy, 0, g, false)
+	h.mk(Gfx.cyl(0.042, 0.042, 0.25, 16), h.M.red_anod, 0, -0.01, 0, g, false)
+	h.mk(Gfx.sphere(0.042, 16, 8), h.M.red_anod, 0, 0.115, 0, g, false)
+	h.mk(Gfx.cyl(0.016, 0.020, 0.042, 12), h.M.brass, 0, 0.165, 0, g, false)
+	h.mk(Gfx.cyl(0.011, 0.011, 0.008, 12), h.M.white_ring, 0, 0.168, 0.018, g, false).rotation.x = PI / 2
+	h.mk(Gfx.box(0.012, 0.010, 0.056), h.M.chrome, 0, 0.192, -0.022, g, false).rotation.x = -0.25
+	h.mk(Gfx.cyl(0.007, 0.014, 0.048, 10), h.M.black, 0, 0.165, 0.036, g, false).rotation.x = PI / 2
+	h.mk(Gfx.cyl(0.0428, 0.0428, 0.065, 16), h.M.white_ring, 0, 0.01, 0, g, false)
+	return g
+
+## Mounted aviation First Aid / survival kit case with high-contrast red cross emblem & chrome latches.
+static func first_aid_kit(h: HeliBase, parent: Node3D, pos: Vector3, rot := Vector3.ZERO, olive := false) -> Node3D:
+	var g := h.grp(parent, pos.x, pos.y, pos.z)
+	g.rotation = rot
+	var cm: Material = HeliBase.surf_mat(Color("4a5642"), Color("323b2c"), 0.72, 0.04, 12.0, 1.3, 0.0, 0.10, 0.04) if olive else h.M.white_ring
+	h.mk(HeliBase.rbox(0.19, 0.14, 0.068, 0.010), cm, 0, 0, 0, g, false)
+	h.mk(Gfx.box(0.062, 0.018, 0.004), h.M.red_anod, 0, 0, 0.035, g, false)
+	h.mk(Gfx.box(0.018, 0.062, 0.004), h.M.red_anod, 0, 0, 0.035, g, false)
+	for sx in [-0.055, 0.055]:
+		h.mk(Gfx.box(0.014, 0.016, 0.010), h.M.chrome, sx, 0.068, 0.022, g, false)
+	h.mk(Gfx.torus(0.024, 0.004, 12, 6), h.M.gunmetal, 0, 0.075, 0, g, false)
+	return g
+
+## Aviation pilot headset (David Clark / Bose style) hanging from a chrome bulkhead hook.
+static func headset(h: HeliBase, parent: Node3D, pos: Vector3, rot := Vector3.ZERO, green_cups := true) -> Node3D:
+	var g := h.grp(parent, pos.x, pos.y, pos.z)
+	g.rotation = rot
+	var cup_m: Material = HeliBase.surf_mat(Color("3b644a"), Color("264432"), 0.42, 0.12, 16.0, 0.9, 0.0, 0.18, 0.05) if green_cups else h.M.gunmetal
+	h.mk(Gfx.box(0.024, 0.036, 0.006), h.M.brushed, 0, 0.095, -0.024, g, false)
+	h.mk(Gfx.cyl(0.0045, 0.0045, 0.036, 8), h.M.chrome, 0, 0.090, -0.006, g, false).rotation.x = PI / 2
+	h.mk(Gfx.torus(0.076, 0.004, 18, 6), h.M.chrome, 0, 0.015, 0, g, false)
+	h.mk(HeliBase.rbox(0.082, 0.018, 0.022, 0.007), h.M.leather_dark, 0, 0.090, 0, g, false)
+	for sd in [-1.0, 1.0]:
+		h.mk(Gfx.sphere(0.036, 14, 8), cup_m, sd * 0.062, -0.040, 0, g, false).scale = Vector3(0.75, 1.0, 0.88)
+		h.mk(Gfx.torus(0.032, 0.011, 14, 6), h.M.rubber, sd * 0.044, -0.040, 0, g, false).rotation.z = PI / 2
+	h.mk(Gfx.line_tube(Vector3(-0.065, -0.058, 0.012), Vector3(-0.025, -0.092, 0.062), 0.0032, 6), h.M.gunmetal, 0, 0, 0, g, false)
+	h.mk(Gfx.capsule(0.0085, 0.022), h.M.rubber, -0.022, -0.095, 0.066, g, false).rotation.z = 0.8
+	return g
+
+## Riveted rear-bulkhead LRU avionics / IFF / circuit-breaker rack with Dzus latches, louvers & status LEDs.
+static func avionics_bay(h: HeliBase, parent: Node3D, pos: Vector3, rot: Vector3, w := 0.36, hh := 0.44, d := 0.14, style := "nvg") -> Node3D:
+	var g := h.grp(parent, pos.x, pos.y, pos.z)
+	g.rotation = rot
+	var is_nvg: bool = style == "nvg"
+	var led_c := Color("42ff88") if is_nvg else (Color("ff7040") if style == "soviet" else Color("ffb840"))
+	h.mk(HeliBase.rbox(w, hh, d, 0.010), h.M.gunmetal, 0, 0, 0, g, false)
+	for sx in [-w * 0.44, w * 0.44]:
+		for sy in [-hh * 0.44, hh * 0.44]:
+			h.screw(sx, sy, d * 0.5 + 0.001, g, 0.0035)
+	var n_trays := 3
+	var th := (hh - 0.04) / float(n_trays)
+	for k in n_trays:
+		var ty := (float(k) - 1.0) * th
+		h.mk(Gfx.box(w - 0.036, th - 0.016, 0.008), h.M.anod, 0, ty, d * 0.5 + 0.003, g, false)
+		for lv in 4:
+			h.mk(Gfx.box(w * 0.42, 0.004, 0.004), h.M.black, -w * 0.12, ty - th * 0.22 + lv * (th * 0.14), d * 0.5 + 0.007, g, false)
+		h.mk(Gfx.box(0.010, th * 0.50, 0.018), h.M.brushed, w * 0.36, ty, d * 0.5 + 0.012, g, false)
+		h.mk(Gfx.cyl(0.012, 0.012, 0.016, 12), h.M.chrome, w * 0.22, ty - th * 0.12, d * 0.5 + 0.010, g, false).rotation.x = PI / 2
+		h.mk(Gfx.sphere(0.0042, 8, 6), Gfx.unshaded(led_c if k != 1 else Color("44ee88"), 2.0), w * 0.22, ty + th * 0.18, d * 0.5 + 0.008, g, false)
+	return g
+
+## Contoured structural aircraft cabin rib arch framing ceiling & upper cabin sides.
+static func cabin_rib_arch(h: HeliBase, parent: Node3D, w: float, y_bot: float, y_top: float, z: float, mat: Material) -> void:
+	var tk := 0.042; var dp := 0.046
+	var hw := w * 0.5
+	var hh := y_top - y_bot
+	var ym := (y_bot + y_top) * 0.5
+	h.mk(HeliBase.rbox(tk, hh * 0.86, dp, 0.008), mat, -hw, ym - hh * 0.04, z, parent, false)
+	h.mk(HeliBase.rbox(tk, hh * 0.86, dp, 0.008), mat,  hw, ym - hh * 0.04, z, parent, false)
+	h.mk(HeliBase.rbox(w * 0.92, tk, dp, 0.010), mat, 0, y_top - tk * 0.4, z, parent, false)
+	for sd in [-1.0, 1.0]:
+		var gs := h.mk(HeliBase.rbox(0.14, tk, dp * 0.92, 0.008), mat, sd * (hw - 0.06), y_top - 0.06, z, parent, false)
+		gs.rotation.z = -sd * 0.65
+
+## Recessed overhead cabin LED dome / passenger reading light fixture.
+static func ceiling_light(h: HeliBase, parent: Node3D, pos: Vector3, w := 0.22, warm := true) -> void:
+	var g := h.grp(parent, pos.x, pos.y, pos.z)
+	h.mk(HeliBase.rbox(w, 0.018, 0.065, 0.006), h.M.gunmetal, 0, 0, 0, g, false)
+	h.mk(Gfx.box(w - 0.03, 0.006, 0.042), Gfx.unshaded(Color("fff2dc") if warm else Color("e6f4ff"), 1.35), 0, -0.010, 0, g, false)
+

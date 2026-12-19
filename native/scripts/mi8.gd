@@ -353,20 +353,44 @@ func _cockpit() -> void:
 				var ids := [tri[k], tri[k + 1], tri[k + 2]] if (f > 0) == (sd > 0) else [tri[k], tri[k + 2], tri[k + 1]]
 				for ii in ids: st.add_vertex(Vector3(poly[ii].x, poly[ii].y, zb + f))
 		st.generate_normals(); mk(st.commit(), M.wall, 0, 0, 0, null, false)
-	# Detailed rear bulkhead fire extinguisher (mounting straps, valve head, pressure gauge) + CB panel + radio rack
-	mk(Gfx.cyl(.07, .07, .45, 14), M.red_anod, .75, 1.28, -4.72)
-	mk(Gfx.cyl(.026, .032, .07, 12), M.brass, .75, 1.54, -4.72)
-	for sy in [1.18, 1.38]: mk(Gfx.torus(.073, .006, 16, 6), M.steel, .75, sy, -4.72)
+	# Detailed rear cockpit bulkhead: Halon fire bottle, CB panel, LRU radio/avionics rack, headset, First Aid kit & FE jump-seat
+	CockpitDetail.fire_extinguisher(self, MM, Vector3(.76, 1.32, -4.64), Vector3(0, PI, 0), 1.12)
 	CockpitDetail.circuit_breaker_bank(self, MM, Vector3(.76, 2.02, -4.59), Vector3(0, PI, 0), 6, 3, .052, .054, "АЗС / CIRCUIT BREAKERS")
-	mk(rbox(.46, .56, .28, .02), M.gunmetal, -.78, 1.58, -4.74, MM, false)
-	# cargo cabin floor + troop seats
+	CockpitDetail.avionics_bay(self, MM, Vector3(-.78, 1.66, -4.70), Vector3(0, PI, 0), .44, .62, .22, "soviet")
+	CockpitDetail.headset(self, MM, Vector3(-.76, 2.18, -4.61), Vector3(0, PI, 0), true)
+	CockpitDetail.first_aid_kit(self, MM, Vector3(.76, 1.68, -4.62), Vector3(0, PI, 0), true)
+	CockpitDetail.placard(self, MM, Vector3(0, 2.48, -4.585), Vector3(0, PI, 0), .34, .046, "МИ-8МТВ · ГРУЗОВАЯ КАБИНА", "ВЫХОД / CARGO BAY", "dark")
+	# Fold-down Flight Engineer jump-seat in center aisle behind console
+	mk(rbox(.38, .06, .34, .016), M.leather, 0, 1.24, -4.92, MM, false)
+	mk(Gfx.cyl(.014, .014, .32, 8), M.steel, 0, 1.08, -4.92, MM, false)
+	# Full enclosed Mi-8MTV troop & cargo cabin: treadplate floor, quilted sidewalls, structural ceiling ribs, troop benches & rear clamshell ramp!
 	mk(Gfx.box(2.3, .06, 7.0), M.tread, 0, .78, -.95, null, false)
-	var seat := Gfx.mat(Color("3b4a5a"), .85, .05)
-	var L := []
-	for sd in [-1, 1]:
-		for i in 12: L.append({x = sd * .92, y = 1.25, z = -3.75 + i * .5})
-	Gfx.multi(MM, Gfx.box(.38, .04, .42), seat, L)
-	var light := OmniLight3D.new(); light.light_color = Color("fff0d8"); light.light_energy = .6; light.omni_range = 9; light.position = Vector3(0, 2.6, -1); MM.add_child(light)
+	var bench_m := surf_mat(Color("424f4a"), Color("2d3834"), 0.86, 0.0, 10.0, 1.3, 0.0, 0.08, 0.04)
+	var rib_m := surf_mat(Color("5c6e68"), Color("41504b"), 0.64, 0.24, 14.0, 1.4, 0.0, 0.14, 0.05)
+	for sd in [-1.0, 1.0]:
+		# Quilted Soviet acoustic sidewall liners along cargo hold + overhead steel jump-strap grab rail
+		mk(Gfx.box(.045, 1.45, 6.8), M.quilt, sd * 1.12, 1.56, -.95, MM, false)
+		mk(Gfx.line_tube(Vector3(sd * .88, 2.42, -4.25), Vector3(sd * .88, 2.42, 2.35), .014, 8), M.steel, 0, 0, 0, MM, false)
+		# Continuous padded troop bench seat & padded backrest along both sides + tubular leg frames
+		mk(rbox(.38, .055, 6.0, .018), bench_m, sd * .90, 1.24, -.85, MM, false)
+		mk(rbox(.065, .36, 6.0, .018), bench_m, sd * 1.06, 1.54, -.85, MM, false)
+		for k in 7:
+			var lz := -3.65 + k * .93
+			mk(Gfx.cyl(.014, .014, .44, 8), M.steel, sd * .74, 1.01, lz, MM, false)
+			mk(Gfx.line_tube(Vector3(sd * .74, 1.22, lz), Vector3(sd * 1.06, 1.22, lz), .012, 8), M.steel, 0, 0, 0, MM, false)
+	# 7 structural fuselage ceiling ribs + 3 overhead cargo dome lights down the cabin
+	for k in 7:
+		var rz := -4.0 + k * 1.02
+		CockpitDetail.cabin_rib_arch(self, MM, 2.18, .82, 2.74, rz, rib_m)
+	for lz in [-3.1, -.8, 1.4]:
+		CockpitDetail.ceiling_light(self, MM, Vector3(0, 2.70, lz), .30, true)
+	# Sealed rear clamshell cargo ramp bulkhead at z = 2.52 with twin hydraulic cylinders & hazard stripe!
+	mk(rbox(2.10, 1.88, .09, .024), rib_m, 0, 1.74, 2.52, MM, false)
+	mk(Gfx.box(.022, 1.80, .025), M.black, 0, 1.74, 2.47, MM, false)
+	for sd in [-1.0, 1.0]:
+		mk(Gfx.line_tube(Vector3(sd * .82, .92, 2.42), Vector3(sd * .82, 2.28, 2.42), .028, 10), M.chrome, 0, 0, 0, MM, false)
+		mk(Gfx.box(.68, .065, .014), M.yellow_anod, sd * .46, 1.06, 2.46, MM, false)
+	var light := OmniLight3D.new(); light.light_color = Color("fff0d8"); light.light_energy = .55; light.light_specular = 0.0; light.omni_range = 9; light.position = Vector3(0, 2.55, -1); MM.add_child(light)
 	# Controls: cyclic sticks with rubber boots, combat grips, chrome trim hat & red release button
 	for x in [-.55, .55]:
 		var g := grp(MM, x, .97, -5.85)

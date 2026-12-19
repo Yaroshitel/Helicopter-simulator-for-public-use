@@ -114,12 +114,10 @@ func _tune_materials(n: Node) -> void:
 			g.cull_mode = BaseMaterial3D.CULL_BACK
 			mi.material_override = g
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		elif "seat" in lname:
-			mi.material_override = M.leather_dark if str(spec.id) in ["mi35", "ah64", "ah1", "h135"] else M.leather
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		elif "bulkhead" in lname:
-			mi.material_override = M.quilt if str(spec.id) in ["mi24", "mi35", "ah64", "ah1"] else M.crinkle
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		elif "seat" in lname or "bulkhead" in lname:
+			# Replaced by full-detail sculpted seats and sealed full-height cabin bulkheads
+			mi.visible = false
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif ("frame" in lname) or ("mullion" in lname) or ("pillar" in lname) or ("post" in lname):
 			# Upgrade bare flat-colored canopy struts to micro-grained painted metal so they look shaded from inside!
 			var base_c := Color("24282e")
@@ -719,6 +717,144 @@ func _build_civil_pedestal_and_cabin(id: String, ck: Node3D, pw: float, pz: floa
 	mk(rbox(ped_w + 0.02, 0.18, 0.44, 0.020), panel_mat, 0, -0.21, pz + 0.56, ck, false)
 	CockpitDetail.circuit_breaker_bank(self, ck, Vector3(0, -0.118, pz + 0.52), Vector3(-PI / 2, 0, 0), 6, 2, 0.036, 0.044, "CIRCUIT BREAKERS")
 
+	_build_civil_rear_cabin(id, ck.position.y - 0.32)
+
+# ------------------------------------------------------------------ Full Enclosed 360° Civil Rear Cabins (R22 / R66 / Bell 407 / H135)
+func _build_civil_rear_cabin(id: String, floor_y: float) -> void:
+	var liner_m := surf_mat(Color("c6c2b8"), Color("a4a096"), 0.90, 0.0, 10.0, 1.3, 0.0, 0.06, 0.05)
+	var trim_m := surf_mat(Color("343840"), Color("22252b"), 0.72, 0.06, 14.0, 1.3, 0.0, 0.10, 0.045)
+	var vip_leather := surf_mat(Color("9a7e60"), Color("725b42"), 0.48, 0.02, 6.5, 1.5, 0.0, 0.22, 0.05)
+	var dark_leather: Material = M.leather_dark
+	var tan_leather: Material = M.leather
+
+	# Soft diffuse-only rear cabin interior fill light so rear seats, walls & gear read richly
+	var rear_l := OmniLight3D.new()
+	rear_l.light_color = Color("fff0dc"); rear_l.light_energy = 0.32; rear_l.light_specular = 0.0
+	rear_l.omni_range = 3.2; rear_l.omni_attenuation = 1.4
+
+	if id == "r22":
+		# 2 sculpted saddle-leather pilot seats
+		for sx in [-0.21, 0.21]:
+			CockpitDetail.seat_civil(self, model, Vector3(sx, floor_y + 0.02, -0.40), 0.35, tan_leather, true)
+		# Sealed full-height contoured rear firewall bulkhead at z = 0.00 (no hollow tailboom gap!)
+		mk(rbox(0.88, 0.56, 0.06, 0.018), trim_m, 0, floor_y + 0.28, 0.02, model, false)
+		mk(rbox(0.82, 0.56, 0.06, 0.020), liner_m, 0, floor_y + 0.80, 0.02, model, false)
+		mk(rbox(0.66, 0.16, 0.06, 0.020), liner_m, 0, floor_y + 1.06, 0.01, model, false)
+		# Central vertical rotor-mast structural fairing + padded overhead headliner
+		mk(rbox(0.20, 1.04, 0.14, 0.024), M.crinkle, 0, floor_y + 0.56, -0.04, model, false)
+		mk(rbox(0.72, 0.036, 0.72, 0.014), liner_m, 0, floor_y + 1.08, -0.34, model, false)
+		# Bulkhead gear: Halon fire bottle, hanging David Clark headset, First Aid kit, aft CBs & placard
+		CockpitDetail.fire_extinguisher(self, model, Vector3(-0.30, floor_y + 0.48, -0.05), Vector3(0, PI, 0), 0.88)
+		CockpitDetail.headset(self, model, Vector3(0.28, floor_y + 0.84, -0.04), Vector3(0, PI, 0), true)
+		CockpitDetail.first_aid_kit(self, model, Vector3(0.26, floor_y + 0.46, -0.045), Vector3(0, PI, 0), false)
+		CockpitDetail.circuit_breaker_bank(self, model, Vector3(0, floor_y + 0.74, -0.112), Vector3(0, PI, 0), 3, 2, 0.036, 0.040, "ELT / AFT CB")
+		CockpitDetail.placard(self, model, Vector3(0, floor_y + 0.94, -0.112), Vector3(0, PI, 0), 0.16, 0.032, "ROBINSON R22", "MAX BAGGAGE 50 LB", "dark")
+		rear_l.position = Vector3(0, floor_y + 0.94, -0.26)
+
+	elif id == "r66":
+		# 2 sculpted saddle-leather front seats + 3-across rear passenger seats!
+		for sx in [-0.28, 0.28]:
+			CockpitDetail.seat_civil(self, model, Vector3(sx, floor_y + 0.02, -0.62), 0.41, tan_leather, true)
+		# Extended woven carpet cabin floor + padded lower sidewalls + contoured overhead fabric headliner
+		mk(Gfx.box(0.98, 0.04, 1.00), M.carpet, 0, floor_y, 0.06, model, false)
+		for sd in [-1.0, 1.0]:
+			mk(rbox(0.055, 0.42, 0.94, 0.016), trim_m, sd * 0.51, floor_y + 0.21, 0.05, model, false)
+			mk(rbox(0.050, 0.040, 0.48, 0.014), tan_leather, sd * 0.49, floor_y + 0.43, 0.14, model, false)
+		mk(rbox(0.88, 0.04, 1.54, 0.016), liner_m, 0, floor_y + 1.06, -0.24, model, false)
+		# Contoured acoustic ceiling soffit smoothly enclosing the overhead mast-fairing bulge
+		mk(rbox(0.68, 0.20, 0.78, 0.036), liner_m, 0, floor_y + 0.98, 0.16, model, false)
+		CockpitDetail.cabin_rib_arch(self, model, 0.98, floor_y + 0.04, floor_y + 1.06, -0.22, trim_m)
+		CockpitDetail.ceiling_light(self, model, Vector3(0, floor_y + 0.87, 0.08), 0.20, true)
+		# 3-across rear passenger bench in matching stitched saddle leather
+		for rx in [-0.33, 0.0, 0.33]:
+			CockpitDetail.seat_civil(self, model, Vector3(rx, floor_y + 0.02, 0.16), 0.31, tan_leather, true)
+		# Sealed full-height contoured rear turbine firewall bulkhead at z = 0.52 (tucked inside belly skin!)
+		mk(rbox(0.94, 0.56, 0.07, 0.020), trim_m, 0, floor_y + 0.24, 0.52, model, false)
+		mk(rbox(0.92, 0.56, 0.07, 0.022), liner_m, 0, floor_y + 0.72, 0.52, model, false)
+		mk(rbox(0.74, 0.18, 0.07, 0.022), liner_m, 0, floor_y + 0.98, 0.51, model, false)
+		mk(rbox(0.24, 1.02, 0.14, 0.026), M.crinkle, 0, floor_y + 0.52, 0.46, model, false)
+		# Rear cabin equipment
+		CockpitDetail.fire_extinguisher(self, model, Vector3(-0.36, floor_y + 0.70, 0.44), Vector3(0, PI, 0), 0.90)
+		CockpitDetail.headset(self, model, Vector3(0.36, floor_y + 0.80, 0.46), Vector3(0, PI, 0), true)
+		CockpitDetail.first_aid_kit(self, model, Vector3(0.34, floor_y + 0.52, 0.45), Vector3(0, PI, 0), false)
+		CockpitDetail.placard(self, model, Vector3(0, floor_y + 0.82, 0.385), Vector3(0, PI, 0), 0.22, 0.036, "ROBINSON R66 TURBINE", "BAGGAGE MAX 300 LB", "dark")
+		rear_l.position = Vector3(0, floor_y + 0.84, 0.04)
+
+	elif id == "bell407":
+		# 2 executive dark-leather front seats
+		for sx in [-0.28, 0.28]:
+			CockpitDetail.seat_civil(self, model, Vector3(sx, floor_y + 0.02, -1.00), 0.42, dark_leather, true)
+		# Extended plush carpeted executive cabin floor + lower luxury sidewalls & cream headliner
+		mk(Gfx.box(1.10, 0.04, 1.68), M.carpet, 0, floor_y, 0.12, model, false)
+		for sd in [-1.0, 1.0]:
+			mk(rbox(0.055, 0.44, 1.56, 0.016), trim_m, sd * 0.55, floor_y + 0.22, 0.12, model, false)
+			mk(rbox(0.050, 0.042, 1.08, 0.014), vip_leather, sd * 0.53, floor_y + 0.45, 0.18, model, false)
+		mk(rbox(0.94, 0.04, 2.34, 0.016), liner_m, 0, floor_y + 1.10, -0.22, model, false)
+		for rz in [-0.66, 0.22]:
+			CockpitDetail.cabin_rib_arch(self, model, 1.06, floor_y + 0.04, floor_y + 1.10, rz, trim_m)
+		CockpitDetail.ceiling_light(self, model, Vector3(0, floor_y + 1.07, -0.22), 0.24, true)
+		CockpitDetail.ceiling_light(self, model, Vector3(0, floor_y + 1.07, 0.52), 0.24, true)
+		# Authentic Bell 407 VIP Club-Seating: 2 rear-facing club seats + center console + 3 forward-facing rear seats
+		for rx in [-0.31, 0.31]:
+			CockpitDetail.seat_civil(self, model, Vector3(rx, floor_y + 0.02, -0.34), 0.36, vip_leather, true, PI)
+		mk(rbox(0.22, 0.34, 0.44, 0.020), M.leather_dark, 0, floor_y + 0.18, -0.34, model, false)
+		mk(Gfx.box(0.18, 0.012, 0.36), M.brushed, 0, floor_y + 0.355, -0.34, model, false)
+		for rx in [-0.34, 0.0, 0.34]:
+			CockpitDetail.seat_civil(self, model, Vector3(rx, floor_y + 0.02, 0.62), 0.32, vip_leather, true, 0.0)
+		# Full-height sealed rear transmission bulkhead at z = 0.96 (tucked cleanly inside fuselage!)
+		mk(rbox(1.04, 0.68, 0.08, 0.020), trim_m, 0, floor_y + 0.24, 0.96, model, false)
+		mk(rbox(1.00, 0.60, 0.08, 0.022), liner_m, 0, floor_y + 0.78, 0.96, model, false)
+		mk(rbox(0.80, 0.18, 0.08, 0.022), liner_m, 0, floor_y + 1.04, 0.95, model, false)
+		mk(rbox(0.28, 1.08, 0.14, 0.024), M.crinkle, 0, floor_y + 0.56, 0.90, model, false)
+		CockpitDetail.fire_extinguisher(self, model, Vector3(-0.40, floor_y + 0.72, 0.88), Vector3(0, PI, 0), 0.95)
+		CockpitDetail.headset(self, model, Vector3(0.40, floor_y + 0.86, 0.89), Vector3(0, PI, 0), false)
+		CockpitDetail.first_aid_kit(self, model, Vector3(0.36, floor_y + 0.56, 0.88), Vector3(0, PI, 0), false)
+		CockpitDetail.placard(self, model, Vector3(0, floor_y + 0.96, 0.825), Vector3(0, PI, 0), 0.24, 0.036, "BELL 407GXi EXECUTIVE", "EMERGENCY EXIT · DOORS", "red")
+		rear_l.position = Vector3(0, floor_y + 0.96, 0.15)
+
+	else:
+		# Airbus H135: 2 modern dark-leather front seats + HEMS / multi-role rear cabin + clamshell bulkhead
+		for sx in [-0.30, 0.30]:
+			CockpitDetail.seat_civil(self, model, Vector3(sx, floor_y + 0.02, -1.30), 0.43, dark_leather, true)
+		# Ribbed non-slip utility floor + light-grey composite cabin sidewalls + acoustic ceiling headliner
+		mk(Gfx.box(1.20, 0.04, 2.02), M.rubber, 0, floor_y, 0.10, model, false)
+		for sd in [-1.0, 1.0]:
+			mk(rbox(0.055, 0.46, 1.92, 0.016), trim_m, sd * 0.60, floor_y + 0.23, 0.10, model, false)
+			# Overhead cabin steel grab rail
+			mk(Gfx.line_tube(Vector3(sd * 0.44, floor_y + 1.08, -0.82), Vector3(sd * 0.44, floor_y + 1.08, 0.96), 0.011, 8), M.steel, 0, 0, 0, model, false)
+		mk(rbox(1.06, 0.04, 2.84, 0.016), liner_m, 0, floor_y + 1.15, -0.32, model, false)
+		for rz in [-0.92, -0.06, 0.72]:
+			CockpitDetail.cabin_rib_arch(self, model, 1.18, floor_y + 0.04, floor_y + 1.15, rz, trim_m)
+		for lz in [-0.54, 0.18, 0.82]:
+			CockpitDetail.ceiling_light(self, model, Vector3(0, floor_y + 1.12, lz), 0.28, false)
+		# Left rear-facing HEMS/crew seat + 3 rear forward-facing crew/passenger seats
+		CockpitDetail.seat_civil(self, model, Vector3(-0.34, floor_y + 0.02, -0.48), 0.38, dark_leather, true, PI)
+		for rx in [-0.36, 0.0, 0.36]:
+			CockpitDetail.seat_civil(self, model, Vector3(rx, floor_y + 0.02, 0.68), 0.34, dark_leather, true, 0.0)
+		# Starboard HEMS medical/utility cabinet with twin green oxygen bottles & backlit vitals monitor
+		var med := grp(model, 0.42, floor_y + 0.42, -0.36)
+		mk(rbox(0.28, 0.80, 0.62, 0.018), trim_m, 0, 0, 0, med, false)
+		var oxy_m := surf_mat(Color("246b42"), Color("16482b"), 0.38, 0.32, 14.0, 0.9, 0.0, 0.20, 0.05)
+		for oz in [-0.14, 0.14]:
+			mk(Gfx.cyl(0.055, 0.055, 0.56, 14), oxy_m, -0.10, -0.06, oz, med, false)
+			mk(Gfx.cyl(0.018, 0.022, 0.06, 10), M.brass, -0.10, 0.25, oz, med, false)
+		mk(Gfx.box(0.020, 0.20, 0.28), M.gunmetal, -0.145, 0.20, 0.0, med, false)
+		mk(Gfx.box(0.010, 0.16, 0.24), Gfx.unshaded(Color("34d890"), 0.85), -0.155, 0.20, 0.0, med, false)
+		CockpitDetail.first_aid_kit(self, model, Vector3(0.27, floor_y + 0.24, -0.36), Vector3(0, -PI * 0.5, 0), false)
+		# Sealed full-height rear clamshell-door bulkhead at z = 1.10 (eliminates hollow tailboom!)
+		mk(rbox(1.16, 0.72, 0.08, 0.020), trim_m, 0, floor_y + 0.24, 1.10, model, false)
+		mk(rbox(1.10, 0.64, 0.08, 0.022), liner_m, 0, floor_y + 0.80, 1.10, model, false)
+		mk(rbox(0.88, 0.18, 0.08, 0.022), liner_m, 0, floor_y + 1.08, 1.09, model, false)
+		# Clamshell center door seam + red emergency egress handle + headsets + fire extinguisher
+		mk(Gfx.box(0.014, 1.06, 0.016), M.black, 0, floor_y + 0.56, 1.055, model, false)
+		mk(rbox(0.044, 0.14, 0.032, 0.008), M.red_anod, 0.06, floor_y + 0.62, 1.04, model, false)
+		CockpitDetail.fire_extinguisher(self, model, Vector3(-0.44, floor_y + 0.72, 1.02), Vector3(0, PI, 0), 0.95)
+		CockpitDetail.headset(self, model, Vector3(0.42, floor_y + 0.88, 1.03), Vector3(0, PI, 0), false)
+		CockpitDetail.placard(self, model, Vector3(0, floor_y + 0.98, 1.05), Vector3(0, PI, 0), 0.26, 0.038, "AIRBUS H135 · CLAMSHELL", "PULL RED HANDLE TO OPEN", "red")
+		rear_l.position = Vector3(0, floor_y + 0.98, 0.05)
+
+	model.add_child(rear_l)
+
 # ------------------------------------------------------------------ Military Armored Side Consoles, Power Levers, Jettison & Cockpit Tub
 func _build_military_consoles_and_tub(id: String, ck: Node3D, pw: float, pz: float, panel_mat: Material, panel_col: Color, coam_mat: Material, is_sov: bool, is_nvg: bool) -> void:
 	var tub_w := 0.78 if id == "ah1" else 0.94
@@ -796,6 +932,84 @@ func _build_military_consoles_and_tub(id: String, ck: Node3D, pw: float, pz: flo
 	# Center lower pedestal stub connecting panel down to cockpit floor + standby switches/breaker plate
 	mk(rbox(pw * 0.44, 0.34, 0.22, 0.016), panel_mat, 0, -0.10, pz + 0.02, ck, false)
 	CockpitDetail.circuit_breaker_bank(self, ck, Vector3(0, -0.10, pz + 0.132), Vector3(-0.22, 0, 0), 4, 2, 0.032, 0.036, "ESSENTIAL BUS")
+
+	_build_military_rear_interior(id, ck.position.y - 0.32, is_sov, is_nvg, coam_mat)
+
+# ------------------------------------------------------------------ Sealed Armored Military Seats, Rear Bulkheads & Avionics Racks
+func _build_military_rear_interior(id: String, floor_y: float, is_sov: bool, is_nvg: bool, coam_mat: Material) -> void:
+	var armor_m := surf_mat(Color("3c4940") if is_sov else Color("282e2a"), Color("263029") if is_sov else Color("181c1a"), 0.58, 0.36, 12.0, 1.5, 0.0, 0.12, 0.05)
+	var wall_m: Material = M.quilt if is_sov else surf_mat(Color("272c2a"), Color("181b1a"), 0.80, 0.06, 8.0, 1.6, 2.0, 0.10, 0.045)
+	var pad_m: Material = M.leather if is_sov else M.leather_dark
+	var style := "soviet" if is_sov else "nvg"
+
+	# Positioned cleanly IN FRONT of the sloped GLB engine/intake shells so zero bare outer hull peeks into the cockpit!
+	var bh_z: float; var bh_w: float; var bh_bot: float; var bh_top: float
+	var pilot_seat_z: float; var gunner_pos: Vector3; var cheek_x: float; var cheek_z0: float
+	var hdr_txt: String; var sub_txt: String
+	if id in ["mi24", "mi35"]:
+		bh_z = -2.84; bh_w = 1.06; bh_bot = 1.88; bh_top = 3.14
+		pilot_seat_z = -3.22; gunner_pos = Vector3(0.0, 1.56, -4.74)
+		cheek_x = 0.50; cheek_z0 = -3.65
+		hdr_txt = "МИ-24В · ЗАДНЯЯ ПЕРЕБОРКА" if is_sov else "МИ-35М · АВАРИЙНЫЙ ВЫХОД"
+		sub_txt = "АЗС · ОГНЕТУШИТЕЛЬ · БРЭО"
+	elif id == "ah64":
+		bh_z = -1.28; bh_w = 0.96; bh_bot = 1.60; bh_top = 2.92
+		pilot_seat_z = -1.60; gunner_pos = Vector3(0.0, 1.30, -3.08)
+		cheek_x = 0.47; cheek_z0 = -2.26
+		hdr_txt = "AH-64D · AFT AVIONICS BULKHEAD"
+		sub_txt = "HIGH VOLTAGE · CANOPY JETTISON"
+	else:
+		bh_z = -1.06; bh_w = 0.78; bh_bot = 1.44; bh_top = 2.74
+		pilot_seat_z = -1.36; gunner_pos = Vector3(0.0, 1.12, -2.90)
+		cheek_x = 0.39; cheek_z0 = -2.02
+		hdr_txt = "AH-1W · AFT ARMOR BULKHEAD"
+		sub_txt = "CANOPY EGRESS · IFF / COMMS"
+
+	# 1. Sculpted Armored Kevlar/Steel Combat Seats (both Pilot and Front Gunner/CPG!)
+	CockpitDetail.seat_armored(self, model, Vector3(0.0, floor_y + 0.01, pilot_seat_z), armor_m, pad_m, 0.42 if id == "ah1" else 0.45)
+	CockpitDetail.seat_armored(self, model, gunner_pos, armor_m, pad_m, 0.42)
+
+	# 2. Sealed Full-Width, Full-Height Armored Rear Cockpit Bulkhead + Tapered Upper Armor Dome
+	var h_low := (bh_top - bh_bot) * 0.72
+	var h_top := (bh_top - bh_bot) * 0.30
+	mk(rbox(bh_w, h_low, 0.07, 0.018), wall_m, 0, bh_bot + h_low * 0.5, bh_z, model, false)
+	mk(rbox(bh_w * 0.84, h_top, 0.07, 0.018), armor_m, 0, bh_top - h_top * 0.5, bh_z, model, false)
+	# Heavy riveted armored perimeter frame & structural vertical ribs on bulkhead face
+	CockpitDetail.cabin_rib_arch(self, model, bh_w * 0.90, bh_bot + 0.04, bh_top, bh_z - 0.036, M.gunmetal)
+	# Overhead armored canopy roof header & twin canopy hydraulic hinge struts
+	var roof_len := absf(bh_z - pilot_seat_z) + 0.25
+	mk(rbox(bh_w * 0.76, 0.042, roof_len, 0.012), armor_m, 0, bh_top - 0.01, bh_z - roof_len * 0.45, model, false)
+	for sd in [-1.0, 1.0]:
+		# Side cheek closure walls sealing the gap between side consoles & outer hull (zero see-through void!)
+		var clen := absf(bh_z - cheek_z0)
+		mk(Gfx.box(0.07, 0.58, clen), coam_mat, sd * cheek_x, floor_y + 0.16, (bh_z + cheek_z0) * 0.5, model, false)
+		# Lower floor extension cleanly meeting the rear bulkhead
+		mk(Gfx.box(bh_w * 0.92, 0.04, 0.55), M.tread if is_sov else coam_mat, 0, floor_y, bh_z - 0.25, model, false)
+		# Canopy hydraulic actuator strut + braided corner avionics wire loom
+		mk(Gfx.line_tube(Vector3(sd * (bh_w * 0.38), floor_y + 0.42, bh_z - 0.05), Vector3(sd * (bh_w * 0.32), bh_top - 0.08, bh_z - 0.20), 0.011, 8), M.steel, 0, 0, 0, model, false)
+		CockpitDetail.cable_loom(self, model, PackedVector3Array([
+			Vector3(sd * (bh_w * 0.41), floor_y + 0.14, bh_z - 0.05),
+			Vector3(sd * (bh_w * 0.41), floor_y + 0.58, bh_z - 0.05),
+			Vector3(sd * (bh_w * 0.35), bh_top - 0.14, bh_z - 0.05),
+		]), 0.008)
+
+	# 3. Authentic Rear Bulkhead Combat Equipment: LRU Avionics Bays, Klixon CB Matrix, Halon Bottle, Survival Kit & Placard
+	var bay_w := 0.22 if id == "ah1" else 0.26
+	var bay_x := bh_w * 0.31
+	var face_z := bh_z - 0.045
+	CockpitDetail.avionics_bay(self, model, Vector3(-bay_x, floor_y + 0.56, face_z - 0.045), Vector3(0, PI, 0), bay_w, 0.38, 0.10, style)
+	CockpitDetail.circuit_breaker_bank(self, model, Vector3(bay_x, floor_y + 0.68, face_z - 0.008), Vector3(0, PI, 0), 4, 3, 0.036, 0.038, "АЗС" if is_sov else "AFT CB")
+	CockpitDetail.fire_extinguisher(self, model, Vector3(bay_x + 0.03, floor_y + 0.34, face_z - 0.038), Vector3(0, PI, 0), 0.85)
+	CockpitDetail.first_aid_kit(self, model, Vector3(-bay_x, floor_y + 0.22, face_z - 0.028), Vector3(0, PI, 0), true)
+	CockpitDetail.placard(self, model, Vector3(0.0, bh_top - 0.14, face_z - 0.008), Vector3(0, PI, 0), 0.26, 0.038, hdr_txt, sub_txt, "dark")
+
+	# Soft diffuse-only rear cockpit fill light so the armored seat, avionics bays & bulkhead stay rich and readable
+	var rear_l := OmniLight3D.new()
+	rear_l.light_color = Color("52ff98") if is_nvg else Color("ffe8cc")
+	rear_l.light_energy = 0.20; rear_l.light_specular = 0.0
+	rear_l.omni_range = 1.8; rear_l.omni_attenuation = 1.6
+	rear_l.position = Vector3(0.0, floor_y + 0.78, bh_z - 0.26)
+	model.add_child(rear_l)
 
 func animate(dt: float, t: float) -> void:
 	var F := sim; var S := sim.S; var C := sim.C

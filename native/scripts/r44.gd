@@ -287,6 +287,19 @@ func _cockpit() -> void:
 		mk(Gfx.cyl(.045, .045, .015, 16), M.chrome, x, .83, -.57).rotation.x = PI / 2
 		mk(Gfx.cyl(.018, .018, .018, 12), M.red_anod, x, .83, -.572).rotation.x = PI / 2
 
+	# Sealed rear cabin firewall bulkhead, central mast structural tunnel & aft cabin gear (zero empty rear cavity!)
+	var liner_r44 := surf_mat(Color("c6c2b8"), Color("a4a096"), 0.90, 0.0, 10.0, 1.3, 0.0, 0.06, 0.05)
+	mk(rbox(.94, .62, .06, .02), M.vinyl, 0, .86, .02, null, false)
+	mk(rbox(.86, .66, .06, .02), liner_r44, 0, 1.48, .02, null, false)
+	mk(rbox(.68, .18, .06, .02), liner_r44, 0, 1.84, .01, null, false)
+	mk(rbox(.24, 1.24, .16, .025), M.crinkle, 0, 1.22, -.05, null, false) # central rotor-mast housing tunnel
+	mk(rbox(.82, .032, .72, .014), liner_r44, 0, 1.90, -.34, null, false) # overhead aft headliner panel
+	CockpitDetail.fire_extinguisher(self, model, Vector3(-.32, 1.06, -.05), Vector3(0, PI, 0), .92)
+	CockpitDetail.headset(self, model, Vector3(.30, 1.56, -.04), Vector3(0, PI, 0), true)
+	CockpitDetail.first_aid_kit(self, model, Vector3(.30, 1.04, -.045), Vector3(0, PI, 0), false)
+	CockpitDetail.circuit_breaker_bank(self, model, Vector3(0, 1.46, -.132), Vector3(0, PI, 0), 4, 2, .036, .040, "ELT / AFT CB")
+	CockpitDetail.placard(self, model, Vector3(0, 1.66, -.132), Vector3(0, PI, 0), .20, .034, "ROBINSON R44 RAVEN II", "BAGGAGE MAX 50 LB PER SEAT", "dark")
+
 	# Center console box + detailed Klixon circuit-breaker matrix with silver collars & white amp rings
 	mk(rbox(.34, .42, .62, .03), M.crinkle, 0, .78, -.7)
 	CockpitDetail.circuit_breaker_bank(self, model, Vector3(0, .992, -.85), Vector3(-PI / 2, 0, 0), 7, 2, .038, .046, "CIRCUIT BREAKERS")
