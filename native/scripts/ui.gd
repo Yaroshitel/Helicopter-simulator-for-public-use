@@ -9,7 +9,7 @@ var help: PanelContainer; var panel: PanelContainer; var hud_l: Label; var tip: 
 var mode_l: RichTextLabel; var msg: RichTextLabel; var steps: RichTextLabel; var live := ""; var xh: Control
 var stick: Panel; var sdot: Panel; var pmark: Panel; var cbar: ColorRect
 var man: PanelContainer; var man_t: RichTextLabel; var lic: PanelContainer
-var tod_s: HSlider; var tod_l: Label; var tip_id := ""
+var tod_s: HSlider; var tod_l: Label; var les_opt: OptionButton; var tip_id := ""
 var cur_steps: Array = []; var cur_done: Array = []
 var font_mono: SystemFont
 var preview_air := "r44"
@@ -215,11 +215,11 @@ func build_game(air_id: String) -> void:
 	air.item_selected.connect(func(i): main.switch_aircraft(ids[i], true))
 	row.call("Aircraft ", air)
 
-	var les := OptionButton.new(); les.focus_mode = Control.FOCUS_NONE
-	for s in ["Checklist: Cold Start", "Checklist: Shutdown", "Free Flight"]: les.add_item(s)
-	les.selected = maxi(0, ["start", "shut", "free"].find(main.settings.lesson))
-	les.item_selected.connect(func(i): main.set_lesson(["start", "shut", "free"][i]))
-	row.call("Mode ", les)
+	les_opt = OptionButton.new(); les_opt.focus_mode = Control.FOCUS_NONE
+	for s in ["Checklist: Cold Start", "Checklist: Shutdown", "Free Flight"]: les_opt.add_item(s)
+	les_opt.selected = maxi(0, ["start", "shut", "free"].find(main.settings.lesson))
+	les_opt.item_selected.connect(func(i): main.set_lesson(["start", "shut", "free"][i]))
+	row.call("Mode ", les_opt)
 
 	steps = rtl(v, ""); steps.custom_minimum_size.x = 276; steps.add_theme_font_size_override("normal_font_size", 12)
 
@@ -291,6 +291,12 @@ func build_game(air_id: String) -> void:
 	msg.anchor_left = .5; msg.anchor_right = .5; msg.anchor_top = .38; msg.anchor_bottom = .38; msg.offset_left = -350; msg.offset_right = 350; msg.offset_top = -60
 	msg.add_theme_font_size_override("normal_font_size", 24); msg.add_theme_color_override("font_shadow_color", Color.BLACK)
 	msg.add_theme_constant_override("shadow_offset_y", 2); msg.visible = false; msg.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(msg)
+
+func sync_lesson(k: String) -> void:
+	if les_opt:
+		var idx := ["start", "shut", "free"].find(k)
+		if idx >= 0 and les_opt.selected != idx:
+			les_opt.selected = idx
 
 func render_steps(st: Array, done: Array) -> void:
 	cur_steps = st; cur_done = done; _draw_steps()

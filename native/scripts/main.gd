@@ -90,6 +90,8 @@ func _build_scene(a: String, preview: bool, start_running := false) -> void:
 	started = true; cam_mode = 0
 	audio = SimAudio.new(); audio.sim = sim; add_child(audio)
 	ai_bridge = AIBridge.new(); add_child(ai_bridge); ai_bridge.setup(self, sim, int(AUTO.get("ai-port", "5555")))
+	if start_running and settings.lesson == "start":
+		settings.lesson = "free"
 	ui.build_game(sp.id)
 	reset()
 	if start_running: quick()
@@ -390,13 +392,18 @@ func set_lesson(k: String) -> void:
 	settings.lesson = k
 	L = {k = k, done = []}
 	for s in LES[k]: L.done.append(false)
-	if k == "shut" and not (sim.S.eng[0].running if sim.MI8 else sim.S.running):
+	var eng_running: bool = sim.S.eng[0].running if sim.MI8 else sim.S.running
+	if k == "shut" and not eng_running:
 		sim.quick()
-	ui.render_steps(LES[L.k], L.done)
+	elif k == "start" and eng_running:
+		sim.reset()
+	if ui:
+		ui.sync_lesson(k)
+		ui.render_steps(LES[L.k], L.done)
 
 func lesson_tick(t: float) -> void:
 	var st: Array = LES[L.k]; var i: int = L.done.find(false)
-	if i < 0:
+	if i < 0 or L.k == "free":
 		heli.highlight("", t); return
 	ui.set_live("now: ENGINE %d %% · ROTOR %d %% · grip %d %%" % [roundi(sim.We / sim.Om0 * 100), roundi(sim.Om / sim.Om0 * 100), roundi(sim.S.twist * 100)])
 	if st[i][2].call():
@@ -407,7 +414,9 @@ func reset() -> void:
 	sim.reset(); ui.hide_msg(); set_lesson(L.k if L.k else settings.lesson)
 
 func quick() -> void:
-	sim.quick(); set_lesson(L.k)
+	sim.quick()
+	ui.hide_msg()
+	set_lesson("free" if (L.k == "start" or L.k == "") else L.k)
 
 func use_control(id: String, back: bool) -> void:
 	if id == "" or not CTRL.has(id): return
