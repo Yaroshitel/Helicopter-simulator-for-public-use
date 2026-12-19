@@ -357,13 +357,13 @@ static func dome_fixture(h: HeliBase, parent: Node3D, pos: Vector3, rot := Vecto
 
 ## Dense, realistic military/transport side console switchboard populated with gleaming toggles,
 ## hinged red safety guards, knurled rotary knobs, Klixon breakers, and backlit sub-panels.
-static func populate_side_console(h: HeliBase, cons: Node3D, w: float, length: float, top_y: float, style := "nvg", side_sign := 1.0, skip_front_bay := false) -> void:
+static func populate_side_console(h: HeliBase, cons: Node3D, w: float, length: float, top_y: float, style := "nvg", side_sign := 1.0, skip_bays := 0) -> void:
 	var is_sov := style == "soviet"
 	var is_nvg := style == "nvg"
 	var n_sub := 4
 	var sub_l := (length - 0.08) / float(n_sub)
 	for s in n_sub:
-		if skip_front_bay and s == 0:
+		if s < skip_bays:
 			continue
 		var zc := -length * 0.5 + 0.04 + (s + 0.5) * sub_l
 		# Recessed modular sub-plate with brushed corner Dzus fasteners

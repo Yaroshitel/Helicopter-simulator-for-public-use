@@ -17,6 +17,7 @@ static func build(sim: Sim) -> Dictionary:
 		var src: Dictionary = T.ctrl
 		for id in src: out[id] = {n = src[id].n, d = src[id].d}
 		for id in T.ga: if not out.has(id): out[id] = {n = T.ga[id].n, d = T.ga[id].d}
+		if T.ga.has("alt"): out["galt"] = {n = T.ga.alt.n, d = T.ga.alt.d}
 		out["dome"] = {n = "Cockpit Dome Light", d = "Interior cockpit flood/dome light for illuminating instruments, consoles, and switches at night."}
 		var tg := func(k: String): return func(_b := false): S[k] = not S[k]
 		for k in ["batt", "alt", "avion", "gov", "strobe", "nav", "ldg", "dome", "clutch", "mix", "fuelV", "rbrake"]: out[k].a = tg.call(k)
@@ -75,10 +76,12 @@ static func lessons(sim: Sim, ht: Callable) -> Dictionary:
 		return {start = [
 			["rbrake", "Rotor brake — RELEASE", func(): return not S.rbrake],
 			["batt", "Battery — ON", func(): return S.batt],
+			["mbeacon", "Beacon — ON", func(): return S.beacon],
 			["msvc", "Fuel boost pump — ON", func(): return S.svc],
-			["mfcL", "Fuel shutoff valve — OPEN", func(): return S.fcock[0]],
+			["mfcL", "Fuel shutoff valve — OPEN (guarded)", func(): return S.fcock[0]],
 			["mcondL", "Condition lever — IDLE", func(): return S.cond[0] >= 1],
 			["mstart", "ENGINE START — spool turbine to ground idle (Ng > 64 %)", func(): return S.eng[0].running and S.eng[0].ng > 64],
+			["mgenL", "Generator — ON", func(): return S.genL],
 			["mhyd", "Hydraulics — ON", func(): return S.hyd and S.hydP > 40],
 			["mcondL", "Condition lever — FLIGHT / AUTO", func(): return S.cond[0] == 2],
 			["twist", "Throttle grip — OPEN (T): rotor accelerates to 100 %", func(): return sim.Om / sim.Om0 > .96],
@@ -87,24 +90,71 @@ static func lessons(sim: Sim, ht: Callable) -> Dictionary:
 			shut = [
 			["coll", "Collective — full down", func(): return C.coll < .02],
 			["twist", "Throttle grip — IDLE (G)", func(): return S.twist < .05],
-			["mcondL", "Condition lever — CUT-OFF", func(): return S.cond[0] == 0],
+			["mcondL", "Condition lever — CUT-OFF (right-click)", func(): return S.cond[0] == 0],
 			["rbrake", "Rotor brake — apply below 30 % Nr", func(): return S.rbrake and sim.Om / sim.Om0 < .3],
 			["mfcL", "Fuel valve — CLOSE", func(): return not S.fcock[0]],
+			["msvc", "Fuel boost pump — OFF", func(): return not S.svc],
+			["mgenL", "Generator — OFF", func(): return not S.genL],
+			["mhyd", "Hydraulics — OFF", func(): return not S.hyd],
+			["mbeacon", "Beacon — OFF", func(): return not S.beacon],
 			["batt", "Battery — OFF", func(): return not S.batt]],
 			free = [["cyc", "Free flight — " + sim.SPEC.name, func(): return false]]}
 	if sim.MI8:
-		return {start = [
-			["rbrake", "Rotor brake — RELEASE (red lever, overhead)", func(): return not S.rbrake], ["batt", "Batteries — ON (overhead)", func(): return S.batt], ["mbeacon", "Beacon — ON (overhead)", func(): return S.beacon],
-			["msvc", "Service tank pump — ON (console)", func(): return S.svc], ["mpL", "Tank pumps — ON", func(): return S.pL and S.pR], ["mfcL", "Fire cocks 1 and 2 — OPEN (guarded)", func(): return S.fcock[0] and S.fcock[1]],
-			["mapuS", "APU — press START; wait for APU ON and air pressure ~2", func(): return S.apu.on and S.apu.air > 1.5], ["mcondL", "Engine 1 condition lever — IDLE (overhead)", func(): return S.cond[0] >= 1], ["msel", "Start selector — 1", func(): return S.sel == 0],
-			["mstart", "ENGINE START — engine 1 to ground idle (Ng ~66 %, EGT below 750 °C)", func(): return S.eng[0].running and S.eng[0].ng > 64], ["mcondR", "Engine 2 condition lever — IDLE", func(): return S.cond[1] >= 1], ["msel", "Start selector — 2", func(): return S.sel == 1],
-			["mstart", "ENGINE START — engine 2 to ground idle", func(): return S.eng[1].running and S.eng[1].ng > 64], ["mgenL", "Generators 1 and 2 — ON (overhead)", func(): return S.genL and S.genR], ["mapuX", "APU — STOP", func(): return not S.apu.on and not S.apu.start],
-			["mhyd", "Hydraulics MAIN — ON (pressure 45–65)", func(): return S.hyd and S.hydP > 40], ["mcondL", "Both condition levers — AUTO", func(): return S.cond[0] == 2 and S.cond[1] == 2], ["twist", "Correction grip — fully RIGHT (T): rotor rises to 95 %", func(): return sim.Om / sim.Om0 > .93],
-			["mpbrake", "Parking brake — OFF (console)", func(): return not S.pbrake], ["coll", "Collective — raise slowly (W) to a 1–3 m hover; tap A/D to hold the heading", func(): return sim.agl > .6 and sim.agl < 3.5], ["cyc", "Hold a stable hover for 5 s", func(): return ht.call() > 5]],
-			shut = [["coll", "Collective — full down", func(): return C.coll < .02], ["twist", "Correction grip — fully LEFT (G)", func(): return S.twist < .05], ["mcondL", "Condition levers — IDLE (cool down)", func(): return S.cond[0] == 1 and S.cond[1] == 1], ["mpbrake", "Parking brake — ON", func(): return S.pbrake],
-			["mcondL", "Condition levers — STOP", func(): return S.cond[0] == 0 and S.cond[1] == 0], ["rbrake", "Rotor brake — apply below 30 % rotor RPM", func(): return S.rbrake and sim.Om / sim.Om0 < .3], ["mfcL", "Fire cocks — CLOSE", func(): return not S.fcock[0] and not S.fcock[1]],
-			["msvc", "Service pump OFF; tank pumps OFF", func(): return not S.svc and not S.pL and not S.pR], ["mgenL", "Generators — OFF", func(): return not S.genL and not S.genR], ["mhyd", "Hydraulics — OFF", func(): return not S.hyd], ["batt", "Batteries — OFF", func(): return not S.batt]],
-			free = [["cyc", "Free flight — hover-taxi, take off at 100 km/h, and feel how much slower the 10-tonne Mi-8 answers than the R44", func(): return false]]}
+		var is_mi8 := sim.AIR == "mi8"
+		var is_h135 := sim.AIR == "h135"
+		var elec_loc := "overhead" if (is_mi8 or is_h135) else "right console"
+		var sys_loc := "console" if is_mi8 else "panel"
+		var cond_loc := "overhead" if is_mi8 else "panel"
+		var pbrk_loc := "console" if is_mi8 else "right console"
+		var has_wheels := false
+		for cp in sim.CPTS:
+			if cp.t == "w":
+				has_wheels = true
+				break
+		var start_steps: Array = [
+			["rbrake", "Rotor brake — RELEASE (%s)" % ("red lever, overhead" if is_mi8 else elec_loc), func(): return not S.rbrake],
+			["batt", "Batteries — ON (%s)" % elec_loc, func(): return S.batt],
+			["mbeacon", "Beacon — ON (%s)" % elec_loc, func(): return S.beacon],
+			["msvc", "Service tank pump — ON (%s)" % sys_loc, func(): return S.svc],
+			["mpL", "Tank pumps — ON (%s)" % sys_loc, func(): return S.pL and S.pR],
+			["mfcL", "Fire cocks 1 and 2 — OPEN (guarded)", func(): return S.fcock[0] and S.fcock[1]],
+			["mapuS", "APU — press START; wait for APU ON and air pressure ~2", func(): return S.apu.on and S.apu.air > 1.5],
+			["mcondL", "Engine 1 condition lever — IDLE (%s)" % cond_loc, func(): return S.cond[0] >= 1],
+			["msel", "Start selector — 1", func(): return S.sel == 0],
+			["mstart", "ENGINE START — engine 1 to ground idle (Ng ~66 %, EGT below 750 °C)", func(): return S.eng[0].running and S.eng[0].ng > 64],
+			["mcondR", "Engine 2 condition lever — IDLE (%s)" % cond_loc, func(): return S.cond[1] >= 1],
+			["msel", "Start selector — 2", func(): return S.sel == 1],
+			["mstart", "ENGINE START — engine 2 to ground idle", func(): return S.eng[1].running and S.eng[1].ng > 64],
+			["mgenL", "Generators 1 and 2 — ON (%s)" % elec_loc, func(): return S.genL and S.genR],
+			["mapuX", "APU — STOP", func(): return not S.apu.on and not S.apu.start],
+			["mhyd", "Hydraulics MAIN — ON (pressure 45–65)", func(): return S.hyd and S.hydP > 40],
+			["mcondL", "Both condition levers — AUTO", func(): return S.cond[0] == 2 and S.cond[1] == 2],
+			["twist", ("Correction grip — fully RIGHT (T): rotor rises to 95 %" if sim.IS_SOVIET else "Throttle grip — fully RIGHT (T): rotor rises to 100 %"), func(): return sim.Om / sim.Om0 > (.93 if sim.IS_SOVIET else .96)],
+		]
+		if has_wheels:
+			start_steps.append(["mpbrake", "Parking brake — OFF (%s)" % pbrk_loc, func(): return not S.pbrake])
+		start_steps.append(["coll", "Collective — raise slowly (W) to a 1–3 m hover; tap A/D to hold the heading", func(): return sim.agl > .6 and sim.agl < 3.5])
+		start_steps.append(["cyc", "Hold a stable hover for 5 s", func(): return ht.call() > 5])
+
+		var shut_steps: Array = [
+			["coll", "Collective — full down", func(): return C.coll < .02],
+			["twist", "Correction grip — fully LEFT (G)", func(): return S.twist < .05],
+			["mcondL", "Condition levers — IDLE (cool down, right-click)", func(): return S.cond[0] == 1 and S.cond[1] == 1],
+		]
+		if has_wheels:
+			shut_steps.append(["mpbrake", "Parking brake — ON (%s)" % pbrk_loc, func(): return S.pbrake])
+		shut_steps.append_array([
+			["mcondL", "Condition levers — STOP (right-click)", func(): return S.cond[0] == 0 and S.cond[1] == 0],
+			["rbrake", "Rotor brake — apply below 30 % rotor RPM", func(): return S.rbrake and sim.Om / sim.Om0 < .3],
+			["mfcL", "Fire cocks — CLOSE", func(): return not S.fcock[0] and not S.fcock[1]],
+			["msvc", "Service pump OFF; tank pumps OFF", func(): return not S.svc and not S.pL and not S.pR],
+			["mgenL", "Generators — OFF", func(): return not S.genL and not S.genR],
+			["mhyd", "Hydraulics — OFF", func(): return not S.hyd],
+			["mbeacon", "Beacon — OFF", func(): return not S.beacon],
+			["batt", "Batteries — OFF", func(): return not S.batt],
+		])
+		var free_txt: String = "Free flight — hover-taxi, take off at 100 km/h, and feel how much slower the 10-tonne Mi-8 answers than the R44" if is_mi8 else ("Free flight — " + str(sim.SPEC.name))
+		return {start = start_steps, shut = shut_steps, free = [["cyc", free_txt, func(): return false]]}
 	return {start = [
 		["rbrake", "Rotor brake — RELEASE", func(): return not S.rbrake], ["fuelV", "Fuel shut-off valve — ON", func(): return S.fuelV], ["batt", "Battery — ON", func(): return S.batt], ["strobe", "Strobe — ON", func(): return S.strobe],
 		["clutch", "Clutch switch — confirm DISENGAGED", func(): return not S.clutch], ["mix", "Mixture — RICH (push in)", func(): return S.mix], ["twist", "Throttle grip — crack open ~10 % (T open / G close)", func(): return S.twist > .04 and S.twist < .3],

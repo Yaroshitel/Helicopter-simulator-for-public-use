@@ -98,18 +98,30 @@ class MainPanel extends Gauges:
 		if G.has("amm"):
 			needle(G.amm, A(G.amm, clampf(float(S.get("amps", 12.0)), -60.0, 60.0) if el else 0.0))
 
+	static func _sw_texts(cid: String) -> Array:
+		match cid:
+			"mfcL", "mfcR": return ["OPEN", "SHUT"]
+			"clutch": return ["ENG", "DIS"]
+			"mcondL", "mcondR": return ["AUTO", "STOP"]
+			"msel": return ["ENG 2", "ENG 1"]
+			"mapuS": return ["RUN", "OFF"]
+			"mapuX": return ["STOP", ""]
+			"mstart": return ["CRNK", "RDY"]
+			"mabort": return ["ABRT", ""]
+		return ["ON", "OFF"]
+
 	func _draw_switches_bar(ph_m: float, col: Color = Color("eef2f6")) -> void:
 		var sw_y := -ph_m * 0.40
 		# Engraved horizontal divider line separating instruments from lower switch panel
 		var div_y := P2(0.0, sw_y + 0.044).y
 		draw_line(Vector2(16, div_y), Vector2(size.x - 16, div_y), Color(0, 0, 0, 0.55), 2.0)
 		draw_line(Vector2(16, div_y + 2), Vector2(size.x - 16, div_y + 2), Color(1, 1, 1, 0.16), 1.0)
+		var fsz := 10.0 if sw_defs.size() >= 11 else 11.5
 		for sd in sw_defs:
 			var cid: String = sd[0]
-			var guarded := cid in ["clutch", "mfcL"]
-			var on_t := "OPEN" if cid == "mfcL" else ("ENG" if cid == "clutch" else "ON")
-			var off_t := "SHUT" if cid == "mfcL" else ("DIS" if cid == "clutch" else "OFF")
-			switch_legend(float(sd[1]), sw_y, str(sd[3]), on_t, off_t, col, 11.5, guarded)
+			var guarded := cid in ["clutch", "mfcL", "mfcR"]
+			var tt := _sw_texts(cid)
+			switch_legend(float(sd[1]), sw_y, str(sd[3]), tt[0], tt[1], col, fsz, guarded)
 
 	func _draw_mfd_horizon(r: Rect2, e: Vector3, acc: Color, bg: Color, tactical: bool, ias_str: String, alt_str: String, vs_str: String, hdg: float, agl_str: String, title_str: String = "") -> void:
 		draw_rect(r, bg)
@@ -201,6 +213,16 @@ class MainPanel extends Gauges:
 		for i in lamps.size():
 			ann(-0.25 + i * aw, 0.148, aw * 0.92, 0.022, lamps[i][0], Color(lamps[i][1]), el and lamps[i][2], 9)
 		_draw_switches_bar(0.32)
+		# Ignition key dial markings on far right of R22 switch bar (matching 3D ignition key barrel)
+		var kp := P2(0.425 * 0.56, -0.32 * 0.40)
+		draw_circle(kp, 25, Color(0.06, 0.07, 0.08, 0.55))
+		draw_arc(kp, 25, 0, TAU, 28, Color("6c7480"), 1.4, true)
+		var kl := ["OFF", "R", "L", "BOTH", "STRT"]
+		for ki in 5:
+			var ka := -PI / 2 + (ki - 2) * 0.5
+			draw_line(kp + Vector2(cos(ka), sin(ka)) * 19, kp + Vector2(cos(ka), sin(ka)) * 25, Color("d8e0e8"), 1.6)
+			txt(kl[ki], kp + Vector2(cos(ka), sin(ka)) * 34, 8.5, Color("eef2f6"))
+		txt("IGN", kp + Vector2(0, 34), 9.5, Color("ffd166"))
 
 	# ------------------------------------------------------------------ 2. ROBINSON R66 TURBINE
 	func _draw_r66(F: Sim, S: Dictionary, el: bool, e: Vector3, hdg: float, ias_kt: float, alt_ft: float, agl_ft: float, vs_fpm: float, nr: float, eng_pct: float, trq: float, egt: float, fuel_pct: float) -> void:
@@ -217,7 +239,7 @@ class MainPanel extends Gauges:
 		var G := {}; for g in gauges_def: G[g.id] = g
 		_draw_dials_and_values(G, F, S, el, e, hdg, ias_kt, alt_ft, vs_fpm, nr, eng_pct, egt, fuel_pct, trq, false)
 		var lamps := [
-			["LOW RPM", "#ff3030", S.low], ["ENG FIRE", "#ff3030", false], ["GEN", "#ffb000", false],
+			["LOW RPM", "#ff3030", S.low], ["ENG FIRE", "#ff3030", false], ["GEN", "#ffb000", not (S.genL and S.eng[0].ng > 60)],
 			["LOW FUEL", "#ff3030", fuel_pct < 12], ["HYD", "#ffb000", S.hydP < 30], ["R-BRAKE", "#ffb000", S.rbrake], ["SAS ON", "#33cc66", S.sas],
 		]
 		var aw := 0.58 / float(lamps.size())
@@ -382,12 +404,12 @@ class MainPanel extends Gauges:
 # 2. CIVIL LOWER AVIONICS PEDESTAL PAINTER (COM/NAV, XPDR, AUDIO, GPS/GTC/APMS)
 # ==============================================================================
 class CivilPedestal extends Gauges:
-	var variant: String = "robinson"   # "robinson", "bell407", "h135"
+	var variant: String = "r22"   # "r22", "r66", "bell407", "h135"
 
 	func _draw() -> void:
 		var h: GlbHeli = heli
 		var S: Dictionary = h.sim.S
-		var on: bool = S.elec
+		var on: bool = (S.avion and S.elec) if variant == "r22" else S.elec
 		panel_plate(Color("1e2229"))
 		var sx := size.x / 400.0
 		var sy := size.y / 520.0
@@ -410,10 +432,41 @@ class CivilPedestal extends Gauges:
 			unit.call(210, 64, "GTX 345R XPDR", "1200   ALT   ADS-B", Color("48f09c"))
 			unit.call(284, 72, "FADEC / FUEL VALVE", "RUN  ·  MANUAL  ·  OFF", Color("ffb84d"))
 			unit.call(366, 62, "ECS / DEFOG / LTS", "NORM   PANEL   NVG", Color("b4d0e6"))
-		else:
+		elif variant == "r66":
 			unit.call(14, 72, "COM / NAV  GTR 225", "122.850 ⇄ 121.500", Color("ffb84d"), 56.0)
 			unit.call(96, 60, "XPDR  GTX 335", "1200   ALT", Color("48f09c"))
 			unit.call(166, 52, "AUDIO  GMA 350", "COM  ICS  AUX", Color("d0dce8"))
 			unit.call(228, 112, "GPS  GTN 650Xi", "DTK 000°  GS 0 KT", Color("5ec8ff"), 56.0)
-			txt("MIXTURE        CARB HEAT", Vector2(200 * sx, 380 * sy), 12.5, Color("dce4ec"))
-			txt("PULL = CUT-OFF      PULL = HOT", Vector2(200 * sx, 468 * sy), 11, Color("b8c4d0"))
+			unit.call(354, 76, "RR300 TURBINE · ECS", "FUEL  ·  CABIN HEAT  ·  BLEED", Color("b4d0e6"))
+		else:
+			unit.call(14, 66, "COM / NAV  GTR 225", "122.850 ⇄ 121.500", Color("ffb84d"), 56.0)
+			unit.call(88, 54, "XPDR  GTX 335", "1200   ALT", Color("48f09c"))
+			unit.call(150, 46, "AUDIO  GMA 350", "COM  ICS  AUX", Color("d0dce8"))
+			unit.call(204, 102, "GPS  GTN 650Xi", "DTK 000°  GS 0 KT", Color("5ec8ff"), 56.0)
+			for l in [["MIXTURE", 104, 344], ["CARB HEAT", 296, 344], ["FUEL VALVE", 104, 434], ["ROTOR BRAKE", 296, 434]]:
+				txt(l[0], Vector2(l[1] * sx, l[2] * sy), 12.5, Color("eef2f6"))
+			txt("PULL = CUT-OFF", Vector2(104 * sx, 416 * sy), 9.5, Color("ff6655"))
+			txt("PULL = HOT", Vector2(296 * sx, 416 * sy), 9.5, Color("c4ccd4"))
+			txt("ON ↑  OFF →", Vector2(104 * sx, 504 * sy), 9.5, Color("c4ccd4"))
+			txt("PULL = ON", Vector2(296 * sx, 504 * sy), 9.5, Color("ff8866"))
+
+
+# ==============================================================================
+# 3. SECONDARY INTERACTIVE SWITCHBOARD PAINTER (H135 OVERHEAD & MILITARY CONSOLES)
+# ==============================================================================
+class SubSwitchPanel extends Gauges:
+	var bg_col: Color = Color("22272f")
+	var text_col: Color = Color("eef2f6")
+	var title: String = "ELECTRICAL · LIGHTS"
+	var sw_defs: Array = []   # [cid, x_m, y_m, getter, label]
+
+	func _draw() -> void:
+		panel_plate(bg_col)
+		if title != "":
+			draw_rect(Rect2(10, 6, size.x - 20, 20), bg_col.darkened(0.28))
+			txt(title, Vector2(size.x * 0.5, 16), 11.5, Color("ffd166"))
+		for sd in sw_defs:
+			var cid: String = sd[0]
+			var guarded := cid in ["clutch", "mfcL", "mfcR"]
+			var tt := MainPanel._sw_texts(cid)
+			switch_legend(float(sd[1]), float(sd[2]), str(sd[4]), tt[0], tt[1], text_col, 10.5, guarded)

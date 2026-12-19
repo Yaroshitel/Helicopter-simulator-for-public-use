@@ -11,7 +11,8 @@ var gear_nodes: Array = []
 var gear_state := 0.0   # 0 = down, 1 = retracted (Mi-24)
 
 var cyc: Node3D; var col: Node3D; var grip: Node3D; var peds: Array = []
-var sw_nodes: Array = [] # [pivot, getter, led_mat]
+var sw_nodes: Array = [] # [pivot, getter, led_mat, cid]
+var keyB: Node3D; var mixK: Node3D; var carbK: Node3D; var fuelL: Node3D; var rbL: Node3D
 var fan_spin: Node3D     # Mi-24 iconic Soviet cockpit fan
 var panel_vp: SubViewport
 var pdraw: CockpitPanels.MainPanel
@@ -155,6 +156,8 @@ func _setup_lights() -> void:
 		lt.call(Color(0.96, 0.96, 1.0), Vector3(0.0, top_y * 0.72, tail_z), 0.035)
 	]
 	strobeL = [lt.call(Color(1, 0.08, 0.06), Vector3(0.0, top_y * 0.95, tail_z - 0.25), 0.045)]
+	if sim.IS_TWIN:
+		strobeL.append(lt.call(Color(1, 0.08, 0.06), Vector3(0.0, 0.42, 0.8), 0.045))
 	ldg = SpotLight3D.new()
 	ldg.light_color = Color("fff6e6"); ldg.light_energy = 0.0
 	ldg.spot_range = 650.0; ldg.spot_angle = 34.0; ldg.spot_attenuation = 0.50; ldg.spot_angle_attenuation = 0.65
@@ -239,7 +242,9 @@ func _build_cockpit() -> void:
 	# 2. Authentic 3D Stepped Instrument Bezels + Silver Chamfers + 4 Corner Screws + Setting Knobs!
 	for g in pdraw.gauges_def:
 		CockpitDetail.gauge_bezel(self, panel, g, is_sov)
-		hit(g.id, Vector3(float(g.r) * 1.8, float(g.r) * 1.8, 0.014), float(g.x), float(g.y), 0.009, panel)
+		var hit_id: String = "galt" if (not sim.IS_TURBINE and str(g.id) == "alt") else str(g.id)
+		hit(hit_id, Vector3(float(g.r) * 1.8, float(g.r) * 1.8, 0.014), float(g.x), float(g.y), 0.009, panel)
+	hit("ann" if not sim.IS_TURBINE else "mAnn", Vector3(pw * 0.86, 0.028, 0.012), 0.0, ph * 0.45, 0.006, panel)
 
 	# 3. 3D Chamfered MFD Bezel Frames, High-Contrast Tactile OSB/Softkeys & Dual-Concentric Knobs
 	_add_mfd_hardware(id, pw, ph, panel, is_nvg)
@@ -249,23 +254,26 @@ func _build_cockpit() -> void:
 
 	# 5. Clickable Lower Switch Row — Gleaming Machined Toggles with Hex Nuts, Luminous Tips, Hinged Guards & LEDs!
 	var sw_y := -ph * 0.40
+	var sw_sc := 0.86 if pdraw.sw_defs.size() >= 11 else 0.94
 	for sd in pdraw.sw_defs:
-		var cid: String = sd[0]
-		var sx: float = float(sd[1])
-		var is_guard := cid in ["clutch", "mfcL"]
-		var tip := "red" if cid in ["rbrake", "mfcL", "clutch"] else ("yellow" if cid in ["batt", "mhyd", "mapuS"] else "white")
-		var lcol := Color("ff5038") if cid in ["rbrake", "mfcL", "clutch"] else (Color("48ff98") if is_nvg else Color("44ee88"))
-		var res := CockpitDetail.toggle(self, panel, Vector3(sx, sw_y, 0.001), {
-			guard = is_guard, tip = tip, led = true, led_col = lcol, scale = 0.94
-		})
-		sw_nodes.append([res.pivot, sd[2], res.led_mat])
-		hit(cid, Vector3(0.048, 0.052, 0.042), 0, 0, 0.020, res.root)
+		_mount_toggle(panel, str(sd[0]), Vector3(float(sd[1]), sw_y, 0.001), sd[2], is_nvg, sw_sc)
+	if not sim.IS_TURBINE:
+		# Detailed 3D rotating ignition key barrel (OFF / R / L / BOTH / START) on R22 panel
+		var keyG := grp(panel, 0.425 * pw, sw_y, 0.004)
+		mk(Gfx.cyl(0.016, 0.017, 0.004, 18), M.gunmetal, 0, 0, 0.002, keyG, false).rotation.x = PI / 2
+		mk(Gfx.cyl(0.013, 0.014, 0.008, 6), M.chrome, 0, 0, 0.005, keyG, false).rotation.x = PI / 2
+		mk(Gfx.cyl(0.0095, 0.0095, 0.010, 14), M.brushed, 0, 0, 0.007, keyG, false).rotation.x = PI / 2
+		keyB = grp(keyG, 0, 0, 0.010)
+		mk(rbox(0.010, 0.028, 0.005, 0.002), M.brass, 0, 0.003, 0.008, keyB, false)
+		mk(Gfx.torus(0.007, 0.0012, 12, 6), M.chrome, 0, -0.014, 0.012, keyB, false)
+		mk(rbox(0.013, 0.022, 0.0026, 0.0015), M.red_anod, 0, -0.028, 0.013, keyB, false)
+		hit("key", Vector3(0.052, 0.052, 0.042), 0, 0, 0.012, keyG)
 
 	# 6. Physical Cabin Enclosure: Pedestal + CBs + Trim + Overhead (Civil) OR Armored Consoles + Tub + Looms (Military)
 	if not is_mil:
-		_build_civil_pedestal_and_cabin(id, ck, pw, pz, panel_mat, is_rob)
+		_build_civil_pedestal_and_cabin(id, ck, pw, pz, panel_mat, panel_col, is_rob, is_nvg)
 	else:
-		_build_military_consoles_and_tub(id, ck, pw, pz, panel_mat, coam_mat, is_sov, is_nvg)
+		_build_military_consoles_and_tub(id, ck, pw, pz, panel_mat, panel_col, coam_mat, is_sov, is_nvg)
 
 	# 7. Flight Controls: Robinson T-Bar Cyclic vs Combat Cyclic, Collective + Twist Grip, Brushed Rudder Pedals
 	var px_off := seat.x
@@ -393,37 +401,87 @@ func _make_gauges_def(id: String) -> Array:
 			]
 	return []
 
+func _mount_toggle(parent: Node3D, cid: String, pos: Vector3, getter: Callable, is_nvg: bool, sc := 0.90) -> void:
+	var is_guard := cid in ["clutch", "mfcL", "mfcR"]
+	var is_red := cid in ["rbrake", "mpbrake", "mfcL", "mfcR", "clutch", "mapuX", "mabort", "mbeacon", "strobe"]
+	var is_yel := cid in ["batt", "mhyd", "mapuS", "mgenL", "mgenR", "alt"]
+	var tip := "red" if is_red else ("yellow" if is_yel else "white")
+	var lcol := Color("ff5038") if is_red else (Color("48ff98") if is_nvg else Color("44ee88"))
+	var res := CockpitDetail.toggle(self, parent, pos, {
+		guard = is_guard, tip = tip, led = true, led_col = lcol, scale = sc
+	})
+	sw_nodes.append([res.pivot, getter, res.led_mat, cid])
+	hit(cid, Vector3(0.044, 0.050, 0.042), 0, 0, 0.020, res.root)
+
+func _build_sub_switch_panel(parent: Node3D, w: float, h: float, title: String, bg_col: Color, text_col: Color, defs: Array, is_nvg: bool, sc := 0.84) -> void:
+	var sd := CockpitPanels.SubSwitchPanel.new()
+	sd.heli = self
+	sd.PS = 1400.0
+	sd.bg_col = bg_col
+	sd.text_col = text_col
+	sd.title = title
+	sd.sw_defs = defs
+	panel_quad(w, h, 1400.0, parent, sd, 0.14, 0.45)
+	for d in defs:
+		_mount_toggle(parent, str(d[0]), Vector3(float(d[1]), float(d[2]), 0.001), d[3], is_nvg, sc)
+
 func _make_switch_defs(_id: String, pw: float) -> Array:
-	var raw: Array
-	if sim.IS_TURBINE:
-		raw = [
-			["rbrake", -0.435, func(): return sim.S.rbrake, "R-BRK"],
-			["batt",   -0.338, func(): return sim.S.batt, "BATT"],
-			["msvc",   -0.242, func(): return sim.S.svc, "PUMP"],
-			["mfcL",   -0.145, func(): return sim.S.fcock[0], "FUEL"],
-			["mapuS",  -0.048, func(): return sim.S.apu.on or sim.S.apu.start, "APU"],
-			["mstart",  0.048, func(): return sim.S.eng[sim.S.sel].running or sim.S.eng[sim.S.sel].start, "START"],
-			["mcondL",  0.145, func(): return sim.S.cond[0] >= 2, "COND"],
-			["mhyd",    0.242, func(): return sim.S.hyd, "HYD"],
-			["ldg",     0.338, func(): return sim.S.ldg, "LDG"],
-			["dome",    0.435, func(): return sim.S.dome, "DOME"],
+	var items: Array
+	var x0 := -0.452
+	var x1 := 0.452
+	if not sim.IS_TURBINE:
+		# Piston (R22): 9 main-panel toggles + 3D rotating ignition key barrel on far right (+0.425 * pw)
+		x0 = -0.445; x1 = 0.295
+		items = [
+			["clutch", func(): return sim.S.clutch, "CLTCH"],
+			["batt",   func(): return sim.S.batt,   "BATT"],
+			["alt",    func(): return sim.S.alt,    "ALT"],
+			["avion",  func(): return sim.S.avion,  "AVION"],
+			["gov",    func(): return sim.S.gov,    "GOV"],
+			["strobe", func(): return sim.S.strobe, "STRB"],
+			["nav",    func(): return sim.S.nav,    "NAV"],
+			["ldg",    func(): return sim.S.ldg,    "LDG"],
+			["dome",   func(): return sim.S.dome,   "DOME"],
+		]
+	elif sim.N_ENG == 1:
+		# Single-turbine (R66, Bell 407): all 12 cockpit switches directly on main instrument panel
+		x0 = -0.455; x1 = 0.455
+		items = [
+			["rbrake",  func(): return sim.S.rbrake, "R-BRK"],
+			["batt",    func(): return sim.S.batt,   "BATT"],
+			["mbeacon", func(): return sim.S.beacon, "BCN"],
+			["msvc",    func(): return sim.S.svc,    "PUMP"],
+			["mfcL",    func(): return sim.S.fcock[0], "FUEL"],
+			["mcondL",  func(): return sim.S.cond[0], "COND"],
+			["mstart",  func(): return sim.S.eng[0].running or sim.S.eng[0].start, "START"],
+			["mgenL",   func(): return sim.S.genL,   "GEN"],
+			["mhyd",    func(): return sim.S.hyd,    "HYD"],
+			["nav",     func(): return sim.S.nav,    "NAV"],
+			["ldg",     func(): return sim.S.ldg,    "LDG"],
+			["dome",    func(): return sim.S.dome,   "DOME"],
 		]
 	else:
-		raw = [
-			["rbrake", -0.435, func(): return sim.S.rbrake, "R-BRK"],
-			["fuelV",  -0.338, func(): return sim.S.fuelV, "FUEL"],
-			["batt",   -0.242, func(): return sim.S.batt, "BATT"],
-			["mix",    -0.145, func(): return sim.S.mix, "MIX"],
-			["key",    -0.048, func(): return sim.S.key >= 3, "IGN"],
-			["clutch",  0.048, func(): return sim.S.clutch, "CLTCH"],
-			["gov",     0.145, func(): return sim.S.gov, "GOV"],
-			["nav",     0.242, func(): return sim.S.nav, "NAV"],
-			["ldg",     0.338, func(): return sim.S.ldg, "LDG"],
-			["dome",    0.435, func(): return sim.S.dome, "DOME"],
+		# Twin-turbine (H135, Mi-24V, Mi-35M, AH-64D, AH-1W): Engine/Fuel/APU/Hydraulics row on main panel
+		# (Electrical, Brakes & Lights live on H135 overhead panel or Military right side console)
+		x0 = -0.452; x1 = 0.452
+		items = [
+			["msvc",   func(): return sim.S.svc, "PUMP"],
+			["mpL",    func(): return sim.S.pL and sim.S.pR, "TANKS"],
+			["mfcL",   func(): return sim.S.fcock[0], "FUEL1"],
+			["mfcR",   func(): return sim.S.fcock[1], "FUEL2"],
+			["mapuS",  func(): return sim.S.apu.on or sim.S.apu.start, "APU+"],
+			["mapuX",  func(): return sim.S.apu.on, "APU-"],
+			["msel",   func(): return sim.S.sel == 1, "SEL"],
+			["mstart", func(): return sim.S.eng[sim.S.sel].start or sim.S.eng[sim.S.sel].running, "START"],
+			["mcondL", func(): return sim.S.cond[0], "ENG1"],
+			["mcondR", func(): return sim.S.cond[1], "ENG2"],
+			["mhyd",   func(): return sim.S.hyd, "HYD"],
 		]
 	var out: Array = []
-	for r in raw:
-		out.append([r[0], float(r[1]) * pw, r[2], r[3]])
+	var n := items.size()
+	for i in n:
+		var xf := lerpf(x0, x1, float(i) / maxf(1.0, float(n - 1)))
+		out.append([items[i][0], xf * pw, items[i][1], items[i][2]])
 	return out
 
 # ------------------------------------------------------------------ 3D Chamfered MFD Frames, High-Contrast OSBs & Knobs
@@ -575,7 +633,7 @@ func _add_glareshield_hardware(id: String, pw: float, ph: float, panel: Node3D, 
 			CockpitDetail.placard(self, panel, Vector3(-pw * 0.30, top_y + 0.003, 0.112), Vector3(-0.55, 0, 0), 0.16, 0.026, "МИ-35М · ВК-2500", "NVG · VNE 310 КМ/Ч", "dark")
 
 # ------------------------------------------------------------------ Civil Avionics Pedestal, Circuit Breakers, Overhead & Cabin Enclosure
-func _build_civil_pedestal_and_cabin(id: String, ck: Node3D, pw: float, pz: float, panel_mat: Material, is_rob: bool) -> void:
+func _build_civil_pedestal_and_cabin(id: String, ck: Node3D, pw: float, pz: float, panel_mat: Material, panel_col: Color, is_rob: bool, is_nvg: bool) -> void:
 	var cw := 0.96 if is_rob else 1.22
 	# Dark woven aviation carpet floor + rubber heel mats with brushed tread strips
 	mk(Gfx.box(cw, 0.04, 1.58), M.carpet, 0, -0.32, pz + 0.46, ck, false)
@@ -596,8 +654,30 @@ func _build_civil_pedestal_and_cabin(id: String, ck: Node3D, pw: float, pz: floa
 	dome_lens_mat = CockpitDetail.dome_fixture(self, ck, Vector3(0, ov_y, pz + 0.54), Vector3.ZERO, false)
 	for sd in [-1.0, 1.0]:
 		CockpitDetail.sun_visor(self, ck, Vector3(sd * (pw * 0.30), ov_y - 0.04, pz + 0.24), Vector3(0.62, -sd * 0.10, 0), 0.26, 0.085, false)
-	if id in ["bell407", "h135"]:
-		# Executive overhead electrical & circuit-breaker console
+	if id == "h135":
+		# Interactive Airbus H135 overhead electrical, lighting, generators & rotor-brake console
+		var oh := grp(ck, 0, ov_y - 0.02, pz + 0.36)
+		oh.rotation.x = PI * 0.5 - 0.35
+		mk(rbox(0.50, 0.28, 0.06, 0.014), panel_mat, 0, 0, -0.03, oh, false)
+		var oh_sw := grp(oh, 0, 0.058, 0.002)
+		var oh_items := [
+			["rbrake",  func(): return sim.S.rbrake, "R-BRK"],
+			["batt",    func(): return sim.S.batt,   "BATT"],
+			["mgenL",   func(): return sim.S.genL,   "GEN 1"],
+			["mgenR",   func(): return sim.S.genR,   "GEN 2"],
+			["mbeacon", func(): return sim.S.beacon, "BCN"],
+			["nav",     func(): return sim.S.nav,    "NAV"],
+			["ldg",     func(): return sim.S.ldg,    "LDG"],
+			["dome",    func(): return sim.S.dome,   "DOME"],
+		]
+		var oh_defs: Array = []
+		for k in oh_items.size():
+			var ox := lerpf(-0.196, 0.196, float(k) / float(oh_items.size() - 1))
+			oh_defs.append([oh_items[k][0], ox, -0.008, oh_items[k][1], oh_items[k][2]])
+		_build_sub_switch_panel(oh_sw, 0.46, 0.12, "OVERHEAD ELECTRICAL · LIGHTS", panel_col, Color("eef2f6"), oh_defs, is_nvg, 0.84)
+		CockpitDetail.circuit_breaker_bank(self, oh, Vector3(0, -0.072, 0.002), Vector3.ZERO, 6, 2, 0.054, 0.044, "OVERHEAD CB")
+	elif id == "bell407":
+		# Executive overhead circuit-breaker & cabin ECS console
 		var oh := grp(ck, 0, ov_y - 0.02, pz + 0.36)
 		oh.rotation.x = PI * 0.5 - 0.35
 		mk(rbox(0.44, 0.26, 0.06, 0.014), panel_mat, 0, 0, -0.03, oh, false)
@@ -609,30 +689,46 @@ func _build_civil_pedestal_and_cabin(id: String, ck: Node3D, pw: float, pz: floa
 		CockpitDetail.circuit_breaker_bank(self, oh, Vector3(0, -0.055, 0.002), Vector3.ZERO, 6, 2, 0.054, 0.044, "OVERHEAD CB")
 
 	# Lower avionics pedestal + full 3D machined bezels, dual-concentric knobs & backlit buttons!
-	var ped_w := 0.26 if id == "r22" else (0.30 if id == "r66" else 0.34)
-	var ped_h := 0.36
+	var ped_w := 0.28 if id == "r22" else (0.30 if id == "r66" else 0.34)
+	var ped_h := 0.38 if id == "r22" else 0.36
 	var ped := grp(ck, 0.0, -0.05, pz + 0.08)
 	ped.rotation.x = -0.48
 	ped_draw = CockpitPanels.CivilPedestal.new()
 	ped_draw.heli = self
 	ped_draw.PS = 1400.0
-	ped_draw.variant = "h135" if id == "h135" else ("bell407" if id == "bell407" else "robinson")
+	ped_draw.variant = id if id in ["h135", "bell407", "r66", "r22"] else "r22"
 	ped_vp = panel_quad(ped_w, ped_h, 1400.0, ped, ped_draw, 0.22, 0.45)
 	mk(rbox(ped_w + 0.036, ped_h + 0.036, 0.25, 0.018), panel_mat, 0, 0, -0.126, ped, false)
-	CockpitDetail.avionics_stack_3d(self, ped, ped_w, ped_h, ped_draw.variant)
+	CockpitDetail.avionics_stack_3d(self, ped, ped_w, ped_h, "robinson" if is_rob else ped_draw.variant)
 
 	# Center console box between seats with authentic Klixon circuit breaker matrix (silver collars + white amp rings!)
 	mk(rbox(ped_w + 0.02, 0.24, 0.56, 0.022), panel_mat, 0, -0.18, pz + 0.46, ck, false)
 	CockpitDetail.circuit_breaker_bank(self, ck, Vector3(0, -0.058, pz + 0.40), Vector3(-PI / 2, 0, 0), 6, 2, 0.036, 0.044, "CIRCUIT BREAKERS")
-	if is_rob:
-		CockpitDetail.pull_knob(self, ped, Vector3(-0.06, -0.115, 0.002), M.red_anod, false)
-		CockpitDetail.pull_knob(self, ped, Vector3( 0.06, -0.115, 0.002), M.knurl, false)
+	if id == "r22":
+		# Interactive Robinson R22 piston pedestal controls: Mixture, Carb Heat, Fuel Valve, Rotor Brake
+		mixK = CockpitDetail.pull_knob(self, ped, Vector3(-0.068, -0.095, 0.002), M.red_anod, false)
+		hit("mix", Vector3(0.058, 0.058, 0.06), -0.068, -0.095, 0.02, ped)
+		carbK = CockpitDetail.pull_knob(self, ped, Vector3(0.068, -0.095, 0.002), M.knurl, false)
+		hit("carb", Vector3(0.058, 0.058, 0.06), 0.068, -0.095, 0.02, ped)
+		var fv_base := grp(ped, -0.068, -0.155, 0.004)
+		mk(Gfx.cyl(0.013, 0.014, 0.008, 16), M.brushed, 0, 0, 0.004, fv_base, false).rotation.x = PI / 2
+		fuelL = grp(fv_base, 0, 0, 0.008)
+		mk(Gfx.cyl(0.0065, 0.0065, 0.013, 12), M.chrome, 0, 0, 0.004, fuelL, false).rotation.x = PI / 2
+		mk(rbox(0.015, 0.048, 0.013, 0.004), M.red_anod, 0, 0.016, 0.008, fuelL, false)
+		hit("fuelV", Vector3(0.058, 0.058, 0.045), 0, 0, 0.012, fv_base)
+		rbL = CockpitDetail.pull_knob(self, ped, Vector3(0.068, -0.155, 0.002), M.red_anod, true)
+		hit("rbrake", Vector3(0.058, 0.058, 0.06), 0.068, -0.155, 0.02, ped)
 
 # ------------------------------------------------------------------ Military Armored Side Consoles, Power Levers, Jettison & Cockpit Tub
-func _build_military_consoles_and_tub(id: String, ck: Node3D, pw: float, pz: float, panel_mat: Material, coam_mat: Material, is_sov: bool, is_nvg: bool) -> void:
+func _build_military_consoles_and_tub(id: String, ck: Node3D, pw: float, pz: float, panel_mat: Material, panel_col: Color, coam_mat: Material, is_sov: bool, is_nvg: bool) -> void:
 	var tub_w := 0.78 if id == "ah1" else 0.94
 	var side_x := tub_w * 0.42
 	var cons_style := "soviet" if is_sov else ("nvg" if is_nvg else "civil")
+	var has_wheels := false
+	for cp in sim.CPTS:
+		if cp.t == "w":
+			has_wheels = true
+			break
 
 	# Diamond treadplate / armored cockpit floor + sealed front footwell bulkhead
 	mk(Gfx.box(tub_w, 0.04, 1.38), M.tread if is_sov else coam_mat, 0, -0.32, pz + 0.46, ck, false)
@@ -656,8 +752,30 @@ func _build_military_consoles_and_tub(id: String, ck: Node3D, pw: float, pz: flo
 		cons.rotation.z = sd * 0.16
 		mk(rbox(0.21, 0.24, 0.94, 0.016), panel_mat, 0, -0.06, 0, cons, false)
 		mk(rbox(0.22, 0.016, 0.92, 0.006), coam_mat, 0, 0.062, 0, cons, false)
-		var skip_front: bool = (id == "ah64" and float(sd) < 0.0)
-		CockpitDetail.populate_side_console(self, cons, 0.20, 0.88, 0.070, cons_style, float(sd), skip_front)
+		var skip_bays := 2 if float(sd) > 0.0 else (1 if id == "ah64" else 0)
+		CockpitDetail.populate_side_console(self, cons, 0.20, 0.88, 0.070, cons_style, float(sd), skip_bays)
+		if float(sd) > 0.0:
+			# Interactive Right Console Electrical, Beacon/Lights & Brakes switchboard (front half of starboard console)
+			var rc := grp(cons, 0.0, 0.074, -0.20)
+			rc.rotation.x = -PI / 2
+			var rc_defs: Array = [
+				["rbrake",  -0.045,  0.125, func(): return sim.S.rbrake, "R-BRK"],
+				["batt",    -0.045,  0.058, func(): return sim.S.batt,   "BATT"],
+				["mbeacon",  0.045,  0.058, func(): return sim.S.beacon, "BCN"],
+				["mgenL",   -0.045, -0.010, func(): return sim.S.genL,   "GEN 1"],
+				["mgenR",    0.045, -0.010, func(): return sim.S.genR,   "GEN 2"],
+				["nav",     -0.045, -0.078, func(): return sim.S.nav,    "NAV"],
+				["ldg",      0.045, -0.078, func(): return sim.S.ldg,    "LDG"],
+			]
+			if has_wheels:
+				rc_defs.append(["mpbrake", 0.045, 0.125, func(): return sim.S.pbrake, "P-BRK"])
+				rc_defs.append(["dome",   -0.045, -0.145, func(): return sim.S.dome,   "DOME"])
+				rc_defs.append(["mabort",  0.045, -0.145, func(): return false,        "ABORT"])
+			else:
+				rc_defs.append(["mabort",  0.045,  0.125, func(): return false,        "ABORT"])
+				rc_defs.append(["dome",    0.000, -0.145, func(): return sim.S.dome,   "DOME"])
+			var rc_txt := Color("f0f6f6") if is_sov else (Color("ccf0d8") if is_nvg else Color("eef2f6"))
+			_build_sub_switch_panel(rc, 0.185, 0.39, "ELEC · LTS · BRK", panel_col, rc_txt, rc_defs, is_nvg, 0.84)
 
 	# Yellow/black striped Emergency Canopy Jettison handle on starboard sill!
 	CockpitDetail.emergency_handle(self, ck, Vector3(tub_w * 0.44, 0.15, pz + 0.22), Vector3(0, -PI * 0.5, 0))
@@ -719,18 +837,33 @@ func animate(dt: float, t: float) -> void:
 		var base_z := -0.62
 		peds[0].position.z = base_z + C.ped * 0.06
 		peds[1].position.z = base_z - C.ped * 0.06
+	if keyB: keyB.rotation.z = -(S.key - 2) * 0.5
+	if mixK: mixK.position.z = 0.014 if S.mix else 0.044
+	if carbK: carbK.position.z = 0.014 + S.carb * 0.032
+	if fuelL: fuelL.rotation.z = 0.0 if S.fuelV else -PI / 2
+	if rbL: rbL.position.z = 0.034 if S.rbrake else 0.012
 	var el: bool = S.elec
 	for sw in sw_nodes:
-		var on: bool = bool(sw[1].call())
-		sw[0].rotation.x = -0.58 if on else 0.58
-		if sw.size() > 2 and sw[2] != null:
-			(sw[2] as StandardMaterial3D).emission_energy_multiplier = 2.2 if (on and (el or S.batt)) else 0.08
+		var val = sw[1].call()
+		var cid: String = str(sw[3]) if sw.size() > 3 else ""
+		if typeof(val) == TYPE_INT:
+			var iv: int = int(val)
+			sw[0].rotation.x = 0.58 - float(iv) * 0.58
+			if sw.size() > 2 and sw[2] != null:
+				var e_lv := 2.2 if iv >= 2 else (1.0 if iv == 1 else 0.08)
+				(sw[2] as StandardMaterial3D).emission_energy_multiplier = e_lv if (el or S.batt) else 0.08
+		else:
+			var on: bool = bool(val)
+			sw[0].rotation.x = -0.58 if on else 0.58
+			if sw.size() > 2 and sw[2] != null:
+				(sw[2] as StandardMaterial3D).emission_energy_multiplier = 2.2 if (on and (el or S.batt or cid == "batt")) else 0.08
 
 	# Exterior & Cockpit lights
 	var ldg_on: bool = el and S.ldg
 	for l in navL: l.visible = el and S.nav
 	var b_on: bool = S.get("beacon", false) or S.get("strobe", false)
-	for l in strobeL: l.visible = el and b_on and fmod(t * 1.15, 1.0) < 0.10
+	for i in strobeL.size():
+		strobeL[i].visible = el and b_on and fmod(t * 1.15 + float(i) * 0.5, 1.0) < 0.12
 	if ldg: ldg.light_energy = 32.0 if ldg_on else 0.0
 	if ldg_flood: ldg_flood.light_energy = 16.0 if ldg_on else 0.0
 	if taxi_omni: taxi_omni.light_energy = 3.6 if ldg_on else 0.0
@@ -749,7 +882,7 @@ func redraw_panels() -> void:
 		panel_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		pdraw.queue_redraw()
 	if ped_vp and ped_draw:
-		var on := 1 if sim.S.elec else 0
+		var on := 1 if ((sim.S.avion and sim.S.elec) if not sim.IS_TURBINE else sim.S.elec) else 0
 		if on != _ped_on:
 			_ped_on = on
 			ped_vp.render_target_update_mode = SubViewport.UPDATE_ONCE

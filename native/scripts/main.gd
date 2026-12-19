@@ -651,17 +651,20 @@ func _autopilot(dt: float) -> void:
 	if hold: return
 	match id:
 		"twist":
-			if sim.MI8: S.twist = clampf(S.twist + (1.0 if "RIGHT" in lab else -1.0) * .35 * dt, 0, 1)
+			if sim.MI8: S.twist = clampf(S.twist + (1.0 if ("RIGHT" in lab or "OPEN" in lab) else -1.0) * .35 * dt, 0, 1)
 			elif "crack" in lab: S.twist = .1
 			elif "50–60" in lab: S.twist = clampf(S.twist + (.58 - re) * .4 * dt, 0, 1)
 			elif "close" in lab: S.twist = clampf(S.twist - .35 * dt, 0, 1)
 			else: S.twist = clampf(S.twist + .35 * dt, 0, 1)
 		"key":
-			if L.k == "shut": click.call("key") if S.key > 0 and false else (null); S.key = 0 if S.key > 0 and _ap_t <= 0 else S.key
+			if L.k == "shut": S.key = 0 if S.key > 0 and _ap_t <= 0 else S.key
 			elif not S.running: S.key = 4
 			else: S.key = 3
-		"ann", "oilp", "cat":
+		"ann", "oilp":
 			if not sim.MI8 and S.clutch: S.twist = clampf(S.twist + (.6 - re) * .4 * dt, 0, 1)
+		"cat":
+			if not sim.MI8 and S.clutch: S.twist = clampf(S.twist + (.6 - re) * .4 * dt, 0, 1)
+			if not st[i][2].call() and _ap_t <= 0: use_control("carb", false); _ap_t = 2.0
 		"coll":
 			C.coll = clampf(C.coll - .3 * dt, 0, 1)
 		"rbrake":
@@ -672,31 +675,35 @@ func _autopilot(dt: float) -> void:
 		"mstart":
 			if not S.eng[S.sel].start and not S.eng[S.sel].running: click.call(id)
 		"mcondL":
-			if "AUTO" in lab:
+			if "AUTO" in lab or "FLIGHT" in lab:
 				if S.cond[0] < 2: click.call("mcondL")
-				elif S.cond[1] < 2: click.call("mcondR")
+				elif sim.N_ENG > 1 and S.cond[1] < 2: click.call("mcondR")
 			elif "IDLE" in lab and L.k == "shut":
-				if S.cond[0] > 1: use_control("mcondL", true); use_control("mcondR", true)
-			elif "STOP" in lab:
-				if S.cond[0] > 0 and _ap_t <= 0: use_control("mcondL", true); use_control("mcondR", true); _ap_t = .6
+				if S.cond[0] > 1: use_control("mcondL", true)
+				if sim.N_ENG > 1 and S.cond[1] > 1: use_control("mcondR", true)
+			elif "STOP" in lab or "CUT-OFF" in lab:
+				if _ap_t <= 0:
+					if S.cond[0] > 0: use_control("mcondL", true)
+					if sim.N_ENG > 1 and S.cond[1] > 0: use_control("mcondR", true)
+					_ap_t = .6
 			else: click.call("mcondL")
 		"mfcL":
 			if _ap_t <= 0:
 				var want = L.k == "start"
 				if S.fcock[0] != want: use_control("mfcL", false)
-				if S.fcock[1] != want: use_control("mfcR", false)
+				if sim.N_ENG > 1 and S.fcock[1] != want: use_control("mfcR", false)
 				_ap_t = .6
 		"mgenL":
 			if _ap_t <= 0:
 				var want = L.k == "start"
 				if S.genL != want: use_control("mgenL", false)
-				if S.genR != want: use_control("mgenR", false)
+				if sim.N_ENG > 1 and S.genR != want: use_control("mgenR", false)
 				_ap_t = .6
 		"msvc":
 			if L.k == "start": click.call(id) if not S.svc else null
 			elif _ap_t <= 0:
 				if S.svc: use_control("msvc", false)
-				if S.pL or S.pR: use_control("mpL", false)
+				if sim.N_ENG > 1 and (S.pL or S.pR): use_control("mpL", false)
 				_ap_t = .6
 		"mhyd":
 			if not st[i][2].call() and (S.hyd != (L.k == "start")): click.call(id)

@@ -78,9 +78,14 @@ func reset() -> void:
 		twist = 0.0, running = false, fuelM = 24.0, fuelA = 14.0, oilT = 59.0, oilP = 0.0, cht = 59.0, ice = 0.0, batQ = 1.0, gi = 0.0, thr = 0.0, frac = 0.0, carbT = 15.0, amps = 0.0,
 		starter = false, cm = false, elec = false, low = false, hb = 1.0, sas = false, vsi = 0.0, map = 0.0, hobbs = 1234.5})
 	if MI8:
+		var has_wheels := false
+		for cp in CPTS:
+			if cp.t == "w":
+				has_wheels = true
+				break
 		S.merge({eng = [{ng = 0.0, running = false, start = false, st = 0.0, egt = 15.0, oil = 0.0, p = 0.0}, {ng = 0.0, running = false, start = false, st = 0.0, egt = 15.0, oil = 0.0, p = 0.0}],
 			apu = {n = 0.0, on = false, start = false, egt = 15.0, air = 0.0}, cond = [0, 0], fcock = [false, false],
-			svc = false, pL = false, pR = false, genL = false, genR = false, hyd = false, sel = 0, pbrake = true, beacon = false, fuel = 1800.0, hydP = 0.0, hydB = 0.0, mgbP = 0.0, mgbT = 15.0, volts = 0.0, apuReq = false}, true)
+			svc = false, pL = false, pR = false, genL = false, genR = false, hyd = false, sel = 0, pbrake = has_wheels, beacon = false, fuel = 1800.0, hydP = 0.0, hydB = 0.0, mgbP = 0.0, mgbT = 15.0, volts = 0.0, apuReq = false}, true)
 	C.merge({cx = 0.0, cy = 0.0, tx = 0.0, ty = 0.0, coll = 0.0, ped = 0.0}, true)
 	for c in CPTS: c.anc = null
 
