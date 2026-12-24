@@ -286,8 +286,10 @@ func step(dt: float) -> void:
 		le += (KAP * maxf(ct, 0) / (2 * maxf(Vector2(mu, lm).length(), .015)) - le) * .5
 	li += (le - li) * minf(1, dt * 4 * maxf(Om, 1) * maxf(Vector2(mu, lc + li).length(), .02) / .85)
 	var CT := SIG * CLA / 2 * (th * (1.0 / 3 + mu2 / 2) - (lc + li) / 2); lam = lc + li
+	var eng_alive: bool = (S.eng[0].running or (N_ENG > 1 and S.eng[1].running)) if MI8 else (S.running and S.clutchE >= 0.5)
+	var autorot: bool = (fail.eng_out or not eng_alive) and r > 0.35
 	var lh := sqrt(maxf(CT, 1e-4) / 2); var dsc := -lc / lh
-	vrs = maxf(0, 1 - absf(dsc - .95) / .6) * (1 - mu / .08) if (r > .5 and mu < .08) else 0.0
+	vrs = maxf(0, 1 - absf(dsc - .95) / .6) * (1 - mu / .08) if (r > .5 and mu < .08 and not autorot) else 0.0
 	var vrs_bias := float(fail.get("vrs_bias", 0.0))
 	var excess_coll := maxf(0.0, C.coll - 0.58)
 	var vrs_trap := vrs_bias > 0.0 and r > 0.5 and mu < 0.065 and vb.y < -1.0
@@ -300,7 +302,8 @@ func step(dt: float) -> void:
 	var vrs_loss := 0.4 * vrs
 	if vrs_trap:
 		vrs_loss = clampf(0.45 * vrs + excess_coll * 1.15 * vrs, 0.0, 0.72)
-	T = CT * (1 - vrs_loss) * ge * U.sstep(PHY.ST[0], PHY.ST[1], r) * rho * AR * Om * Om * R * R
+	var stall_k: float = U.sstep(0.45, 0.72, r) if autorot else U.sstep(PHY.ST[0], PHY.ST[1], r)
+	T = CT * (1 - vrs_loss) * ge * stall_k * rho * AR * Om * Om * R * R
 	if vrs_trap and C.coll > 0.60:
 		var mu_fade := 1.0 - minf(1.0, mu / 0.065)
 		var trap_cap := effective_mass() * 9.81 * clampf(0.86 - 0.35 * excess_coll, 0.48, 0.86)
@@ -424,9 +427,9 @@ func step(dt: float) -> void:
 	w.x += m.x / Ix * dt; w.y += m.y / Iy * dt; w.z += m.z / Iz * dt
 	q = (q * Quaternion(w.x * dt / 2, w.y * dt / 2, w.z * dt / 2, 1)).normalized()
 	if MI8:
-		S.low = S.elec and r < .88 and (S.eng[0].running or S.eng[1].running)
+		S.low = S.elec and r < .88 and (S.eng[0].running or S.eng[1].running or (not touch and r > .25))
 	else:
-		S.low = S.elec and r < .97 and C.coll > .03
+		S.low = S.elec and r < .97 and (C.coll > .03 or (fail.eng_out and not touch and r > .25))
 
 # Lycoming O-540, belt clutch, sprag clutch, governor, carb ice, electrics
 func r44_drive(dt: float, Ql0: float, dr: float) -> void:
@@ -528,7 +531,9 @@ func mi8_drive(dt: float, Ql: float, r: float) -> float:
 		S.fuel = maxf(0, S.fuel - (nrun * 40 + P * 2.5e-4) / 3600 * dt)
 	var max_q := (P_ENG * float(N_ENG)) / maxf(Om0 * 0.5, 1.0) * 1.15
 	var Qe := minf(P / maxf(Om, .25 * Om0), maxf(max_q, 2.4e5 if AIR == "mi8" else max_q))
-	var Qb := (IR * 0.023 + (IR * 2.3 if S.rbrake else 0.0)) if Om > .01 else 0.0
+	var freewheel: bool = (fail.eng_out or (not E0.running and (N_ENG < 2 or not E1.running))) and not touch
+	var drag_k := 0.005 if freewheel else 0.023
+	var Qb := (IR * drag_k + (IR * 2.3 if S.rbrake else 0.0)) if Om > .01 else 0.0
 	Om = maxf(0, Om + (Qe - Ql - Qb) / IR * dt)
 	We = Om
 	S.hydP = _ap(S.hydP, 65 * U.sstep(.2, .55, r), 2, dt) if S.hyd else _ap(S.hydP, 0, 1, dt)

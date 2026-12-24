@@ -193,6 +193,67 @@ func _test_emergency_drills() -> void:
 		"drill_engine completes on safe autorotation touchdown (grade %s)" % str(sum1.get("grade", "")))
 	mm1.free()
 
+	# 1b. Full non-teleported autorotation descent, flare, and cushion landing (R44 & Mi-8)
+	var dt := 1.0 / 240.0
+	for air_id in ["r44", "mi8"]:
+		var sf := Sim.new(air_id)
+		var mmf := MissionManager.new()
+		var sumf: Dictionary = {}
+		mmf.mission_completed.connect(func(sum): sumf.merge(sum, true))
+		mmf.start("drill_engine", sf)
+		var has_w: bool = sf.S.has("pbrake")
+		var max_vrs_auto := 0.0
+		var max_nr_auto := 0.0
+		var saw_low_rpm_warn := false
+		for _step_i in 240 * 40:
+			var e := Sim.euler_yxz(sf.q)
+			var h_spd := Vector2(sf.v.x, sf.v.z).length()
+			var tgt_c: float = float(sf.C.coll)
+			if not mmf.failure_triggered:
+				sf.C.cy = clampf(e.x * 3.0, -0.8, 0.8)
+				sf.C.cx = clampf(e.z * 3.0, -0.8, 0.8)
+			elif sf.touch:
+				tgt_c = 0.0
+				sf.C.cy = clampf(e.x * 4.0, -0.8, 0.8)
+				sf.C.cx = clampf(e.z * 4.0, -0.8, 0.8)
+			elif sf.agl > 48.0:
+				tgt_c = 0.0
+				var tp := -clampf((27.0 - h_spd) * 0.03, -0.15, 0.22)
+				sf.C.cy = clampf((e.x - tp) * 4.0, -1.0, 1.0)
+				sf.C.cx = clampf(e.z * 3.0, -0.8, 0.8)
+			elif sf.agl > 11.0:
+				tgt_c = 0.0
+				var tp := 0.36 if h_spd > (10.0 if has_w else 5.0) else 0.02
+				sf.C.cy = clampf((e.x - tp) * 5.0, -1.0, 1.0)
+				sf.C.cx = clampf(e.z * 3.0, -0.8, 0.8)
+			else:
+				sf.C.cy = clampf(e.x * 6.0, -1.0, 1.0)
+				sf.C.cx = clampf(e.z * 4.0, -0.8, 0.8)
+				tgt_c = clampf(0.42 + (-sf.v.y - 1.0) * 0.16, 0.25, 1.0)
+			sf.C.coll = move_toward(sf.C.coll, tgt_c, 0.70 * dt)
+			sf.step(dt)
+			mmf.step(dt, sf)
+			if mmf.failure_triggered:
+				max_vrs_auto = maxf(max_vrs_auto, sf.vrs)
+				max_nr_auto = maxf(max_nr_auto, sf.Om / sf.Om0 * 100.0)
+			if mmf.finished or sf.is_crashed:
+				break
+		# Also verify turbine low-RPM warning fires when engine-out airborne and Nr < 88%
+		if air_id == "mi8":
+			var sl := Sim.new("mi8")
+			sl.quick()
+			sl.p.y += 80.0
+			sl.fail.eng_out = true
+			sl.Om = sl.Om0 * 0.80
+			sl.step(dt)
+			saw_low_rpm_warn = bool(sl.S.low)
+			chk(saw_low_rpm_warn, "Mi-8 S.low low-RPM warning fires during airborne engine-out at 80% Nr")
+		chk(max_vrs_auto == 0.0 and max_nr_auto >= 104.0,
+			"%s full autorotation sustains Nr (max %.1f%%) with zero false VRS (%.2f)" % [air_id, max_nr_auto, max_vrs_auto])
+		chk(mmf.finished and not mmf.failed and not sf.is_crashed and not sumf.is_empty(),
+			"%s full non-teleported autorotation lands safely at 0.70/s keyboard rate (grade %s, %.1f%%)" % [air_id, str(sumf.get("grade", "")), float(sumf.get("score", 0.0))])
+		mmf.free()
+
 	# 2. Tail-Rotor Failure
 	var mm2 := MissionManager.new()
 	var s2 := Sim.new("r44")

@@ -829,12 +829,13 @@ func input_step(dt: float) -> void:
 		tx += dz.call(Input.get_joy_axis(j, JOY_AXIS_RIGHT_X)); ty += -dz.call(Input.get_joy_axis(j, JOY_AXIS_RIGHT_Y))
 		var lx := Input.get_joy_axis(j, JOY_AXIS_LEFT_X)
 		if absf(lx) > .08: C.ped = clampf(lx, -1, 1)
-		C.coll = clampf(C.coll - dz.call(Input.get_joy_axis(j, JOY_AXIS_LEFT_Y)) * .4 * dt, 0, 1)
+		C.coll = clampf(C.coll - dz.call(Input.get_joy_axis(j, JOY_AXIS_LEFT_Y)) * .65 * dt, 0, 1)
 	var rt := minf(1, dt * 6)   # the stick follows the mouse with a little weight
 	C.cx += (clampf(tx, -1, 1) - C.cx) * rt; C.cy += (clampf(ty, -1, 1) - C.cy) * rt
 	var K := func(k: int) -> float: return 1.0 if Input.is_physical_key_pressed(k) else 0.0
 	if not ui.typing():
-		C.coll = clampf(C.coll + (maxf(K.call(KEY_W), K.call(KEY_PAGEUP)) - maxf(K.call(KEY_S), K.call(KEY_PAGEDOWN))) * .3 * dt, 0, 1)
+		var coll_rate := 1.2 if Input.is_physical_key_pressed(KEY_SHIFT) else 0.70
+		C.coll = clampf(C.coll + (maxf(K.call(KEY_W), K.call(KEY_PAGEUP)) - maxf(K.call(KEY_S), K.call(KEY_PAGEDOWN))) * coll_rate * dt, 0, 1)
 		var pk: float = K.call(KEY_D) - K.call(KEY_A)
 		if pk != 0: C.ped = clampf(C.ped + pk * 1.2 * dt, -1, 1)
 		elif Input.get_connected_joypads().size() == 0 or absf(Input.get_joy_axis(Input.get_connected_joypads()[0], JOY_AXIS_LEFT_X)) <= .08:

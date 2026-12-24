@@ -573,9 +573,12 @@ func _step_drill_engine(dt: float, sim: Sim) -> void:
 			return
 
 	var nr_pct := (sim.Om / maxf(sim.Om0, 1e-4)) * 100.0
-	_min_nr_pct = minf(_min_nr_pct, nr_pct)
+	if not sim.touch and sim.agl > 6.0:
+		_min_nr_pct = minf(_min_nr_pct, nr_pct)
 	var ias_kt := _ias_kt(sim)
 	var h_spd := Vector2(sim.v.x, sim.v.z).length()
+	var has_wheels: bool = sim.S.has("pbrake")
+	var safe_h_spd := 16.0 if has_wheels else 8.5
 
 	if not sim.touch:
 		_record_approach_window(sim, 0.5)
@@ -583,18 +586,22 @@ func _step_drill_engine(dt: float, sim: Sim) -> void:
 		_had_contact = true
 		_contact_vs = maxf(_peak_window_vs(), absf(minf(0.0, sim.v.y)))
 		_contact_tilt_deg = _tilt_deg(sim)
+	if sim.touch and has_wheels and sim.C.coll < 0.18:
+		sim.S.pbrake = true
 
 	var cue := ""
 	var sev := "info"
-	if sim.touch and h_spd < 4.5:
+	if sim.touch and h_spd < safe_h_spd:
 		_settled_t += dt
-		cue = "Touchdown — hold level and brake (%.1f / 0.5 s)" % minf(0.5, _settled_t)
+		cue = "Touchdown — keep collective down & hold level (%.1f / 0.5 s)" % minf(0.5, _settled_t)
 		sev = "green"
 		if _settled_t >= 0.5:
 			var vs := _contact_vs if _contact_vs > 0.0 else absf(minf(0.0, sim.v.y))
+			var tracked_nr := _min_nr_pct if _min_nr_pct < 500.0 else nr_pct
 			var vs_sc := clampf(100.0 * (1.0 - maxf(0.0, vs - 0.8) / 3.2), 0.0, 100.0)
-			var nr_sc := clampf(100.0 - maxf(0.0, 90.0 - _min_nr_pct) * 4.0, 0.0, 100.0)
-			var spd_sc := clampf(100.0 * (1.0 - maxf(0.0, h_spd - 1.5) / 3.5), 0.0, 100.0)
+			var nr_sc := clampf(100.0 - maxf(0.0, 88.0 - tracked_nr) * 4.0, 0.0, 100.0)
+			var spd_free := 8.0 if has_wheels else 3.0
+			var spd_sc := clampf(100.0 * (1.0 - maxf(0.0, h_spd - spd_free) / 8.0), 0.0, 100.0)
 			var tilt_sc := clampf(100.0 - _contact_tilt_deg * 3.5, 0.0, 100.0)
 			var score := 0.35 * vs_sc + 0.30 * nr_sc + 0.20 * spd_sc + 0.15 * tilt_sc
 			var summary := {
@@ -606,7 +613,7 @@ func _step_drill_engine(dt: float, sim: Sim) -> void:
 				grade = grade_from_score(score),
 				elapsed_s = elapsed_t,
 				touchdown_vs_mps = vs,
-				min_nr_pct = _min_nr_pct,
+				min_nr_pct = tracked_nr,
 				touchdown_speed_mps = h_spd,
 				contact_tilt_deg = _contact_tilt_deg,
 			}
@@ -614,29 +621,35 @@ func _step_drill_engine(dt: float, sim: Sim) -> void:
 			return
 	else:
 		_settled_t = 0.0
-		if sim.agl <= 9.0:
-			cue = "CUSHION! Pull collective smoothly to arrest sink before contact"
+		var disc_load := sim.effective_mass() / maxf(sim.AR, 1.0)
+		var flare_agl := clampf(34.0 + (disc_load - 15.0) * 0.55, 34.0, 58.0)
+		var cush_agl := clampf(11.0 + (disc_load - 15.0) * 0.18, 11.0, 20.0)
+		if sim.touch:
+			cue = "TOUCHDOWN! Collective FULL DOWN — hold level and brake (%.0f kt)" % (h_spd * 1.94384)
 			sev = "amber"
-		elif sim.agl <= 28.0:
-			cue = "FLARE! Pitch nose up gently to bleed airspeed & preserve Nr"
+		elif sim.agl <= cush_agl:
+			cue = "LEVEL & CUSHION! Pull collective (W / Shift+W) to arrest sink"
+			sev = "amber"
+		elif sim.agl <= flare_agl:
+			cue = "FLARE! Pitch nose up 15–20° to bleed speed & build Nr"
 			sev = "amber"
 		elif sim.C.coll > 0.35:
-			cue = "ENGINE OUT — LOWER COLLECTIVE immediately to enter autorotation!"
+			cue = "ENGINE OUT — LOWER COLLECTIVE (S / Shift+S) immediately!"
 			sev = "red"
 		elif nr_pct < 88.0:
-			cue = "LOW Nr (%.0f%%) — lower collective / aft cyclic to keep 90–105%% Nr" % nr_pct
+			cue = "LOW Nr (%.0f%%) — lower collective / aft cyclic to keep 90–120%% Nr" % nr_pct
 			sev = "red"
-		elif nr_pct > 107.0:
-			cue = "HIGH Nr (%.0f%%) — raise collective slightly (target 90–105%%)" % nr_pct
+		elif nr_pct > 128.0:
+			cue = "HIGH Nr (%.0f%%) — raise collective slightly (target 90–120%%)" % nr_pct
 			sev = "amber"
-		elif ias_kt < 50.0:
+		elif ias_kt < 48.0:
 			cue = "AIRSPEED LOW (%.0f kt) — cyclic forward toward 55–65 kt glide" % ias_kt
 			sev = "amber"
-		elif ias_kt > 72.0:
+		elif ias_kt > 75.0:
 			cue = "AIRSPEED HIGH (%.0f kt) — cyclic aft toward 55–65 kt glide" % ias_kt
 			sev = "amber"
 		else:
-			cue = "AUTOROTATION OK — %.0f%% Nr · %.0f kt · flare at 25 m" % [nr_pct, ias_kt]
+			cue = "AUTOROTATION OK — %.0f%% Nr · %.0f kt · flare at %.0f m" % [nr_pct, ias_kt, flare_agl]
 			sev = "green"
 
 	_last_state = _build_state(sim, cue, sev)
