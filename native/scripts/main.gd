@@ -17,6 +17,22 @@ const AIBridge = preload("res://scripts/ai_bridge.gd")
 var ui: UI
 var audio: SimAudio
 var ai_bridge: AIBridge
+var recorder: FlightRecorder
+var mission_mgr: MissionManager
+var mission_vis: MissionVisuals
+var ribbon: FlightRibbon
+var pending_mission_id := ""
+var replay_active := false
+var replay_playing := false
+var replay_speed := 1.0
+var replay_time := 0.0
+var replay_cam_mode := 0
+var _live_snapshot: Dictionary = {}
+var _flyby_pos := Vector3.ZERO
+var _was_airborne := false
+var _landed_settled_t := 0.0
+var _debrief_shown := false
+var _last_debrief: Dictionary = {}
 var CTRL: Dictionary
 var LES: Dictionary
 var L := {k = "start", done = []}
@@ -90,11 +106,22 @@ func _build_scene(a: String, preview: bool, start_running := false) -> void:
 	started = true; cam_mode = 0
 	audio = SimAudio.new(); audio.sim = sim; add_child(audio)
 	ai_bridge = AIBridge.new(); add_child(ai_bridge); ai_bridge.setup(self, sim, int(AUTO.get("ai-port", "5555")))
+	recorder = FlightRecorder.new()
+	mission_mgr = MissionManager.new(); add_child(mission_mgr)
+	mission_mgr.mission_completed.connect(_on_mission_completed)
+	mission_mgr.mission_failed.connect(_on_mission_failed)
+	mission_vis = MissionVisuals.new(); add_child(mission_vis)
+	ribbon = FlightRibbon.new(); add_child(ribbon); ribbon.clear_ribbon()
 	if start_running and settings.lesson == "start":
 		settings.lesson = "free"
 	ui.build_game(sp.id)
 	reset()
-	if start_running: quick()
+	if start_running or pending_mission_id != "":
+		quick()
+	if pending_mission_id != "":
+		var mid := pending_mission_id
+		pending_mission_id = ""
+		start_mission(mid)
 	if AUTO.size(): _auto()
 
 func preview_aircraft(a: String) -> void:
@@ -390,8 +417,12 @@ func tod_update(dt: float, t: float) -> void:
 		s.direction = Vector3(sim.wind.x * .3, 1, sim.wind.z * .3).normalized()
 	if ui and ui.has_method("tod_ui"): ui.tod_ui(TOD.h)
 
-# ------------------------------------------------------------------ lessons
+# ------------------------------------------------------------------ lessons & missions
 func set_lesson(k: String) -> void:
+	if replay_active:
+		exit_replay()
+	if k != "free" and mission_mgr and mission_mgr.active:
+		abort_mission()
 	settings.lesson = k
 	L = {k = k, done = []}
 	for s in LES[k]: L.done.append(false)
@@ -414,12 +445,249 @@ func lesson_tick(t: float) -> void:
 	heli.highlight(st[i][0], t)
 
 func reset() -> void:
+	if replay_active:
+		exit_replay()
+	if mission_mgr and mission_mgr.active:
+		abort_mission()
+	_was_airborne = false; _landed_settled_t = 0.0; _debrief_shown = false; _last_debrief.clear()
+	if ribbon:
+		ribbon.clear_ribbon()
+	if ui and ui.has_method("hide_debrief_card"):
+		ui.hide_debrief_card()
 	sim.reset(); ui.hide_msg(); set_lesson(L.k if L.k else settings.lesson)
+	if recorder:
+		recorder.clear()
+		recorder.record_immediate(sim)
 
 func quick() -> void:
+	if replay_active:
+		exit_replay()
+	if mission_mgr and mission_mgr.active:
+		abort_mission()
+	_was_airborne = false; _landed_settled_t = 0.0; _debrief_shown = false; _last_debrief.clear()
+	if ribbon:
+		ribbon.clear_ribbon()
+	if ui and ui.has_method("hide_debrief_card"):
+		ui.hide_debrief_card()
 	sim.quick()
 	ui.hide_msg()
 	set_lesson("free" if (L.k == "start" or L.k == "") else L.k)
+	if recorder:
+		recorder.clear()
+		recorder.record_immediate(sim)
+
+func start_mission(id: String) -> bool:
+	if not started or not sim or not mission_mgr:
+		return false
+	if replay_active:
+		exit_replay()
+	paused = false
+	if id == "" or id == "free":
+		abort_mission()
+		return false
+	L.k = "free"
+	settings.lesson = "free"
+	if ui:
+		ui.sync_lesson("free")
+		ui.render_steps(LES["free"], L.done)
+		ui.hide_msg()
+		if ui.has_method("hide_debrief_card"):
+			ui.hide_debrief_card()
+	if ribbon:
+		ribbon.clear_ribbon()
+	if recorder:
+		recorder.clear()
+	_was_airborne = false
+	_landed_settled_t = 0.0
+	_debrief_shown = false
+	_last_debrief.clear()
+	var ok := mission_mgr.start(id, sim)
+	if ok:
+		_was_airborne = sim.agl > 1.5
+		if recorder:
+			recorder.record_immediate(sim)
+		if mission_vis:
+			mission_vis.sync(sim, mission_mgr.get_state())
+		if ui:
+			if ui.has_method("sync_mission_ui"):
+				ui.sync_mission_ui(id)
+			if ui.has_method("update_mission_hud"):
+				ui.update_mission_hud(mission_mgr.get_state())
+	return ok
+
+func abort_mission() -> void:
+	if mission_mgr:
+		mission_mgr.abort(sim)
+	if mission_vis:
+		mission_vis.clear_visuals()
+	if ui:
+		if ui.has_method("sync_mission_ui"):
+			ui.sync_mission_ui("")
+		if ui.has_method("update_mission_hud"):
+			ui.update_mission_hud({active = false})
+
+func _resolve_debrief_pad(summary: Dictionary = {}) -> Dictionary:
+	if mission_mgr and mission_mgr.has_active_target_pad():
+		return {pos = mission_mgr.get_active_pad_pos(), name = mission_mgr.get_active_pad_name(), has_target = true}
+	var legs: Array = summary.get("legs", [])
+	if not legs.is_empty():
+		var last_leg: Dictionary = legs[legs.size() - 1]
+		var pid := str(last_leg.get("pad_id", ""))
+		if MissionManager.PADS.has(pid):
+			var pd: Dictionary = MissionManager.PADS[pid]
+			return {pos = pd.pos, name = pd.name, has_target = true}
+	if str(summary.get("mission_id", "")) == "hems_cargo":
+		var td: Dictionary = MissionManager.PADS["town"]
+		return {pos = td.pos, name = td.name, has_target = true}
+	var np := MissionManager.nearest_pad(sim.p)
+	return {pos = np.pos, name = np.name, has_target = false}
+
+func _trigger_touchdown_debrief(summary: Dictionary = {}, force := false) -> void:
+	if not sim or (_debrief_shown and not force):
+		return
+	_debrief_shown = true
+	if recorder:
+		recorder.record_immediate(sim)
+	var pad_info := _resolve_debrief_pad(summary)
+	var pad_pos: Vector3 = pad_info.pos
+	var pad_name: String = pad_info.name
+	var has_target: bool = bool(pad_info.has_target)
+	var stats := recorder.compute_approach_stats(pad_pos, pad_name) if recorder else {
+		touchdown_vs_mps = 0.0, pad_offset_m = 0.0, pad_name = pad_name,
+		rpm_min_pct = 0.0, rpm_max_pct = 0.0, bank_deg = 0.0, pitch_deg = 0.0, duration_s = 0.0
+	}
+	if ribbon and recorder:
+		ribbon.build_from_samples(recorder.get_approach_points(60.0), pad_pos, has_target)
+	var debrief := stats.duplicate(true)
+	debrief["mission_summary"] = summary.duplicate(true) if not summary.is_empty() else null
+	_last_debrief = debrief
+	if ui and ui.has_method("show_debrief_card"):
+		ui.show_debrief_card(debrief)
+
+func _on_mission_completed(summary: Dictionary) -> void:
+	if mission_vis and mission_mgr:
+		mission_vis.sync(sim, mission_mgr.get_state())
+	if ui and ui.has_method("update_mission_hud") and mission_mgr:
+		ui.update_mission_hud(mission_mgr.get_state())
+	_trigger_touchdown_debrief(summary, true)
+
+func _on_mission_failed(_reason: String, summary: Dictionary) -> void:
+	if mission_vis and mission_mgr:
+		mission_vis.sync(sim, mission_mgr.get_state())
+	if ui and ui.has_method("update_mission_hud") and mission_mgr:
+		ui.update_mission_hud(mission_mgr.get_state())
+	_trigger_touchdown_debrief(summary, true)
+
+func _set_heli_audio_muted(mute: bool) -> void:
+	var idx := AudioServer.get_bus_index("HeliOut")
+	if idx >= 0:
+		AudioServer.set_bus_mute(idx, mute)
+
+func enter_replay(start_at: float = -1.0) -> void:
+	if not started or not sim or not recorder or recorder.size() < 2:
+		return
+	if not replay_active:
+		_live_snapshot = sim.get_snapshot()
+		replay_active = true
+		replay_cam_mode = 0 if cam_mode == 0 else 1
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		drag = null
+	var t0 := recorder.start_time()
+	var t1 := recorder.end_time()
+	if start_at < 0.0:
+		replay_time = maxf(t0, t1 - 20.0)
+	else:
+		replay_time = clampf(start_at, t0, t1)
+	replay_playing = true
+	_flyby_pos = Vector3.ZERO
+	_set_heli_audio_muted(false)
+	sim.apply_replay_frame(recorder.sample_at_time(replay_time))
+	if heli:
+		heli.position = sim.p
+		heli.quaternion = sim.q
+	if replay_cam_mode == 3:
+		_anchor_flyby_cam()
+	if ui:
+		if ui.has_method("hide_debrief_card"):
+			ui.hide_debrief_card()
+		if ui.has_method("set_replay_mode"):
+			ui.set_replay_mode(true)
+		if ui.has_method("update_replay_ui"):
+			ui.update_replay_ui(replay_time, t0, t1, replay_playing, replay_speed, replay_cam_mode)
+
+func exit_replay() -> void:
+	if not replay_active:
+		return
+	replay_active = false
+	replay_playing = false
+	_set_heli_audio_muted(false)
+	if sim and not _live_snapshot.is_empty():
+		sim.restore_snapshot(_live_snapshot)
+	_live_snapshot.clear()
+	_flyby_pos = Vector3.ZERO
+	if heli and sim:
+		heli.position = sim.p
+		heli.quaternion = sim.q
+		heli.redraw_panels()
+	if ui and ui.has_method("set_replay_mode"):
+		ui.set_replay_mode(false)
+
+func set_replay_playing(playing: bool) -> void:
+	replay_playing = playing
+	if replay_playing and recorder and recorder.size() > 0 and replay_time >= recorder.end_time() - 1e-4:
+		replay_time = recorder.start_time()
+	_set_heli_audio_muted(not replay_playing)
+
+func set_replay_speed(spd: float) -> void:
+	replay_speed = clampf(spd, 0.1, 4.0)
+
+func scrub_replay(t: float) -> void:
+	if not recorder or recorder.size() == 0:
+		return
+	replay_time = clampf(t, recorder.start_time(), recorder.end_time())
+	if sim:
+		sim.apply_replay_frame(recorder.sample_at_time(replay_time))
+		if heli:
+			heli.position = sim.p
+			heli.quaternion = sim.q
+
+func set_replay_cam(mode: int) -> void:
+	replay_cam_mode = ((mode % 4) + 4) % 4
+	if replay_cam_mode == 3:
+		_anchor_flyby_cam()
+	if ui and ui.has_method("update_replay_ui") and recorder:
+		ui.update_replay_ui(replay_time, recorder.start_time(), recorder.end_time(), replay_playing, replay_speed, replay_cam_mode)
+
+func toggle_ribbon() -> void:
+	if not ribbon:
+		return
+	if ribbon.visible:
+		ribbon.visible = false
+	else:
+		if ribbon.mesh == null and recorder and recorder.size() >= 2 and sim:
+			var pad_info := _resolve_debrief_pad()
+			ribbon.build_from_samples(recorder.get_approach_points(60.0), pad_info.pos, bool(pad_info.has_target))
+		elif ribbon.mesh != null:
+			ribbon.visible = true
+
+func _safe_look_at(target: Vector3) -> void:
+	if cam.position.distance_squared_to(target) <= 1e-4:
+		return
+	var dir := (target - cam.position).normalized()
+	var up := Vector3.FORWARD if absf(dir.dot(Vector3.UP)) > 0.998 else Vector3.UP
+	cam.look_at(target, up)
+
+func _anchor_flyby_cam() -> void:
+	if not sim:
+		return
+	var dir_h := Vector3(sim.v.x, 0.0, sim.v.z)
+	if dir_h.length_squared() < 1.0:
+		dir_h = sim.q * Vector3(0.0, 0.0, -1.0)
+		dir_h.y = 0.0
+	dir_h = dir_h.normalized() if dir_h.length_squared() > 1e-6 else Vector3.FORWARD
+	var right_h := Vector3(-dir_h.z, 0.0, dir_h.x)
+	_flyby_pos = sim.p + dir_h * 60.0 + right_h * 20.0 + Vector3(0.0, 5.5, 0.0)
+	_flyby_pos.y = maxf(_flyby_pos.y, U.ground_h(_flyby_pos.x, _flyby_pos.z) + 2.0)
 
 func use_control(id: String, back: bool) -> void:
 	if id == "" or not CTRL.has(id): return
@@ -442,6 +710,36 @@ func is_alt() -> bool: return Input.is_key_pressed(KEY_ALT)
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not started: return
+	if replay_active:
+		if e is InputEventKey and e.pressed and not e.echo:
+			match e.keycode:
+				KEY_C: set_replay_cam((replay_cam_mode + 1) % 4)
+				KEY_V: set_replay_cam(0 if replay_cam_mode != 0 else 1)
+				KEY_SPACE, KEY_P: set_replay_playing(not replay_playing)
+				KEY_LEFT: scrub_replay(replay_time - 2.0)
+				KEY_RIGHT: scrub_replay(replay_time + 2.0)
+				KEY_Z: look = FWD.duplicate(); fov = 68.0
+				KEY_H: ui.toggle_panels()
+				KEY_ESCAPE: exit_replay()
+				KEY_BACKSPACE: exit_replay(); reset()
+				KEY_F11:
+					var w := get_window(); w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+		if e is InputEventMouseButton:
+			if e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
+				drag = e.position
+			elif not e.pressed:
+				drag = null
+			if e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP:
+				if replay_cam_mode == 0: fov = clampf(fov - 3, 25, 90)
+				else: orb.d = clampf(orb.d * .9, 5, 120)
+			if e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				if replay_cam_mode == 0: fov = clampf(fov + 3, 25, 90)
+				else: orb.d = clampf(orb.d * 1.1, 5, 120)
+		if e is InputEventMouseMotion and drag != null:
+			var dx: float = e.relative.x * .004; var dy: float = e.relative.y * .004
+			if replay_cam_mode == 0: look.y += dx * 1.2; look.p = clampf(look.p + dy * 1.2, -1.3, 1.2)
+			else: orb.a -= dx * 1.5; orb.e = clampf(orb.e + dy * 1.5, -.2, 1.4)
+		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
 			KEY_C: cam_mode = (cam_mode + 1) % 3
@@ -451,6 +749,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_BACKSPACE: reset()
 			KEY_SPACE: sim.C.tx = 0.0; sim.C.ty = 0.0
 			KEY_X: sim.C.ped = 0.0
+			KEY_R:
+				if mission_mgr and mission_mgr.active and mission_mgr.current_id == "hems_cargo":
+					mission_mgr.release_cargo(sim)
 			KEY_M: ui.toggle_manual()
 			KEY_N: TOD.h = fmod(TOD.h + 1, 24.0)
 			KEY_F:
@@ -550,16 +851,39 @@ func _process(delta: float) -> void:
 	if AUTO.has("autoplay"): dt = 1.0 / 30
 	t_now += dt; var t := t_now
 	if not sim: return
+	if replay_active and started:
+		_process_replay(dt, t)
+		return
 	if started:
 		input_step(dt)
 		if ai_bridge: ai_bridge.step_control(dt, t)
 		if AUTO.has("autoplay"): _autopilot(dt)
 		var g := wind_spd * ((1 + .2 * sin(t * .31) * sin(t * .83)) if wind_spd > 5 else 1.0)   # slow, gentle gusts
 		sim.wind = Vector3(.866 * g, 0, .5 * g)
-		if not paused and not sim.is_crashed:
-			var n := ceili(dt * 240)
-			for i in n: sim.step(dt / n)
-			if sim.S.get("running", false) and sim.S.oilP > 20: sim.S.hobbs += dt / 3600
+		if not paused:
+			if not sim.is_crashed:
+				var n := ceili(dt * 240)
+				for i in n: sim.step(dt / n)
+				if sim.S.get("running", false) and sim.S.oilP > 20: sim.S.hobbs += dt / 3600
+				if recorder: recorder.record_step(dt, sim)
+			if mission_mgr and mission_mgr.active:
+				mission_mgr.step(dt, sim)
+			var h_spd := Vector2(sim.v.x, sim.v.z).length()
+			if sim.agl > 1.5 and not sim.touch:
+				_was_airborne = true
+				_landed_settled_t = 0.0
+				_debrief_shown = false
+			if _was_airborne and not _debrief_shown:
+				if sim.is_crashed:
+					_trigger_touchdown_debrief()
+				elif sim.touch and h_spd < 3.0:
+					_landed_settled_t += dt
+					if _landed_settled_t >= 0.4:
+						_trigger_touchdown_debrief()
+				else:
+					_landed_settled_t = 0.0
+		if mission_vis and mission_mgr:
+			mission_vis.sync(sim, mission_mgr.get_state())
 		ht = ht + dt if (sim.agl > .3 and sim.agl < 3 and sim.v.length() < 1.2 and not sim.touch) else 0.0
 	if not started:
 		orb.a += dt * 0.14   # gentle hangar showcase orbit on the sunlit apron
@@ -600,17 +924,102 @@ func _process(delta: float) -> void:
 		pt = t
 		if started:
 			lesson_tick(t)
-			if audio: audio.update(cam_mode == 0, cam.global_position.distance_to(sim.p))
+			if audio: audio.update(cam_mode == 0, cam.position.distance_to(sim.p))
 			ui.hud(self)
+			if ui.has_method("update_mission_hud") and mission_mgr:
+				ui.update_mission_hud(mission_mgr.get_state())
 			if captured():
 				var id := pick_at(get_viewport().get_visible_rect().size / 2) if is_alt() else ""
 				if id != hover: ui.show_tip(get_viewport().get_visible_rect().size / 2, id)
 			ui.refresh_tip()
 
+func _process_replay(dt: float, t: float) -> void:
+	if replay_playing and recorder and recorder.size() > 0:
+		replay_time = minf(recorder.end_time(), replay_time + dt * replay_speed)
+		if replay_time >= recorder.end_time():
+			replay_playing = false
+			_set_heli_audio_muted(true)
+	if recorder and recorder.size() > 0:
+		sim.apply_replay_frame(recorder.sample_at_time(replay_time))
+	heli.position = sim.p
+	heli.quaternion = sim.q
+	heli.animate(dt * (replay_speed if replay_playing else 0.0), replay_time)
+
+	match replay_cam_mode:
+		0:
+			cam.fov += (fov - cam.fov) * .2
+			cam.position = sim.q * heli.cam_seat() + sim.p
+			cam.quaternion = sim.q * Quaternion.from_euler(Vector3(look.p, look.y, 0))
+		1:
+			cam.fov += (fov - cam.fov) * .2
+			var e := Sim.euler_yxz(sim.q)
+			var yaw: float = e.y + (look.y - FWD.y) * 1.5
+			var el: float = .3
+			var dd: float = float(sim.SPEC.chase_d)
+			var tp := Vector3(sin(yaw) * cos(el) * dd, sin(el) * dd + 1.0, cos(yaw) * cos(el) * dd) + sim.p
+			tp.y = maxf(tp.y, U.ground_h(tp.x, tp.z) + .5)
+			cam.position = cam.position.lerp(tp, .08)
+			var fw := sim.q * Vector3(0, 0, -1); fw.y = 0
+			fw = fw.normalized() if fw.length_squared() > 1e-6 else Vector3.FORWARD
+			cam.look_at(Vector3(sim.p.x + fw.x * 9, sim.p.y + 1, sim.p.z + fw.z * 9))
+		2:
+			var tower_pos := Vector3(62.0, 17.5, 22.0)
+			if sim.p.distance_to(Vector3(62.0, 0.0, 22.0)) >= 900.0:
+				var np := MissionManager.nearest_pad(sim.p)
+				var ppos: Vector3 = np.pos
+				tower_pos = ppos + Vector3(48.0, 22.0, 48.0)
+				tower_pos.y = maxf(tower_pos.y, U.ground_h(tower_pos.x, tower_pos.z) + 4.0)
+			cam.position = tower_pos
+			_safe_look_at(sim.p + Vector3(0.0, 0.5, 0.0))
+			var dist := cam.position.distance_to(sim.p)
+			var tgt_fov := clampf(64.0 - dist * 0.035, 22.0, 64.0)
+			cam.fov += (tgt_fov - cam.fov) * 0.15
+		3:
+			if _flyby_pos == Vector3.ZERO or cam.position.distance_to(sim.p) > 130.0:
+				_anchor_flyby_cam()
+			cam.position = _flyby_pos
+			_safe_look_at(sim.p)
+			cam.fov += (fov - cam.fov) * .2
+
+	tod_update(dt, t)
+	sun.global_position = sim.p
+	var ws := sim.wind.length()
+	sock_arm.rotation = Vector3(-PI / 2 * (1 - U.sstep(0, 7, ws)) * .85, atan2(sim.wind.x, sim.wind.z), 0)
+	_upd_traffic(dt)
+	_upd_grass()
+	if t - _panels_t > .067 or replay_cam_mode != _last_cam_mode:
+		if replay_cam_mode == 0 or _last_cam_mode < 0:
+			_panels_t = t
+			heli.redraw_panels()
+		_last_cam_mode = replay_cam_mode
+	if t - pt > .033:
+		pt = t
+		if audio:
+			audio.update(replay_cam_mode == 0, cam.position.distance_to(sim.p))
+		if ui:
+			ui.set_mode(false, false)
+			ui.hud(self)
+			if ui.has_method("update_replay_ui") and recorder:
+				ui.update_replay_ui(replay_time, recorder.start_time(), recorder.end_time(), replay_playing, replay_speed, replay_cam_mode)
+
 func switch_aircraft(a: String, start_running := false) -> void:
 	aircraft = a
+	if replay_active:
+		exit_replay()
+	if a == "":
+		pending_mission_id = ""
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	paused = false; ht = 0.0; hover = ""; keys.clear(); drag = null; fov = 68.0
+	_was_airborne = false; _landed_settled_t = 0.0; _debrief_shown = false; _last_debrief.clear(); _live_snapshot.clear()
+	if mission_mgr:
+		mission_mgr.abort(sim)
+		remove_child(mission_mgr); mission_mgr.queue_free(); mission_mgr = null
+	if mission_vis:
+		remove_child(mission_vis); mission_vis.queue_free(); mission_vis = null
+	if ribbon:
+		remove_child(ribbon); ribbon.queue_free(); ribbon = null
+	if recorder:
+		recorder.clear(); recorder = null
 	if audio:
 		remove_child(audio); audio.queue_free(); audio = null
 	if ai_bridge:

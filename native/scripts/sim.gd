@@ -35,6 +35,20 @@ var HQ: Dictionary                 # handling qualities: max rates (pitch, roll,
 var Qref := 0.0                    # slowly-following rotor torque: only torque CHANGES kick the nose round
 var lev_scale: float = 1.0         # 1.0 = default Godot self-leveling; 0.0 = real unstable hover
 
+# Mission payload, slung-load & emergency-drill state (default neutral so baseline physics is unchanged)
+var payload_mass := 0.0
+var slung_active := false
+var slung_mass := 0.0
+var slung_len := 6.0
+var slung_target_len := 6.0
+var slung_hook := Vector3(0.0, -0.6, 0.0)
+var slung_p := Vector3.ZERO
+var slung_v := Vector3.ZERO
+var slung_tension := 0.0
+var slung_on_ground := false
+var slung_swing_deg := 0.0
+var fail := {eng_out = false, tr_out = false, vrs_bias = 0.0}
+
 func _init(air = "r44") -> void:
 	if typeof(air) == TYPE_BOOL:
 		AIR = "mi8" if air else "r44"
@@ -72,8 +86,12 @@ static func euler_yxz(qq: Quaternion) -> Vector3:
 
 func reset() -> void:
 	p = Vector3(0, PHY.y0, 0); v = Vector3(); q = Quaternion(); w = Vector3()
-	Om = 0; We = 0; li = .03; a1 = 0; b1 = 0; is_crashed = false
+	Om = 0; We = 0; li = .03; lam = .03; a1 = 0; b1 = 0; T = 0.0; vrs = 0.0; is_crashed = false; touch = false; agl = 0.0; th = 0.0; mu = 0.0; Qd = 0.0; Ttr = 0.0
 	sas.x = 0.0; sas.z = 0.0; sas.d = 0.0; Qref = 0.0; sas.sc = 1.0; sas.sp = 1.0
+	payload_mass = 0.0
+	detach_slung_load()
+	slung_len = 6.0; slung_target_len = 6.0; slung_p = Vector3.ZERO; slung_v = Vector3.ZERO
+	fail = {eng_out = false, tr_out = false, vrs_bias = 0.0}
 	S.clear(); S.merge({batt = false, alt = false, avion = false, gov = false, strobe = false, nav = false, ldg = false, dome = false, clutch = false, clutchE = 0.0, key = 0, mix = false, carb = 0.0, fuelV = false, rbrake = true,
 		twist = 0.0, running = false, fuelM = 24.0, fuelA = 14.0, oilT = 59.0, oilP = 0.0, cht = 59.0, ice = 0.0, batQ = 1.0, gi = 0.0, thr = 0.0, frac = 0.0, carbT = 15.0, amps = 0.0,
 		starter = false, cm = false, elec = false, low = false, hb = 1.0, sas = false, vsi = 0.0, map = 0.0, hobbs = 1234.5})
@@ -104,6 +122,116 @@ func crash(t: String) -> void:
 	if is_crashed: return
 	is_crashed = true
 	crashed.emit(t)
+
+func effective_mass() -> float:
+	return MASS + payload_mass
+
+func attach_slung_load(mass_kg: float, length_m: float, cargo_world_pos: Vector3) -> void:
+	slung_active = true
+	slung_mass = maxf(0.0, mass_kg)
+	slung_target_len = maxf(0.5, length_m)
+	slung_p = cargo_world_pos
+	slung_v = Vector3.ZERO
+	slung_tension = 0.0
+	slung_on_ground = false
+	slung_swing_deg = 0.0
+	slung_len = maxf(slung_target_len, (q * slung_hook + p).distance_to(cargo_world_pos))
+
+func detach_slung_load() -> void:
+	slung_active = false
+	slung_mass = 0.0
+	slung_tension = 0.0
+	slung_swing_deg = 0.0
+	slung_on_ground = false
+
+func get_snapshot() -> Dictionary:
+	var anc_list: Array = []
+	for c in CPTS:
+		anc_list.append(c.anc)
+	return {
+		p = p, v = v, q = q, w = w,
+		Om = Om, We = We, li = li, lam = lam, a1 = a1, b1 = b1,
+		T = T, vrs = vrs, is_crashed = is_crashed, touch = touch, agl = agl,
+		th = th, mu = mu, Qd = Qd, Ttr = Ttr, Qref = Qref,
+		payload_mass = payload_mass,
+		slung_active = slung_active, slung_mass = slung_mass,
+		slung_len = slung_len, slung_target_len = slung_target_len,
+		slung_hook = slung_hook, slung_p = slung_p, slung_v = slung_v,
+		slung_tension = slung_tension, slung_on_ground = slung_on_ground,
+		slung_swing_deg = slung_swing_deg,
+		fail = fail.duplicate(true),
+		C = C.duplicate(true),
+		S = S.duplicate(true),
+		sas = sas.duplicate(true),
+		cpts_anc = anc_list,
+	}
+
+func restore_snapshot(snap: Dictionary) -> void:
+	p = snap.get("p", Vector3(0, PHY.y0, 0))
+	v = snap.get("v", Vector3.ZERO)
+	q = snap.get("q", Quaternion.IDENTITY)
+	w = snap.get("w", Vector3.ZERO)
+	Om = float(snap.get("Om", 0.0))
+	We = float(snap.get("We", 0.0))
+	li = float(snap.get("li", 0.03))
+	lam = float(snap.get("lam", 0.03))
+	a1 = float(snap.get("a1", 0.0))
+	b1 = float(snap.get("b1", 0.0))
+	T = float(snap.get("T", 0.0))
+	vrs = float(snap.get("vrs", 0.0))
+	is_crashed = bool(snap.get("is_crashed", false))
+	touch = bool(snap.get("touch", false))
+	agl = float(snap.get("agl", 0.0))
+	th = float(snap.get("th", 0.0))
+	mu = float(snap.get("mu", 0.0))
+	Qd = float(snap.get("Qd", 0.0))
+	Ttr = float(snap.get("Ttr", 0.0))
+	Qref = float(snap.get("Qref", 0.0))
+	payload_mass = float(snap.get("payload_mass", 0.0))
+	slung_active = bool(snap.get("slung_active", false))
+	slung_mass = float(snap.get("slung_mass", 0.0))
+	slung_len = float(snap.get("slung_len", 6.0))
+	slung_target_len = float(snap.get("slung_target_len", 6.0))
+	slung_hook = snap.get("slung_hook", Vector3(0.0, -0.6, 0.0))
+	slung_p = snap.get("slung_p", Vector3.ZERO)
+	slung_v = snap.get("slung_v", Vector3.ZERO)
+	slung_tension = float(snap.get("slung_tension", 0.0))
+	slung_on_ground = bool(snap.get("slung_on_ground", false))
+	slung_swing_deg = float(snap.get("slung_swing_deg", 0.0))
+	if snap.has("fail"):
+		fail = (snap.fail as Dictionary).duplicate(true)
+	if snap.has("C"):
+		C.merge((snap.C as Dictionary).duplicate(true), true)
+	if snap.has("S"):
+		S.clear()
+		S.merge((snap.S as Dictionary).duplicate(true), true)
+	if snap.has("sas"):
+		sas.merge((snap.sas as Dictionary).duplicate(true), true)
+	var anc_list: Array = snap.get("cpts_anc", [])
+	for i in CPTS.size():
+		CPTS[i].anc = anc_list[i] if i < anc_list.size() else null
+
+func apply_replay_frame(fr: Dictionary) -> void:
+	p = fr.get("p", p)
+	q = fr.get("q", q)
+	v = fr.get("v", v)
+	Om = float(fr.get("rpm", 0.0)) * Om0
+	We = float(fr.get("we", 0.0)) * Om0
+	agl = float(fr.get("agl", 0.0))
+	touch = bool(fr.get("touch", false))
+	C.cx = float(fr.get("cx", 0.0))
+	C.cy = float(fr.get("cy", 0.0))
+	C.coll = float(fr.get("coll", 0.0))
+	C.ped = float(fr.get("ped", 0.0))
+	var thr_val := float(fr.get("thr", 0.0))
+	S.twist = thr_val
+	S.thr = thr_val
+	T = float(fr.get("thrust", 0.0))
+	th = PHY.TH0 + C.coll * PHY.THR
+	var hb: float = float(S.get("hb", 1.0))
+	var tilt: float = float(HQ.tilt) * hb
+	a1 = shape(C.cy) * tilt
+	b1 = shape(C.cx) * tilt
 
 # SAS: a limited-authority attitude hold that moves the controls through series actuators (see the manual).
 func sas_step(dt: float, r: float) -> Vector3:
@@ -160,14 +288,31 @@ func step(dt: float) -> void:
 	var CT := SIG * CLA / 2 * (th * (1.0 / 3 + mu2 / 2) - (lc + li) / 2); lam = lc + li
 	var lh := sqrt(maxf(CT, 1e-4) / 2); var dsc := -lc / lh
 	vrs = maxf(0, 1 - absf(dsc - .95) / .6) * (1 - mu / .08) if (r > .5 and mu < .08) else 0.0
+	var vrs_bias := float(fail.get("vrs_bias", 0.0))
+	var excess_coll := maxf(0.0, C.coll - 0.58)
+	var vrs_trap := vrs_bias > 0.0 and r > 0.5 and mu < 0.065 and vb.y < -1.0
+	if vrs_trap:
+		var mu_fade := 1.0 - minf(1.0, mu / 0.065)
+		vrs = clampf(vrs + vrs_bias * mu_fade + excess_coll * 1.4 * mu_fade, 0.0, 1.0)
 	var hw := q * HUB + p; var hA := hw.y - U.ground_h(hw.x, hw.z); var ge := 1.0
 	if hA < R * 1.5:
 		ge = minf(1.35, 1 / (1 - pow(R / (4 * maxf(hA, R * .3)), 2))); ge = 1 + (ge - 1) * maxf(0, 1 - mu / .12)
-	T = CT * (1 - .4 * vrs) * ge * U.sstep(PHY.ST[0], PHY.ST[1], r) * rho * AR * Om * Om * R * R
+	var vrs_loss := 0.4 * vrs
+	if vrs_trap:
+		vrs_loss = clampf(0.45 * vrs + excess_coll * 1.15 * vrs, 0.0, 0.72)
+	T = CT * (1 - vrs_loss) * ge * U.sstep(PHY.ST[0], PHY.ST[1], r) * rho * AR * Om * Om * R * R
+	if vrs_trap and C.coll > 0.60:
+		var mu_fade := 1.0 - minf(1.0, mu / 0.065)
+		var trap_cap := effective_mass() * 9.81 * clampf(0.86 - 0.35 * excess_coll, 0.48, 0.86)
+		T = lerpf(T, minf(T, trap_cap), mu_fade)
 	var Qr := (maxf(CT, 0) * (lc + li) + SIG * CD0 / 8 * (1 + 4.6 * mu2)) * rho * AR * Om * Om * R * R * R
 	# tail rotor: the thrust it needs to cancel main-rotor torque plus whatever the pedals ask for (for power, sound)
-	Ttr = clampf(DIR * Qd / TRP.z - C.ped * PHY.TRK * PHY.TRG * .5 * r * r * dr, -2.5 * PHY.TRK * r * r, 2.5 * PHY.TRK * r * r) if Om > 1 else 0.0
-	var Qtr: float = (absf(Ttr) * sqrt(absf(Ttr) / (2 * rho * PHY.TRA)) / .75 + PHY.TRP0 * r * r * r) / Om if Om > 1 else 0.0
+	if fail.tr_out:
+		Ttr = 0.0
+		sv.z = 0.0
+	else:
+		Ttr = clampf(DIR * Qd / TRP.z - C.ped * PHY.TRK * PHY.TRG * .5 * r * r * dr, -2.5 * PHY.TRK * r * r, 2.5 * PHY.TRK * r * r) if Om > 1 else 0.0
+	var Qtr: float = (absf(Ttr) * sqrt(absf(Ttr) / (2 * rho * PHY.TRA)) / .75 + PHY.TRP0 * r * r * r) / Om if (Om > 1 and not fail.tr_out) else 0.0
 	# engine & drive
 	Qd = 0.0
 	if MI8:
@@ -175,11 +320,12 @@ func step(dt: float) -> void:
 	else:
 		r44_drive(dt, Qr + Qtr, dr)
 	# forces (body). The mast/rotor rigging cancels the tail rotor's sideways push, so it is not applied.
+	var eff_m := effective_mass()
 	var f := n * T; var m := Vector3()
 	var FD: Array = PHY.FD
 	f.x -= h5 * FD[0] * vb.x * absf(vb.x); f.y -= h5 * FD[1] * vb.y * absf(vb.y); f.z -= h5 * FD[2] * vb.z * absf(vb.z)
 	# rotor authority needs rotor RPM, hydraulics and some thrust (no lift = little control, like a real disc)
-	var lf := clampf(T / (MASS * 9.81), 0, 1.2)
+	var lf := clampf(T / (eff_m * 9.81), 0, 1.2)
 	var au := U.sstep(.45, .9, r) * (.25 + .75 * minf(lf, 1)) * (1.0 if hb >= 1 else .45)
 	var eu := euler_yxz(q); var RT: Array = HQ.rate; var TA: Array = HQ.tau; var lev: float = HQ.lev * lev_scale
 	# self-levelling grows with angle, so a held stick settles at a held attitude (full stick = steep, never a flip)
@@ -188,13 +334,18 @@ func step(dt: float) -> void:
 	# commanded rates: + cyclic fwd = nose down (w.x < 0), + right = roll right (w.z < 0), + right pedal = yaw right (w.y < 0)
 	var wxc: float = -RT[0] * (shape(C.cy) + sv.y) - lvx
 	var wzc: float = -RT[1] * (shape(C.cx) + sv.x) - lvz
-	var wyc: float = -RT[2] * (shape(C.ped) + sv.z)
+	var wyc: float = 0.0 if fail.tr_out else (-RT[2] * (shape(C.ped) + sv.z))
 	if touch: wyc *= .5
 	m.x += Ix * (wxc - w.x) / TA[0] * au
 	m.z += Iz * (wzc - w.z) / TA[1] * au
 	# torque reaction: only a change in rotor torque swings the nose (raise collective fast -> a gentle yaw to correct)
 	Qref += (Qd - Qref) * minf(1, dt / 2.5)
-	m.y += Iy * (wyc - w.y) / TA[2] * au - DIR * HQ.torq * (Qd - Qref)
+	if fail.tr_out:
+		m.y += -DIR * HQ.torq * (Qd * 0.85)
+	else:
+		m.y += Iy * (wyc - w.y) / TA[2] * au - DIR * HQ.torq * (Qd - Qref)
+	if vrs > 0.0:
+		m += Vector3(sin(p.y * 2.1), 0.0, cos(p.y * 1.7)) * vrs * eff_m * 0.35
 	# fin / stabiliser: weathervaning that grows with airspeed; only a whisper in the hover
 	var vt := w.cross(TAIL) + vb; var sp := absf(u) * U.sstep(3, 20, absf(u)) + .5
 	var fin := Vector3(-h5 * PHY.FIN * sp * vt.x, -h5 * PHY.STB * sp * vt.y * .3, 0); f += fin; m.y += (TAIL.cross(fin)).y
@@ -233,8 +384,43 @@ func step(dt: float) -> void:
 	if touch:
 		var e := euler_yxz(q)
 		if absf(e.z) > .55 or e.x < -.5 or e.x > .6: crash("Dynamic rollover — blades struck the ground")
-	if not MI8 and agl > 2 and T < .15 * MASS * 9.81 and r > .8 and absf(w.z) > .7: crash("Mast bumping (low-G + roll)")
-	Fw.y -= MASS * 9.81; v += Fw * (dt / MASS); p += v * dt
+	if not MI8 and agl > 2 and T < .15 * eff_m * 9.81 and r > .8 and absf(w.z) > .7: crash("Mast bumping (low-G + roll)")
+	if slung_active and slung_mass > 0.0:
+		slung_len = move_toward(slung_len, slung_target_len, 2.5 * dt)
+		var hp: Vector3 = q * slung_hook + p
+		var hv: Vector3 = q * w.cross(slung_hook) + v
+		var area := 0.8 + 0.0012 * MASS
+		var vr := slung_v - wind
+		var fc_w := Vector3(0.0, -slung_mass * 9.81, 0.0) - 0.5 * rho * area * vr * vr.length()
+		var c_gh := U.ground_h(slung_p.x, slung_p.z) + 0.45
+		if slung_p.y <= c_gh:
+			slung_on_ground = true
+			var fn := maxf(0.0, slung_mass * 240.0 * (c_gh - slung_p.y) - slung_mass * 28.0 * slung_v.y)
+			fc_w.y += fn
+			fc_w.x -= clampf(slung_v.x * slung_mass * 12.0, -0.65 * fn, 0.65 * fn)
+			fc_w.z -= clampf(slung_v.z * slung_mass * 12.0, -0.65 * fn, 0.65 * fn)
+		else:
+			slung_on_ground = false
+		var dvec := slung_p - hp
+		var dist := dvec.length()
+		slung_tension = 0.0
+		if dist > slung_len and dist > 1e-4:
+			var u_c := dvec / dist
+			var ext := dist - slung_len
+			var v_rel := (slung_v - hv).dot(u_c)
+			var k_c := slung_mass * 180.0
+			var c_c := 2.0 * sqrt(k_c * slung_mass) * 0.85
+			slung_tension = clampf(k_c * ext + c_c * v_rel, 0.0, 4.5 * slung_mass * 9.81)
+			fc_w -= u_c * slung_tension
+			Fw += u_c * slung_tension
+			m += slung_hook.cross(qi * (u_c * slung_tension))
+		slung_v += (fc_w / slung_mass) * dt
+		slung_p += slung_v * dt
+		if dist > 1e-4:
+			slung_swing_deg = rad_to_deg(acos(clampf(Vector3.DOWN.dot(dvec / dist), -1.0, 1.0)))
+		else:
+			slung_swing_deg = 0.0
+	Fw.y -= eff_m * 9.81; v += Fw * (dt / eff_m); p += v * dt
 	w.x += m.x / Ix * dt; w.y += m.y / Iy * dt; w.z += m.z / Iz * dt
 	q = (q * Quaternion(w.x * dt / 2, w.y * dt / 2, w.z * dt / 2, 1)).normalized()
 	if MI8:
@@ -257,9 +443,10 @@ func r44_drive(dt: float, Ql0: float, dr: float) -> void:
 		if S.carbT > -15 and S.carbT < 5: S.ice = minf(.6, S.ice + dt * .0005)
 		elif S.carbT >= 5: S.ice = maxf(0, S.ice - dt * .03)
 	var fuelOK: bool = S.fuelV and S.mix and S.fuelM > 0
+	if fail.eng_out: S.running = false
 	if S.running and (not fuelOK or mags == 0 or re < .05 or S.ice > .55): S.running = false
-	if not S.running and fuelOK and mags > 0 and re > .08 and thr < .6: S.running = true
-	S.starter = S.key == 4 and S.elec
+	if not fail.eng_out and not S.running and fuelOK and mags > 0 and re > .08 and thr < .6: S.running = true
+	S.starter = S.key == 4 and S.elec and not fail.eng_out
 	var Qs := maxf(0, 800 * (1 - re / .14)) if S.starter else 0.0
 	S.frac = maxf(0, (.03 + .97 * pow(thr, 1.5)) * mags * (1 - S.ice) * (1 - .07 * S.carb) * minf(1, dr * 1.02) - .05 * re) * clampf(re * 2.5, 0, 1) if S.running else 0.0
 	var Qn: float = QMAX * S.frac + Qs - ((30 + 320 * re * re + (0.0 if S.running else 220.0)) if We > .01 else 0.0)
@@ -316,7 +503,10 @@ func mi8_drive(dt: float, Ql: float, r: float) -> float:
 	var gNg := maxf(66, 60 + 40 * pow(dem, .625)); var P := 0.0
 	for i in N_ENG:
 		var E: Dictionary = S.eng[i]
-		var fOK: bool = fuelP and S.fcock[i] and (S.pL or S.pR or S.fuel > 0) and S.cond[i] > 0
+		var fOK: bool = (not fail.eng_out) and fuelP and S.fcock[i] and (S.pL or S.pR or S.fuel > 0) and S.cond[i] > 0
+		if fail.eng_out:
+			E.running = false
+			E.start = false
 		if E.start:
 			E.st += dt
 			if A.air > 1.2 or not IS_SOVIET:
@@ -329,7 +519,7 @@ func mi8_drive(dt: float, Ql: float, r: float) -> float:
 			if E.ng < 64: E.ng += dt * 2.2
 			else: E.ng += (tg - E.ng) * dt / (1 + (1.6 if E.ng < 75 else .4))
 		if not E.running and not E.start: E.ng = maxf(0, E.ng - dt * (5 if E.ng > 20 else 2.5))
-		E.p = P_ENG * pow(maxf(0, (E.ng - 60) / 40), 1.6) if E.running else 0.0
+		E.p = P_ENG * pow(maxf(0, (E.ng - 60) / 40), 1.6) if (E.running and not fail.eng_out) else 0.0
 		P += E.p
 		E.egt = _ap(E.egt, ((700 - 4 * E.ng) if E.ng < 60 else 430 + 520 * clampf((E.ng - 62) / 38, 0, 1.1)) if E.running else 15.0, .8 if E.running else .05, dt)
 		E.oil = _ap(E.oil, clampf(E.ng / 20, 0, 3.8) if E.running else 0.0, 1.2, dt)
