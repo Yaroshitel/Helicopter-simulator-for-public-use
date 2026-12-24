@@ -1,11 +1,7 @@
 shader_type spatial;
-// Valley ground. Everything is computed per pixel from four small baked maps (biome colour, material mask, height)
-// plus two tiling noise textures, so there are no overlapping ground planes and nothing can flicker:
-//  - smooth per-pixel normals from the height map (no 15 m terrain facets)
-//  - grass with three scales of variation, dry patches and clumps; anti-tiling by mixing rotated, rescaled samples
-//  - rock with strata on steep slopes (tri-planar), forest floor, gravel banks, snow
-//  - fields with furrows in each field's own direction and grassy margins / farm tracks between fields
-//  - fine detail fades with distance so the far ground stays calm instead of shimmering
+// Valley ground. Computed per pixel from baked macro maps (biome colour, material mask, height)
+// plus seamless reference-derived PBR albedo/normal textures (meadow, forest, gravel, tri-planar rock)
+// with anti-tiling rotated blending and distance-faded micro-detail.
 render_mode cull_back;
 
 uniform sampler2D color_map : filter_linear, repeat_disable;
@@ -14,9 +10,19 @@ uniform sampler2D height_map : filter_linear, repeat_disable;   // metres (RF)
 uniform sampler2D noise_a : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise_b : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D detail_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+
+uniform sampler2D meadow_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D meadow_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D forest_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D forest_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D gravel_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D gravel_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_alb : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+
 uniform float TS = 9000.0;
 uniform float TN = 600.0;
-uniform float detail_k = 1.0;   // graphics quality: 0.6 low … 1 high
+uniform float detail_k = 1.0;   // graphics quality: 0.5 low … 1 high
 
 varying vec3 wpos;
 
@@ -32,11 +38,25 @@ float h21(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
-// two rotated, differently scaled samples blended by a slow noise: hides the texture repeat
+// two rotated, differently scaled samples blended by slow macro noise: hides texture repeat
 float nmix(sampler2D t, vec2 p, float sc, float macro) {
 	const mat2 R = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
 	float a = texture(t, p / sc).r;
 	float b = texture(t, R * p / (sc * 1.37) + 0.37).r;
+	return mix(a, b, smoothstep(0.3, 0.7, macro));
+}
+
+vec3 nmix3(sampler2D t, vec2 p, float sc, float macro) {
+	const mat2 R = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
+	vec3 a = texture(t, p / sc).rgb;
+	vec3 b = texture(t, R * p / (sc * 1.37) + 0.37).rgb;
+	return mix(a, b, smoothstep(0.3, 0.7, macro));
+}
+
+vec2 nmix_nrm(sampler2D t, vec2 p, float sc, float macro) {
+	const mat2 R = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
+	vec2 a = texture(t, p / sc).rg * 2.0 - 1.0;
+	vec2 b = texture(t, R * p / (sc * 1.37) + 0.37).rg * 2.0 - 1.0;
 	return mix(a, b, smoothstep(0.3, 0.7, macro));
 }
 
@@ -55,7 +75,7 @@ void fragment() {
 
 	vec3 base = texture(color_map, uv).rgb;
 	float bl = dot(base, vec3(0.3, 0.59, 0.11));
-	base = max(mix(vec3(bl), base, 0.92), vec3(0.0)) * vec3(0.5, 0.5, 0.42);   // natural olive greens rather than lime
+	base = max(mix(vec3(bl), base, 0.92), vec3(0.0)) * vec3(0.5, 0.5, 0.42);
 	vec4 m = texture(mask_map, uv);
 	vec2 p = wpos.xz;
 
@@ -64,17 +84,18 @@ void fragment() {
 	float mid = nmix(noise_a, p, 9.0, macro);
 	float fine = near_k > 0.01 ? nmix(noise_a, p, 1.7, big) : 0.5;
 	float micro_k = near_k * (1.0 - smoothstep(8.0, 60.0, dist));
-	float micro = micro_k > 0.01 ? texture(noise_b, p / 0.45).r : 0.5;
 
-	// ---- grass / meadow
-	vec3 g = base;
-	g *= mix(1.0, 0.82 + 0.36 * big, mid_k);
-	g *= mix(1.0, 0.8 + 0.4 * mid, mid_k * 0.9);
-	g = mix(g, g * vec3(1.14, 1.04, 0.78), smoothstep(0.55, 0.8, macro) * 0.4 * mid_k);   // dry, yellowed patches
-	g = mix(g, g * vec3(0.78, 0.9, 0.8), smoothstep(0.55, 0.8, mid) * 0.5);               // lush darker clumps
-	g *= mix(1.0, 0.78 + 0.44 * fine, near_k);
-	g *= mix(1.0, 0.88 + 0.24 * micro, micro_k);
-	float rough = 0.93;
+	// ---- grass / meadow (PBR meadow texture modulated by macro valley biome)
+	vec3 m_alb = mid_k > 0.01 ? nmix3(meadow_alb, p, 12.0, macro) : vec3(0.38, 0.45, 0.23);
+	vec3 m_norm = m_alb / max(dot(m_alb, vec3(0.3, 0.59, 0.11)), 0.18);
+	vec3 g = mix(base, base * mix(vec3(1.0), m_norm, 0.68), mid_k);
+	g *= mix(1.0, 0.84 + 0.32 * big, mid_k);
+	g *= mix(1.0, 0.84 + 0.32 * mid, mid_k * 0.85);
+	g = mix(g, g * vec3(1.14, 1.04, 0.78), smoothstep(0.55, 0.8, macro) * 0.35 * mid_k);
+	g = mix(g, g * vec3(0.80, 0.90, 0.80), smoothstep(0.55, 0.8, mid) * 0.42);
+	g *= mix(1.0, 0.82 + 0.36 * fine, near_k);
+	float rough = 0.92;
+	vec2 biome_n = near_k > 0.01 ? nmix_nrm(meadow_nrm, p, 12.0, macro) : vec2(0.0);
 
 	// ---- fields: furrows along each field's own direction, grassy margins and farm tracks between fields
 	float fw = m.r;
@@ -92,40 +113,59 @@ void fragment() {
 		vec2 e = min(fract(fu), 1.0 - fract(fu)) * vec2(90.0, 130.0);
 		float edge = min(e.x, e.y);
 		float marg = 1.0 - smoothstep(1.2, 3.2, edge);
-		vec3 margc = mix(vec3(0.14, 0.2, 0.07), vec3(0.3, 0.26, 0.17), step(0.72, h21(cell + 3.3)));   // hedge or dirt track
+		vec3 margc = mix(vec3(0.14, 0.2, 0.07), vec3(0.3, 0.26, 0.17), step(0.72, h21(cell + 3.3)));
 		fc = mix(fc, margc * (0.8 + 0.4 * mid), marg * 0.85);
 		g = mix(g, fc, fw);
 	}
 
-	// ---- forest floor: darker, brown leaf litter and needles
+	// ---- forest floor: dark pine-needle humus & moss PBR
 	if (m.g > 0.01) {
-		vec3 forest = mix(vec3(0.075, 0.08, 0.04), vec3(0.13, 0.1, 0.06), smoothstep(0.35, 0.7, mid)) * (0.75 + 0.5 * fine);
-		g = mix(g, forest, m.g * 0.65);
+		vec3 falb = mid_k > 0.01 ? nmix3(forest_alb, p, 9.0, macro) : vec3(0.14, 0.16, 0.09);
+		vec3 forest = falb * 0.55 * (0.82 + 0.36 * fine);
+		g = mix(g, forest, m.g * 0.72);
+		if (near_k > 0.01) {
+			biome_n = mix(biome_n, nmix_nrm(forest_nrm, p, 9.0, macro), m.g * 0.72);
+		}
 	}
 
-	// ---- gravel / sand banks along the river and the lake
+	// ---- gravel / cobble banks along the river and the lake
 	float sw = 0.0;
 	if (m.b > 0.1) {
-		vec3 sand = vec3(0.46, 0.42, 0.34) * (0.82 + 0.3 * fine) * (0.9 + 0.2 * micro);
-		sand = mix(sand, vec3(0.3, 0.29, 0.27) * (0.7 + 0.6 * micro), smoothstep(0.55, 0.75, mid) * 0.6);   // pebbles
+		vec3 galb = mid_k > 0.01 ? nmix3(gravel_alb, p, 7.0, macro) : vec3(0.40, 0.37, 0.31);
+		vec3 sand = galb * (0.86 + 0.28 * fine);
 		sw = smoothstep(0.15, 0.7, m.b);
 		g = mix(g, sand, sw);
+		if (near_k > 0.01) {
+			biome_n = mix(biome_n, nmix_nrm(gravel_nrm, p, 7.0, macro), sw);
+		}
 	}
 	float wet = 1.0 - smoothstep(-2.6, -1.2, wpos.y);
 	g *= 1.0 - wet * 0.35;
 	rough = mix(rough, 0.55, wet);
 
-	// ---- exposed rock on steep slopes (tri-planar, layered — skipped on flat ground)
+	// ---- exposed stratified rock on steep slopes (tri-planar PBR projection)
 	float slope = 1.0 - N.y;
 	float rk = 0.0;
 	if (slope > 0.12 && m.a < 0.99) {
-		vec3 bw = pow(abs(N), vec3(4.0)); bw /= (bw.x + bw.y + bw.z);
-		float rn = texture(noise_a, wpos.zy / 6.0).r * bw.x + texture(noise_a, wpos.xz / 6.0).r * bw.y + texture(noise_a, wpos.xy / 6.0).r * bw.z;
-		float strata = sin(wpos.y * 1.3 + rn * 5.0) * 0.5 + 0.5;
-		vec3 rock = mix(vec3(0.27, 0.26, 0.24), vec3(0.4, 0.37, 0.32), rn) * (0.82 + 0.25 * strata);
-		rk = smoothstep(0.2, 0.34, slope + (mid - 0.5) * 0.12);
+		vec3 bw = pow(abs(N), vec3(4.0));
+		bw /= max(bw.x + bw.y + bw.z, 1e-4);
+		vec3 r_alb = texture(rock_alb, wpos.zy / 14.0).rgb * bw.x
+			+ texture(rock_alb, wpos.xz / 14.0).rgb * bw.y
+			+ texture(rock_alb, wpos.xy / 14.0).rgb * bw.z;
+		float rn = texture(noise_a, wpos.zy / 6.0).r * bw.x
+			+ texture(noise_a, wpos.xz / 6.0).r * bw.y
+			+ texture(noise_a, wpos.xy / 6.0).r * bw.z;
+		float strata = sin(wpos.y * 1.25 + rn * 4.5) * 0.5 + 0.5;
+		vec3 rock = r_alb * (0.82 + 0.28 * strata);
+		rk = smoothstep(0.20, 0.34, slope + (mid - 0.5) * 0.12);
 		g = mix(g, rock, rk * (1.0 - m.a));
 		rough = mix(rough, 0.82, rk);
+		if (near_k > 0.01) {
+			vec2 r_nrm = (texture(rock_nrm, wpos.zy / 14.0).rg * 2.0 - 1.0) * bw.x
+				+ (texture(rock_nrm, wpos.xz / 14.0).rg * 2.0 - 1.0) * bw.y
+				+ (texture(rock_nrm, wpos.xy / 14.0).rg * 2.0 - 1.0) * bw.z;
+			biome_n = mix(biome_n, r_nrm * 1.35, rk * (1.0 - m.a));
+		}
 	}
 
 	// ---- snow on the high tops
@@ -137,20 +177,24 @@ void fragment() {
 		rough = mix(rough, 0.45, sn);
 	}
 
-	// ---- detail normal (bumps, clods, stones) blended onto the smooth terrain normal — skipped at distance
+	// ---- detail + PBR biome normal blended onto smooth terrain normal
 	vec3 nw = N;
 	if (near_k > 0.01) {
 		vec3 d1 = texture(detail_n, p / 2.3).rgb * 2.0 - 1.0;
 		vec3 d2 = texture(detail_n, p / 11.0 + 0.5).rgb * 2.0 - 1.0;
-		float ds = near_k * (0.5 + rk * 0.9 + sw * 0.4) * (1.0 - sn * 0.6);
-		nw = normalize(vec3(N.x + (d1.x * 0.6 + d2.x * 0.5) * ds, N.y, N.z + (d1.y * 0.6 + d2.y * 0.5) * ds));
+		float ds = near_k * (0.55 + rk * 0.95 + sw * 0.45) * (1.0 - sn * 0.65);
+		float bs = near_k * (0.65 + rk * 0.65) * (1.0 - sn * 0.7);
+		nw = normalize(vec3(
+			N.x + (d1.x * 0.55 + d2.x * 0.45) * ds + biome_n.x * bs,
+			N.y,
+			N.z + (d1.y * 0.55 + d2.y * 0.45) * ds + biome_n.y * bs
+		));
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 
 	ALBEDO = g;
 	ROUGHNESS = rough;
 	SPECULAR = 0.35;
-	// cavities between clumps get a touch of ambient occlusion
-	AO = mix(1.0, 0.65 + 0.35 * fine, near_k * (1.0 - sn));
+	AO = mix(1.0, 0.65 + 0.35 * fine, near_k * (1.0 - sn) * (1.0 - micro_k * 0.15 + 0.15));
 	AO_LIGHT_AFFECT = 0.25;
 }

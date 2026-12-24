@@ -286,8 +286,8 @@ static func extrude(pts: Array, d: float, x0 := 0.0) -> ArrayMesh:
 	st.generate_normals()
 	return st.commit()
 
-## a sculpted passenger car (front = +z): [painted body, dark glass, tyres/trim, alloy rims & lights]
-static func car_meshes() -> Array:
+## Fallback procedural passenger car (only if car_sedan.glb is absent)
+static func _procedural_car_meshes_fallback() -> Array:
 	# Lower sculpted body + wheel arch cutouts + tapered greenhouse roof + A/B/C pillars + side mirrors
 	var lower_prof := [
 		[-2.24, 0.30], [-2.28, 0.58], [-2.16, 0.94], [-1.52, 1.00], [0.96, 1.00],
@@ -337,3 +337,212 @@ static func car_meshes() -> Array:
 		[box(0.38, 0.11, 0.05), xf(Vector3(0.62, 0.78, -2.24))]
 	])
 	return [body, glass, merge(trim), merge(rims), lights_f, lights_r]
+
+# ---------------- GLB & PNG runtime loaders (world overhaul) ----------------
+static var _png_img_cache := {}
+static var _png_tex_cache := {}
+static var _glb_named_cache := {}
+static var _glb_mesh_cache := {}
+
+static func load_png_img(path: String) -> Image:
+	if _png_img_cache.has(path):
+		return _png_img_cache[path]
+	var bytes := FileAccess.get_file_as_bytes(path)
+	if not bytes.is_empty():
+		var img := Image.new()
+		var err := img.load_png_from_buffer(bytes)
+		if err == OK:
+			if img.get_format() != Image.FORMAT_RGBA8:
+				img.convert(Image.FORMAT_RGBA8)
+			_png_img_cache[path] = img
+			return img
+		push_error("Gfx.load_png_img: failed to decode " + path + " (err=" + str(err) + ")")
+		return null
+	if ResourceLoader.exists(path):
+		var res = ResourceLoader.load(path)
+		if res is Texture2D:
+			var img := (res as Texture2D).get_image()
+			if img != null:
+				img = img.duplicate() as Image
+				if img.is_compressed():
+					img.decompress()
+				if img.get_format() != Image.FORMAT_RGBA8:
+					img.convert(Image.FORMAT_RGBA8)
+				_png_img_cache[path] = img
+				return img
+	push_error("Gfx.load_png_img: missing file " + path)
+	return null
+
+static func load_png_tex(path: String, mip := true) -> Texture2D:
+	var k := path + ("|m" if mip else "|0")
+	if _png_tex_cache.has(k):
+		return _png_tex_cache[k]
+	var bytes := FileAccess.get_file_as_bytes(path)
+	if not bytes.is_empty():
+		var img := Image.new()
+		var err := img.load_png_from_buffer(bytes)
+		if err == OK:
+			if img.get_format() != Image.FORMAT_RGBA8:
+				img.convert(Image.FORMAT_RGBA8)
+			if mip and not img.has_mipmaps():
+				img.generate_mipmaps()
+			var t := ImageTexture.create_from_image(img)
+			_png_tex_cache[k] = t
+			return t
+	if ResourceLoader.exists(path):
+		var res = ResourceLoader.load(path)
+		if res is Texture2D:
+			_png_tex_cache[k] = res
+			return res as Texture2D
+	push_error("Gfx.load_png_tex: missing texture " + path)
+	return null
+
+static func load_glb_scene(path: String) -> Node3D:
+	var bytes := FileAccess.get_file_as_bytes(path)
+	if not bytes.is_empty():
+		var gltf := GLTFDocument.new()
+		var state := GLTFState.new()
+		var err := gltf.append_from_buffer(bytes, "", state)
+		if err == OK:
+			var gen := gltf.generate_scene(state)
+			if gen is Node3D:
+				return gen as Node3D
+			if gen:
+				gen.free()
+		push_error("Gfx.load_glb_scene: GLTF parse error " + str(err) + " for " + path)
+		return null
+	if ResourceLoader.exists(path):
+		var packed = ResourceLoader.load(path)
+		if packed is PackedScene:
+			var inst = (packed as PackedScene).instantiate()
+			if inst is Node3D:
+				return inst as Node3D
+			if inst:
+				inst.free()
+	push_error("Gfx.load_glb_scene: missing file " + path)
+	return null
+
+static func _collect_glb_meshes(n: Node, parent_xf: Transform3D, out: Array) -> void:
+	var cur_xf := parent_xf * (n as Node3D).transform if n is Node3D else parent_xf
+	if n is MeshInstance3D:
+		var mi_n := n as MeshInstance3D
+		if mi_n.mesh != null:
+			out.append({name = mi_n.name, mesh = mi_n.mesh, xf = cur_xf})
+	for c in n.get_children():
+		_collect_glb_meshes(c, cur_xf, out)
+
+static func _transform_surface_arrays(mesh: Mesh, surf_idx: int, xform: Transform3D) -> Array:
+	var arr := mesh.surface_get_arrays(surf_idx)
+	if xform == Transform3D.IDENTITY:
+		return arr
+	var V: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var out_V := PackedVector3Array()
+	out_V.resize(V.size())
+	for i in V.size():
+		out_V[i] = xform * V[i]
+	arr[Mesh.ARRAY_VERTEX] = out_V
+	var nrm_b := xform.basis.inverse().transposed()
+	if arr[Mesh.ARRAY_NORMAL] != null:
+		var N: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var out_N := PackedVector3Array()
+		out_N.resize(N.size())
+		for i in N.size():
+			out_N[i] = (nrm_b * N[i]).normalized()
+		arr[Mesh.ARRAY_NORMAL] = out_N
+	if arr[Mesh.ARRAY_TANGENT] != null:
+		var T: PackedFloat32Array = arr[Mesh.ARRAY_TANGENT]
+		var out_T := PackedFloat32Array()
+		out_T.resize(T.size())
+		var tb := xform.basis.orthonormalized()
+		for i in range(0, T.size(), 4):
+			var tv := (tb * Vector3(T[i], T[i + 1], T[i + 2])).normalized()
+			out_T[i] = tv.x; out_T[i + 1] = tv.y; out_T[i + 2] = tv.z; out_T[i + 3] = T[i + 3]
+		arr[Mesh.ARRAY_TANGENT] = out_T
+	return arr
+
+static func glb_mesh(path: String, tint_surface := -1) -> ArrayMesh:
+	var key := path + "|t" + str(tint_surface)
+	if _glb_mesh_cache.has(key):
+		return _glb_mesh_cache[key]
+	var scene := load_glb_scene(path)
+	if scene == null:
+		return ArrayMesh.new()
+	var items := []
+	_collect_glb_meshes(scene, Transform3D.IDENTITY, items)
+	var am := ArrayMesh.new()
+	var out_s := 0
+	for item in items:
+		var src_mesh: Mesh = item.mesh
+		var xf_m: Transform3D = item.xf
+		for s in src_mesh.get_surface_count():
+			var arr := _transform_surface_arrays(src_mesh, s, xf_m)
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			var m: Material = src_mesh.surface_get_material(s)
+			if m != null:
+				var m_dup := m.duplicate()
+				if m_dup is StandardMaterial3D:
+					var std := m_dup as StandardMaterial3D
+					std.vertex_color_use_as_albedo = (out_s == tint_surface)
+				am.surface_set_material(out_s, m_dup)
+			out_s += 1
+	scene.free()
+	_glb_mesh_cache[key] = am
+	return am
+
+static func glb_named_meshes(path: String) -> Dictionary:
+	if _glb_named_cache.has(path):
+		return _glb_named_cache[path]
+	var scene := load_glb_scene(path)
+	var out := {}
+	if scene == null:
+		return out
+	var items := []
+	_collect_glb_meshes(scene, Transform3D.IDENTITY, items)
+	for item in items:
+		var src_mesh: Mesh = item.mesh
+		var xf_m: Transform3D = item.xf
+		var am := ArrayMesh.new()
+		for s in src_mesh.get_surface_count():
+			var arr := _transform_surface_arrays(src_mesh, s, xf_m)
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			var m: Material = src_mesh.surface_get_material(s)
+			if m != null:
+				var m_dup := m.duplicate()
+				if m_dup is StandardMaterial3D:
+					(m_dup as StandardMaterial3D).vertex_color_use_as_albedo = false
+				am.surface_set_material(s, m_dup)
+		out[str(item.name)] = am
+	scene.free()
+	_glb_named_cache[path] = out
+	return out
+
+static var _car_meshes_cache: Array = []
+
+## Passenger sedan loaded from res://models/world/car_sedan.glb: [Body, Glass, Trim, Rim, Headlight, Taillight]
+static func car_meshes() -> Array:
+	if not _car_meshes_cache.is_empty():
+		return _car_meshes_cache
+	var parts := glb_named_meshes("res://models/world/car_sedan.glb")
+	var pick_part := func(target: String) -> ArrayMesh:
+		if parts.has(target):
+			return parts[target]
+		for k in parts:
+			if str(k).begins_with(target):
+				return parts[k]
+		return null
+	var body := pick_part.call("Body") as ArrayMesh
+	var glass := pick_part.call("Glass") as ArrayMesh
+	var trim := pick_part.call("Trim") as ArrayMesh
+	var rim := pick_part.call("Rim") as ArrayMesh
+	var hl := pick_part.call("Headlight") as ArrayMesh
+	var tl := pick_part.call("Taillight") as ArrayMesh
+	if body != null and glass != null and trim != null and rim != null and hl != null and tl != null:
+		if body.get_surface_count() > 0:
+			var bm := body.surface_get_material(0)
+			if bm is StandardMaterial3D:
+				(bm as StandardMaterial3D).vertex_color_use_as_albedo = true
+		_car_meshes_cache = [body, glass, trim, rim, hl, tl]
+		return _car_meshes_cache
+	push_warning("Gfx.car_meshes: car_sedan.glb missing expected surfaces, falling back to procedural")
+	_car_meshes_cache = _procedural_car_meshes_fallback()
+	return _car_meshes_cache

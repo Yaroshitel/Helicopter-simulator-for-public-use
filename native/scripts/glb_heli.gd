@@ -33,30 +33,13 @@ func _init(s: Sim) -> void:
 	model = Node3D.new()
 	model.position.y = float(spec.model_y)
 	add_child(model)
-	_load_glb()
-	_setup_lights()
+	var ext := _load_glb()
+	_setup_lights(ext)
 	_build_cockpit()
 
-func _load_glb() -> void:
-	var path: String = spec.model_path
-	var scene_root: Node3D = null
-	if FileAccess.file_exists(path):
-		var bytes := FileAccess.get_file_as_bytes(path)
-		if bytes.size() > 0:
-			var gltf := GLTFDocument.new()
-			var state := GLTFState.new()
-			var err := gltf.append_from_buffer(bytes, "", state)
-			if err == OK:
-				var gen := gltf.generate_scene(state)
-				if gen is Node3D:
-					scene_root = gen
-	if scene_root == null and ResourceLoader.exists(path):
-		var packed = ResourceLoader.load(path)
-		if packed is PackedScene:
-			scene_root = packed.instantiate()
-	if scene_root == null:
-		push_warning("GlbHeli: model not found yet at " + path)
-		scene_root = Node3D.new()
+func _load_glb() -> Node3D:
+	var path: String = str(spec.get("model_path", ""))
+	var scene_root := _load_glb_scene(path)
 	scene_root.name = "MeshRoot"
 	model.add_child(scene_root)
 
@@ -92,47 +75,10 @@ func _load_glb() -> void:
 			gear_nodes.append({node = g, base_pos = g.position, base_rot = g.rotation, name = gn})
 
 	_tune_materials(scene_root)
+	return scene_root
 
-func _find_node(n: Node, target: String) -> Node3D:
-	if n.name == target or n.name.begins_with(target + ".") or n.name.begins_with(target + "_"):
-		if n is Node3D: return n
-	for c in n.get_children():
-		var f := _find_node(c, target)
-		if f != null: return f
-	return null
-
-func _tune_materials(n: Node) -> void:
-	if n is MeshInstance3D:
-		var mi := n as MeshInstance3D
-		var lname := mi.name.to_lower()
-		var is_glass := ("glass" in lname) or ("canopy" in lname and not ("frame" in lname or "mullion" in lname or "roof" in lname or "bow" in lname or "pillar" in lname)) or ("window" in lname)
-		if is_glass:
-			var g := StandardMaterial3D.new()
-			g.albedo_color = Color(0.14, 0.22, 0.27, 0.28)
-			g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			g.roughness = 0.03; g.metallic = 0.22; g.metallic_specular = 1.0
-			g.cull_mode = BaseMaterial3D.CULL_BACK
-			mi.material_override = g
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		elif "seat" in lname or "bulkhead" in lname:
-			# Replaced by full-detail sculpted seats and sealed full-height cabin bulkheads
-			mi.visible = false
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		elif ("frame" in lname) or ("mullion" in lname) or ("pillar" in lname) or ("post" in lname):
-			# Upgrade bare flat-colored canopy struts to micro-grained painted metal so they look shaded from inside!
-			var base_c := Color("24282e")
-			if mi.mesh and mi.mesh.get_surface_count() > 0:
-				var sm = mi.mesh.surface_get_material(0)
-				if sm is StandardMaterial3D:
-					base_c = (sm as StandardMaterial3D).albedo_color.darkened(0.22)
-			mi.material_override = crinkle_mat(base_c, 0.56, 0.24, 16.0)
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		else:
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	for c in n.get_children():
-		_tune_materials(c)
-
-func _setup_lights() -> void:
+func _setup_lights(ext: Node3D = null) -> void:
+	var le := _find_light_empties(ext)
 	var lt := func(c: Color, pos: Vector3, r := 0.04) -> MeshInstance3D:
 		return mk(Gfx.sphere(r, 10, 6), Gfx.unshaded(c, 5.0), pos.x, pos.y, pos.z, null, false)
 	var span := 1.0
@@ -148,36 +94,42 @@ func _setup_lights() -> void:
 		"mi35": span = 2.65; nose_z = -6.8
 		"ah64": span = 2.55; nose_z = -5.4
 		"ah1": span = 1.62; nose_z = -5.0
+	var p_nav_l: Vector3 = le.get("NavLeft", Vector3(-span, 1.35, -0.5))
+	var p_nav_r: Vector3 = le.get("NavRight", Vector3(span, 1.35, -0.5))
+	var p_nav_t: Vector3 = le.get("NavTail", Vector3(0.0, top_y * 0.72, tail_z))
 	navL = [
-		lt.call(Color(1, 0.12, 0.12), Vector3(-span, 1.35, -0.5), 0.035),
-		lt.call(Color(0.12, 1, 0.24), Vector3(span, 1.35, -0.5), 0.035),
-		lt.call(Color(0.96, 0.96, 1.0), Vector3(0.0, top_y * 0.72, tail_z), 0.035)
+		lt.call(Color(1, 0.12, 0.12), p_nav_l, 0.035),
+		lt.call(Color(0.12, 1, 0.24), p_nav_r, 0.035),
+		lt.call(Color(0.96, 0.96, 1.0), p_nav_t, 0.035)
 	]
-	strobeL = [lt.call(Color(1, 0.08, 0.06), Vector3(0.0, top_y * 0.95, tail_z - 0.25), 0.045)]
-	if sim.IS_TWIN:
-		strobeL.append(lt.call(Color(1, 0.08, 0.06), Vector3(0.0, 0.42, 0.8), 0.045))
+	var p_str_t: Vector3 = le.get("StrobeTop", Vector3(0.0, top_y * 0.95, tail_z - 0.25))
+	strobeL = [lt.call(Color(1, 0.08, 0.06), p_str_t, 0.045)]
+	if sim.IS_TWIN or le.has("StrobeBot"):
+		var p_str_b: Vector3 = le.get("StrobeBot", Vector3(0.0, 0.42, 0.8))
+		strobeL.append(lt.call(Color(1, 0.08, 0.06), p_str_b, 0.045))
+	var p_ldg: Vector3 = le.get("LandingLight", Vector3(0.0, 0.85, nose_z))
 	ldg = SpotLight3D.new()
 	ldg.light_color = Color("fff6e6"); ldg.light_energy = 0.0
 	ldg.spot_range = 650.0; ldg.spot_angle = 34.0; ldg.spot_attenuation = 0.50; ldg.spot_angle_attenuation = 0.65
-	ldg.position = Vector3(0.0, 0.85, nose_z)
+	ldg.position = p_ldg
 	model.add_child(ldg)
-	ldg.look_at_from_position(ldg.position, Vector3(0.0, -1.5, nose_z - 18.0))
+	ldg.look_at_from_position(ldg.position, Vector3(p_ldg.x, -1.5, p_ldg.z - 18.0))
 
 	ldg_flood = SpotLight3D.new()
 	ldg_flood.light_color = Color("fff1d8"); ldg_flood.light_energy = 0.0
 	ldg_flood.spot_range = 175.0; ldg_flood.spot_angle = 68.0; ldg_flood.spot_attenuation = 0.62; ldg_flood.spot_angle_attenuation = 0.55
-	ldg_flood.position = Vector3(0.0, 0.80, nose_z)
+	ldg_flood.position = p_ldg + Vector3(0.0, -0.05, 0.0)
 	model.add_child(ldg_flood)
-	ldg_flood.look_at_from_position(ldg_flood.position, Vector3(0.0, -4.8, nose_z - 10.0))
+	ldg_flood.look_at_from_position(ldg_flood.position, Vector3(p_ldg.x, -4.8, p_ldg.z - 10.0))
 
 	taxi_omni = OmniLight3D.new()
 	taxi_omni.light_color = Color("ffeed4"); taxi_omni.light_energy = 0.0
 	taxi_omni.omni_range = 32.0; taxi_omni.omni_attenuation = 1.05
-	taxi_omni.position = Vector3(0.0, 0.85, nose_z - 0.5)
+	taxi_omni.position = p_ldg + Vector3(0.0, 0.0, -0.5)
 	model.add_child(taxi_omni)
 
 	ldg_lens = Gfx.unshaded(Color("fff4dc"), 0.2)
-	mk(Gfx.sphere(0.055, 12, 8), ldg_lens, 0.0, 0.82, nose_z + 0.04, null, false)
+	mk(Gfx.sphere(0.055, 12, 8), ldg_lens, p_ldg.x, p_ldg.y - 0.03, p_ldg.z + 0.04, null, false)
 
 	var seat_l: Vector3 = spec.cam_seat - Vector3(0, float(spec.model_y), 0)
 	var nvg: bool = str(spec.id) in ["mi35", "ah64", "ah1"]

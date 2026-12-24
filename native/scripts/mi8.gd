@@ -29,66 +29,89 @@ var ang := 0.0; var tra := 0.0
 var P8: StandardMaterial3D; var OL: StandardMaterial3D
 
 func _init(s: Sim) -> void:
-	sim = s; _init_mats(); name = "Mi8"
+	sim = s; _init_mats(); _init_mi8_mats(); name = "Mi8"
 	model = Node3D.new(); model.position.y = -1.9; add_child(model); MM = model
-	_mats(); _fuselage(); _engines(); _rotor(); _tail(); _gear(); _cockpit(); _details()
+	var path := str(sim.SPEC.get("model_path", ""))
+	if path == "":
+		path = "res://models/mi8.glb"
+	var scene_root := _load_glb_scene(path)
+	scene_root.name = "MeshRoot"
+	model.add_child(scene_root)
+	_bind_glb_nodes(scene_root)
+	_tune_materials(scene_root)
+	_setup_lights(scene_root)
+	_cockpit()
+	_cockpit_extras()
 
-func _mats() -> void:
-	var W := 2048; var H := 1024; var rng := RandomNumberGenerator.new(); rng.seed = 8
-	var img := Image.create(W, H, false, Image.FORMAT_RGBA8); img.fill(Color("4f555a"))
-	var ell := func(cx: float, cy: float, rx: float, ry: float, c: Color):
-		for y in range(maxi(0, int(cy - ry)), mini(H, int(cy + ry) + 1)):
-			var dy := (y - cy) / ry
-			if absf(dy) > 1: continue
-			var hw := rx * sqrt(1 - dy * dy)
-			var x0 := int(cx - hw); var x1 := int(cx + hw)
-			for xx in [x0, x0 + W, x0 - W]:
-				var a: int = maxi(0, xx); var b: int = mini(W, xx + (x1 - x0))
-				if b > a: img.fill_rect(Rect2i(a, y, b - a, 1), c)
-	# plain dark-grey military finish (Mi-8MTV), very subtle tonal variation and panel seams
-	for i in 60:
-		var t := (rng.randf() - .5) * .035
-		ell.call(rng.randf() * W, rng.randf() * H, 80 + rng.randf() * 220, 40 + rng.randf() * 120, Color("4f555a").lightened(t) if t > 0 else Color("4f555a").darkened(-t))
-	for u in range(0, W, 96):
-		img.fill_rect(Rect2i(u, 0, 1, H), Color("3f4448"))
-		for y in range(0, H, 7): img.fill_rect(Rect2i(u + 3, y, 2, 2), Color("5c6267"))
-	for v in [.1, .22, .3, .62, .7, .8, .86, .93]:
-		img.fill_rect(Rect2i(0, int((1 - v) * H), W, 1), Color("3f4448"))
-		for x in range(0, W, 7): img.fill_rect(Rect2i(x, int((1 - v) * H) + 3, 2, 2), Color("5c6267"))
-	# left sliding door (with rails added in 3D), rear clamshell door split
-	var seam := func(z0: float, th0: float, z1: float, th1: float):
-		var n := 80
-		for i in n + 1:
-			var t := float(i) / n
-			var q := uv_of(K8, lerpf(z0, z1, t), lerpf(th0, th1, t), W, H)
-			img.fill_rect(Rect2i(int(q.x), int(q.y), 3, 3), Color("2c3034"))
-	var tt := door_th()
-	seam.call(DOOR.z0, tt[0], DOOR.z1, tt[0]); seam.call(DOOR.z0, tt[1], DOOR.z1, tt[1]); seam.call(DOOR.z0, tt[0], DOOR.z0, tt[1]); seam.call(DOOR.z1, tt[0], DOOR.z1, tt[1])
-	seam.call(2.25, 1.5 * PI, 3.64, 1.5 * PI); seam.call(2.25, 1.12 * PI, 2.25, 1.88 * PI)
-	# exhaust soot along the upper sides behind the engines, dusty belly
-	var nz := Gfx.noise_img(256, .02, 81, 4); nz.resize(W, H)
-	for y in range(0, H, 4):
-		var th := float(y) / H * TAU
-		for x in range(0, W, 4):
-			var u := float(x) / W; var z := lerpf(-7.62, 3.65, .5 - .5 * cos(PI * u))
-			var a := 0.0
-			var up := sin(th)
-			if z > -1.2 and up > .45 and up < .95: a = .35 * U.sstep(-1.2, .2, z) * (1 - U.sstep(2.0, 3.6, z)) * (.5 + nz.get_pixel(x, y).r)
-			if up < -.5: a = maxf(a, .12 * (-up - .5) * 2 * nz.get_pixel(x, y).r)
-			if a > .01: img.fill_rect(Rect2i(x, y, 4, 4), img.get_pixel(x, y).darkened(a))
-	P8 = StandardMaterial3D.new(); P8.albedo_texture = Gfx.tex(img); P8.roughness = .62; P8.normal_enabled = true; P8.normal_texture = Gfx.nmap(img, 1.2); P8.normal_scale = .7
-	P8.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; P8.clearcoat_enabled = true; P8.clearcoat = .15; P8.clearcoat_roughness = .5
-	OL = Gfx.mat(Color("4b5156"), .62, .05)
-	M.rub = Gfx.mat(Color("141414"), .92); M.soot = Gfx.mat(Color("2e2f30"), .6, .6); M.soot.cull_mode = BaseMaterial3D.CULL_DISABLED; M.gm = Gfx.mat(Color("6d756a"), .45, .7)
-	var g := StandardMaterial3D.new(); g.albedo_color = Color(.15, .24, .28, .7); g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; g.roughness = .04; g.metallic = .55; g.cull_mode = BaseMaterial3D.CULL_BACK
-	M.g8 = g
-	var gi := StandardMaterial3D.new(); gi.albedo_color = Color(.62, .7, .72, .1); gi.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; gi.roughness = .05; gi.cull_mode = BaseMaterial3D.CULL_FRONT
-	M.g8i = gi
+func _init_mi8_mats() -> void:
 	M.inner8 = StandardMaterial3D.new(); M.inner8.albedo_color = Color("5a7673"); M.inner8.roughness = .86; M.inner8.cull_mode = BaseMaterial3D.CULL_FRONT
 	M.inner8.normal_enabled = true; M.inner8.normal_texture = _TEX_NRM_CRK; M.inner8.uv1_scale = Vector3(50, 50, 1)
 	M.pan8 = crinkle_mat(Color("3b676b"), 0.62, 0.14, 18.0)
 	M.wall = surf_mat(Color("4c6c6e"), Color("344c4e"), 0.80, 0.08, 7.0, 1.4, 2.0, 0.12, 0.045)
 	M.panel = M.pan8
+
+func _bind_glb_nodes(scene_root: Node3D) -> void:
+	var mr := _find_node(scene_root, "MainRotorHub")
+	if mr != null:
+		var mr_parent := mr.get_parent()
+		var mr_pos := mr.position
+		var mr_rot := mr.rotation
+		rT = Node3D.new(); rT.name = "RTilt"; rT.position = mr_pos; rT.rotation = mr_rot
+		mr_parent.add_child(rT)
+		rS = Node3D.new(); rS.name = "RSpin"
+		rT.add_child(rS)
+		mr_parent.remove_child(mr)
+		mr.owner = null
+		mr.position = Vector3.ZERO; mr.rotation = Vector3.ZERO
+		rS.add_child(mr)
+		bz = blur_disk(sim.R * 0.99, rT)
+		bz.position.y = 0.06
+	else:
+		rT = grp(MM, 0, sim.HUB.y - float(sim.SPEC.model_y), 0)
+		rS = grp(rT)
+		bz = blur_disk(sim.R * 0.99, rT)
+
+	var tr := _find_node(scene_root, "TailRotorHub")
+	if tr != null:
+		tS = tr
+	else:
+		tS = grp(MM, sim.TRP.x, sim.TRP.y - float(sim.SPEC.model_y), sim.TRP.z)
+
+func _setup_lights(scene_root: Node3D) -> void:
+	var le := _find_light_empties(scene_root)
+	var lt := func(c: Color, pos: Vector3, r := .05) -> MeshInstance3D:
+		return mk(Gfx.sphere(r, 10, 6), Gfx.unshaded(c, 6), pos.x, pos.y, pos.z, null, false)
+	var p_nav_l: Vector3 = le.get("NavLeft", Vector3(-1.62, 1.28, -2.75))
+	var p_nav_r: Vector3 = le.get("NavRight", Vector3(1.62, 1.28, -2.75))
+	var p_nav_t: Vector3 = le.get("NavTail", Vector3(0.0, 2.65, 10.88))
+	var p_str_t: Vector3 = le.get("StrobeTop", Vector3(0.0, 3.14, 5.00))
+	var p_str_b: Vector3 = le.get("StrobeBot", Vector3(0.0, 0.46, -0.60))
+	var p_ldg: Vector3 = le.get("LandingLight", Vector3(0.0, 0.70, -6.38))
+	nav8 = [
+		lt.call(Color(1, .13, .13), p_nav_l),
+		lt.call(Color(.13, 1, .25), p_nav_r),
+		lt.call(Color.WHITE, p_nav_t),
+	]
+	bcn = [
+		lt.call(Color(1, .06, .06), p_str_t, .09),
+		lt.call(Color(1, .06, .06), p_str_b, .09),
+	]
+	for dx in [-.4, .4]:
+		var s := SpotLight3D.new(); s.light_color = Color("fff6e6"); s.light_energy = 0
+		s.spot_range = 650; s.spot_angle = 36; s.spot_attenuation = 0.50; s.spot_angle_attenuation = 0.65
+		s.position = p_ldg + Vector3(dx, 0.0, 0.0)
+		MM.add_child(s); s.look_at_from_position(s.position, Vector3(p_ldg.x + dx, -1.6, p_ldg.z - 18.0)); ldgs.append(s)
+	ldg_flood = SpotLight3D.new(); ldg_flood.light_color = Color("fff1d8"); ldg_flood.light_energy = 0
+	ldg_flood.spot_range = 190; ldg_flood.spot_angle = 68; ldg_flood.spot_attenuation = 0.62; ldg_flood.spot_angle_attenuation = 0.55
+	ldg_flood.position = p_ldg + Vector3(0, 0.05, 0)
+	MM.add_child(ldg_flood); ldg_flood.look_at_from_position(ldg_flood.position, Vector3(0, -5.0, p_ldg.z - 10.0))
+	taxi_omni = OmniLight3D.new(); taxi_omni.light_color = Color("ffeed4"); taxi_omni.light_energy = 0
+	taxi_omni.omni_range = 34; taxi_omni.omni_attenuation = 1.05; taxi_omni.position = p_ldg + Vector3(0, 0.15, -0.4)
+	MM.add_child(taxi_omni)
+	dome_light = OmniLight3D.new(); dome_light.light_color = Color("ffe8c8"); dome_light.light_energy = 0
+	dome_light.light_specular = 0.08; dome_light.omni_range = 3.8; dome_light.omni_attenuation = 1.2
+	dome_light.position = Vector3(0, 2.55, -5.60)
+	MM.add_child(dome_light)
 
 # ---------- glazing geometry helpers (ported) ----------
 func sec8(z: float) -> Dictionary:
@@ -135,177 +158,12 @@ static func in_p(P: Array, x: float, y: float) -> bool:
 func w3(w: Dictionary, sd: int, a: float, b: float) -> Vector3:
 	return Vector3(sd * a, b, front_z(a, b)) if w.f else Vector3(sd * side_x(a, b), b, a)
 
-func _fuselage() -> void:
-	WIN = [{f = true, P = rpoly([[.06, 1.8], [.86, 1.8], [.97, 2.42], [.06, 2.56]], .08)}, {f = true, P = rpoly([[.09, 2.65], [.83, 2.53], [.71, 2.78], [.09, 2.84]], .05)},
-		{f = false, P = rpoly([[-6.93, 1.78], [-6.31, 1.78], [-6.31, 2.46]], .06)}, {f = false, P = sell(BLI.cz, BLI.cy, BLI.hz, BLI.hy, BLI.e)}]
-	var yc := []
-	for j in 201: yc.append(sec_pt(K8, -2, -PI / 2 + j / 200.0 * PI, O8).y)
-	var ycab := func(th: float) -> float:
-		var s := asin(sin(th)); return yc[clampi(roundi((s + PI / 2) / PI * 200), 0, 200)]
-	var mask := func(z: float, th: float) -> int:
-		var c := cos(th)
-		if z < -5.3:
-			var p := sec_pt(K8, z, th, O8); var ax := absf(p.x)
-			for w in WIN:
-				if w.f:
-					if in_p(w.P, ax, p.y) and p.z < front_z(ax, p.y) + .06: return 1
-				elif in_p(w.P, p.z, p.y): return 1
-			return 0
-		if absf(c) > .6 and z > -4.3 and z < 2.4:
-			var y: float = ycab.call(th)
-			for pz in PORTS:
-				if (z - pz) * (z - pz) + (y - 2.02) * (y - 2.02) < .04: return 1
-		return 0
-	var fus := loft(K8, 260, 160, O8, mask)
-	var o := mk(fus, null); o.set_surface_override_material(0, P8); o.set_surface_override_material(1, M.g8)
-	var i2 := mk(fus, null, 0, 0, 0, null, false); i2.set_surface_override_material(0, M.inner8); i2.set_surface_override_material(1, M.g8i)
-	# pane frames
-	for w in WIN:
-		var cx := 0.0; var cy := 0.0
-		for p in w.P: cx += p[0]; cy += p[1]
-		cx /= w.P.size(); cy /= w.P.size()
-		for sd in [1, -1]:
-			var pts := PackedVector3Array()
-			for p in w.P:
-				var d := Vector2(p[0] - cx, p[1] - cy).length()
-				pts.append(w3(w, sd, p[0] + (cx - p[0]) / d * -.012, p[1] + (cy - p[1]) / d * -.012))
-			mk(Gfx.tube(pts, .034, 6, true), OL, 0, 0, 0, null, false)
-	# sliding blisters
-	for sd in [1, -1]:
-		var NR := 8; var NA := 40; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var rings := []
-		for i in NR + 1:
-			var r := float(i) / NR; var ring := []
-			for p in sell(BLI.cz, BLI.cy, BLI.hz, BLI.hy, BLI.e, NA, r):
-				ring.append(Vector3(sd * (side_x(p[0], p[1]) + BLI.bul * sqrt(maxf(0, 1 - pow(r, 2.5)))), p[1], p[0]))
-			rings.append(ring)
-		for i in NR:
-			for j in NA:
-				var a: Vector3 = rings[i][j]; var b: Vector3 = rings[i][(j + 1) % NA]; var c: Vector3 = rings[i + 1][j]; var d: Vector3 = rings[i + 1][(j + 1) % NA]
-				var tri := [a, c, b, b, c, d] if sd > 0 else [a, b, c, b, d, c]
-				for v in tri: st.add_vertex(v)
-		st.generate_normals()
-		var bm := st.commit()
-		mk(bm, M.g8, 0, 0, 0, null, false)
-		var rim := PackedVector3Array()
-		for p in sell(BLI.cz, BLI.cy, BLI.hz, BLI.hy, BLI.e, NA): rim.append(Vector3(sd * (side_x(p[0], p[1]) + .015), p[1], p[0]))
-		mk(Gfx.tube(rim, .045, 6, true), OL)
-	# pitot tubes and wipers
-	for sd in [1, -1]:
-		mk(Gfx.cyl(.012, .02, .6, 8), M.chrome, sd * .68, 1.62, front_z(.62, 1.62) - .2).rotation.x = PI / 2
-		var a := w3(WIN[0], sd, .5, 1.84) + Vector3(0, .02, -.03); var b := w3(WIN[0], sd, .84, 2.06) + Vector3(0, .02, -.03)
-		mk(Gfx.line_tube(a, b, .009, 6), M.black)
-	# porthole rims
-	var ty := 0.0
-	var a0 := -1.2; var b0 := 1.4
-	for i in 30:
-		var m := (a0 + b0) / 2
-		if sec_pt(K8, -2, m, O8).y < 2.02: a0 = m
-		else: b0 = m
-	ty = (a0 + b0) / 2
-	for pz in PORTS:
-		for sd in [1, -1]:
-			var p := sec_pt(K8, pz, ty if sd > 0 else PI - ty, O8)
-			var t := mk(Gfx.torus(.205, .026, 32, 8), M.dark, p.x, p.y, p.z); t.rotation.z = PI / 2
-
-func _engines() -> void:
-	var KE := [[-4.7, .05, 3.25, 3.05], [-4.5, .78, 3.68, 2.86], [-4.0, .95, 3.86, 2.86], [0, .98, 3.92, 2.86], [1.8, .92, 3.82, 2.86], [2.8, .62, 3.55, 2.88], [3.15, .04, 3.15, 2.95]]
-	mk(loft(KE, 120, 80, {nx = 3, nt = 2.6, nb = 5, cf = .3}), P8)
-	for sd in [-1, 1]:
-		var x = sd * .42
-		mk(Gfx.torus(.27, .05, 32, 8), M.steel, x, 3.32, -4.62).rotation.x = PI / 2
-		var d := mk(Gfx.sphere(.42, 32, 12, true), M.gm, x, 3.32, -4.7); d.rotation.x = -PI / 2; d.scale = Vector3(1, .75, 1)
-		mk(Gfx.torus(.42, .03, 32, 6), M.steel, x, 3.32, -4.68).rotation.x = PI / 2
-		mk(Gfx.tube(PackedVector3Array([Vector3(sd * .7, 3.28, -1.0), Vector3(sd * 1.0, 3.3, -1.15), Vector3(sd * 1.27, 3.18, -.92), Vector3(sd * 1.4, 3.06, -.5)]), .2, 16), M.soot)
-		for k in 4: mk(Gfx.box(.1, .03, .05), M.steel, sd * .93, 3.45, -3.6 + k * 1.4)
-	var fan := mk(Gfx.torus(.38, .05, 32, 8), M.steel, 0, 3.62, 2.55); fan.rotation.x = -.9 + PI / 2
-	var fd := mk(Gfx.cyl(.37, .37, .01, 32), M.black, 0, 3.6, 2.52); fd.rotation.x = -.9 + PI / 2
-	mk(Gfx.sphere(.72, 32, 12), OL, 0, 3.86, .1).scale = Vector3(1, .45, 1.35)
-	mk(Gfx.cyl(.09, .11, .3, 16), M.soot, 1.05, 3.55, 1.4).rotation.z = PI / 2
-
-func _rotor() -> void:
-	mk(Gfx.cyl(.15, .19, .75, 32), M.steel, 0, 4.12, 0)
-	sw = grp(MM, 0, 4.0, 0)
-	mk(Gfx.cyl(.44, .46, .05, 40), M.steel, 0, 0, 0, sw); mk(Gfx.cyl(.4, .43, .05, 40), M.dark, 0, .055, 0, sw)
-	rT = grp(MM, 0, 4.45, 0); rS = grp(rT)
-	# hub: forged body, lower flange, top cap
-	mk(Gfx.cyl(.27, .3, .36, 32), M.steel, 0, 0, 0, rS)
-	mk(Gfx.cyl(.33, .33, .05, 32), M.steel, 0, -.18, 0, rS)
-	mk(Gfx.cyl(.2, .26, .08, 32), M.steel, 0, .22, 0, rS)
-	mk(Gfx.sphere(.2, 24, 10, true), M.steel, 0, .26, 0, rS).scale = Vector3(1, .45, 1)
-	var bg := blade_geo(.05, 9.75, .53, .12, 120, 20, true, -.09, Color(.45, .46, .48))
-	for k in 5:
-		var az := grp(rS); az.rotation.y = k * TAU / 5
-		# arm, flapping-hinge yoke and pin
-		mk(Gfx.box(.52, .15, .2), M.steel, .48, 0, 0, az)
-		for z in [-.1, .1]: mk(Gfx.box(.16, .2, .04), M.steel, .8, 0, z, az)
-		mk(Gfx.cyl(.03, .03, .26, 10), M.dark, .8, 0, 0, az).rotation.x = PI / 2
-		# hydraulic lag damper and pitch link
-		mk(Gfx.line_tube(Vector3(.3, .09, .14), Vector3(1.0, .05, .17), .035, 10), M.dark, 0, 0, 0, az)
-		mk(Gfx.cyl(.018, .018, .32, 8), M.steel, .42, -.23, -.14, az)
-		var cone := grp(az, .9); var pit := grp(cone)
-		var b := mk(bg, M.blade, 0, 0, 0, pit); b.rotation.x = PI
-		# pitch housing (axial hinge) with horn
-		mk(Gfx.cyl(.09, .1, .5, 16), M.steel, .25, 0, 0, pit).rotation.z = PI / 2
-		mk(Gfx.cyl(.07, .09, .12, 16), M.steel, .55, 0, 0, pit).rotation.z = PI / 2
-		mk(Gfx.box(.06, .04, .16), M.steel, .12, -.04, -.14, pit)
-		bl.append({cone = cone, pit = pit})
-	bz = blur_disk(10.645, rT)
-
-func _tail() -> void:
-	mk(loft([[3.0, .66, 3.25, 1.9], [9.9, .31, 3.0, 2.42], [10.3, .28, 3.02, 2.48]], 120, 48, {nx = 2, nt = 2, nb = 2, cf = .5}), P8)
-	mk(Gfx.line_tube(Vector3(0, 3.22, 3.1), Vector3(0, 3.03, 9.9), .1, 12), OL)
-	mk(ext([[9.45, 2.6], [10.4, 2.55], [10.95, 4.7], [10.72, 4.9], [10.32, 4.85], [9.95, 3.25]], .26), P8)
-	mk(Gfx.box(.42, .5, .75), OL, 0, 2.85, 9.75)
-	mk(Gfx.box(.8, .09, 1.1), OL, 0, 2.06, 5.6)
-	var p := []
-	var na := func(x: float) -> float: return .6 * (.2969 * sqrt(x) - .126 * x - .3516 * x * x + .2843 * x * x * x - .1036 * x * x * x * x)
-	for i in 33:
-		var x := 1 - i / 32.0; p.append([8.6 + x * .9, 2.32 + na.call(x) * .9])
-	for i in range(1, 32):
-		var x := i / 32.0; p.append([8.6 + x * .9, 2.32 - na.call(x) * .9])
-	mk(ext(p, 2.9), P8)
-	mk(Gfx.sphere(.24, 16, 10), OL, -.1, 4.6, 10.65).scale = Vector3(1, 1, 1.3)
-	var tH := grp(MM, -.42, 4.6, 10.62); tS = grp(tH)
-	var tg := blade_geo(.25, 1.954, .27, .12, 32, 12, true, -.1, Color(.45, .46, .48))
-	for k in 3:
-		var g := grp(tS); g.rotation.x = k * TAU / 3
-		var b := mk(tg, M.blade, 0, 0, 0, g); b.rotation.z = PI / 2
-	mk(Gfx.cyl(.13, .13, .16, 16), M.steel, 0, 0, 0, tS).rotation.z = PI / 2
-	mk(Gfx.tube(PackedVector3Array([Vector3(0, 2.35, 9.5), Vector3(0, 1.08, 9.95), Vector3(0, 1.0, 10.35), Vector3(0, 1.6, 10.62)]), .045, 8), M.steel)
-
-func _gear() -> void:
-	var tire := func(r: float, t: float, x: float, y: float, z: float):
-		mk(Gfx.torus(r, t, 32, 10), M.rub, x, y, z).rotation.z = PI / 2
-		mk(Gfx.cyl(r * .78, r * .78, t * 1.8, 24), M.steel, x, y, z).rotation.z = PI / 2
-		mk(Gfx.cyl(r * .3, r * .3, t * 2.1, 12), M.dark, x, y, z).rotation.z = PI / 2
-	for sd in [-1, 1]: tire.call(.22, .085, sd * .17, .3, -3.6)
-	mk(Gfx.cyl(.06, .07, .85, 12), M.chrome, 0, .78, -3.6); mk(Gfx.cyl(.085, .085, .4, 12), OL, 0, 1.0, -3.6); mk(Gfx.box(.5, .08, .12), M.steel, 0, .3, -3.6)
-	var tub := func(a: Vector3, b: Vector3, r: float, m: Material = M.steel): mk(Gfx.line_tube(a, b, r, 8), m)
-	for sd in [-1, 1]:
-		tire.call(.33, .12, sd * 2.25, .45, .65)
-		tub.call(Vector3(sd * 2.12, .5, .65), Vector3(sd * 1.75, 1.3, .65), .06, M.chrome); tub.call(Vector3(sd * 1.75, 1.3, .65), Vector3(sd * 1.4, 1.95, .65), .085, OL)
-		tub.call(Vector3(sd * 2.15, .47, .65), Vector3(sd * 1.12, .62, 1.25), .055); tub.call(Vector3(sd * 2.15, .47, .65), Vector3(sd * 1.12, .62, .05), .055)
-		var tk := mk(Gfx.capsule(.42, 2.6), OL, sd * 1.62, 1.28, -1.2); tk.rotation.x = PI / 2; tk.scale = Vector3(.9, 1, 1)
-		for z in [-2, -.4]: tub.call(Vector3(sd * 1.3, 1.5, z), Vector3(sd * 1.22, 1.75, z), .03)
-	var lt := func(c: Color, x: float, y: float, z: float, r := .05) -> MeshInstance3D: return mk(Gfx.sphere(r, 10, 6), Gfx.unshaded(c, 6), x, y, z, null, false)
-	nav8 = [lt.call(Color(1, .13, .13), -1.62, 1.28, -2.75), lt.call(Color(.13, 1, .25), 1.62, 1.28, -2.75), lt.call(Color.WHITE, 0, 2.6, 10.3)]
-	bcn = [lt.call(Color(1, .06, .06), 0, 3.12, 5.0, .09), lt.call(Color(1, .06, .06), 0, .46, -.6, .09)]
-	for x in [-.4, .4]:
-		mk(Gfx.cyl(.11, .11, .06, 16), M.chrome, x, .6, -6.3)
-		var s := SpotLight3D.new(); s.light_color = Color("fff6e6"); s.light_energy = 0; s.spot_range = 650; s.spot_angle = 36; s.spot_attenuation = 0.50; s.spot_angle_attenuation = 0.65; s.position = Vector3(x, .70, -6.3)
-		MM.add_child(s); s.look_at_from_position(s.position, Vector3(x, -1.6, -24)); ldgs.append(s)
-	ldg_flood = SpotLight3D.new(); ldg_flood.light_color = Color("fff1d8"); ldg_flood.light_energy = 0; ldg_flood.spot_range = 190; ldg_flood.spot_angle = 68; ldg_flood.spot_attenuation = 0.62; ldg_flood.spot_angle_attenuation = 0.55; ldg_flood.position = Vector3(0, .75, -6.3)
-	MM.add_child(ldg_flood); ldg_flood.look_at_from_position(ldg_flood.position, Vector3(0, -5.0, -16))
-	taxi_omni = OmniLight3D.new(); taxi_omni.light_color = Color("ffeed4"); taxi_omni.light_energy = 0; taxi_omni.omni_range = 34; taxi_omni.omni_attenuation = 1.05; taxi_omni.position = Vector3(0, .85, -6.7)
-	MM.add_child(taxi_omni)
-	dome_light = OmniLight3D.new(); dome_light.light_color = Color("ffe8c8"); dome_light.light_energy = 0; dome_light.light_specular = 0.08; dome_light.omni_range = 3.8; dome_light.omni_attenuation = 1.2; dome_light.position = Vector3(0, 2.55, -5.60)
-	MM.add_child(dome_light)
-
 func _cockpit() -> void:
 	setup_cockpit_lighting(cam_seat() - Vector3(0, -1.9, 0), false, true)
-	# Aluminum diamond-treadplate cockpit floor
+	# Aluminum diamond-treadplate cockpit floor + lower cockpit cheek closure panels
 	mk(Gfx.box(2.2, .05, 2.3), M.tread, 0, .95, -5.9, null, false)
+	for sd in [-1, 1]:
+		mk(Gfx.box(.06, .76, 1.85), M.wall, sd * 1.13, 1.32, -5.60, null, false)
 	# Left & right Soviet turquoise side switch consoles densely populated with gleaming toggles, guards, knobs & breakers
 	for sd in [-1, 1]:
 		var cons := grp(MM, sd * 1.0, 1.26, -5.65)
@@ -513,24 +371,7 @@ func _g8() -> void:
 	sm.call("mVolt", .135, {min = 0, max = 30, maj = 10, mn = 2, lab = [0, 10, 20, 30], arcs = [[24, 29, "#2bb24c"]], t = "DC V"}, "volts")
 	sm.call("mApuP", .23, {min = 0, max = 4, maj = 1, mn = .25, lab = [0, 2, 4], arcs = [[1.5, 2.6, "#2bb24c"]], t = "APU AIR"}, "apuP")
 
-## exterior and cockpit extras: door rails and handle, entry step, tank straps, antennas, cockpit fans, compass
-func _details() -> void:
-	var tt := door_th()
-	for y in [DOOR.y1 + .06, DOOR.y0 - .02]:
-		var pts := PackedVector3Array()
-		for i in 11:
-			var z := lerpf(DOOR.z0 - .05, -1.6, i / 10.0); pts.append(Vector3(-side_x(z, y) - .035, y, z))
-		mk(Gfx.tube(pts, .018, 6), M.steel)
-	mk(rbox(.03, .05, .16, .01), M.chrome, -side_x(DOOR.z1 - .1, 1.75) - .03, 1.75, DOOR.z1 - .1)
-	mk(rbox(.3, .03, .4, .01), M.tread, -1.45, .72, (DOOR.z0 + DOOR.z1) / 2)
-	for z in [DOOR.z0 + .05, DOOR.z1 - .05]: mk(Gfx.line_tube(Vector3(-1.32, .73, z), Vector3(-1.2, 1.0, z), .02, 6), M.steel)
-	for sd in [-1, 1]:
-		for z in [-2.05, -.35]:
-			var st := mk(Gfx.torus(.43, .016, 32, 6), M.steel, sd * 1.62, 1.28, z); st.rotation.x = PI / 2; st.scale = Vector3(.9, 1, 1)
-		mk(Gfx.cyl(.05, .05, .03, 12), M.chrome, sd * 1.62, 1.72, -1.6)
-	for z in [6.2, 7.4]: mk(Gfx.cyl(.004, .008, .9, 6), M.black, 0, 3.55, z).rotation.x = .4
-	for z in [-2.2, .9]: mk(rbox(.015, .18, .22, .006), M.dark, 0, .44, z)
-	for x in [-.5, .5]: mk(Gfx.box(.06, .03, .12), M.dark, x, .43, -4.6)
+func _cockpit_extras() -> void:
 	# Iconic Soviet DV-3 cockpit fans bolted cleanly to the windscreen frame (with spinning rubber blades!)
 	for sd in [-1, 1]:
 		var f := grp(MM, sd * .74, 2.40, -6.32); f.rotation = Vector3(-.35, sd * .45, 0)
@@ -543,21 +384,25 @@ func _details() -> void:
 		fans8.append(fsp)
 		mk(Gfx.torus(.086, .0045, 28, 6), M.gunmetal, 0, 0, -.018, f, false).rotation.x = PI / 2
 		for k in 3: mk(Gfx.box(.172, .0035, .0035), M.steel, 0, 0, -.022, f, false).rotation.z = k * PI / 3
-		mk(Gfx.line_tube(Vector3(0, 0, .06), Vector3(sd * .06, .12, .16), .010, 8), M.steel, 0, 0, 0, f, false)
-		mk(Gfx.box(.044, .036, .010), M.gunmetal, sd * .06, .12, .16, f, false)
+		mk(Gfx.line_tube(Vector3(0, 0, .06), Vector3(sd * .04, .11, .11), .009, 8), M.steel, 0, 0, 0, f, false)
+		mk(Gfx.box(.044, .036, .010), M.gunmetal, sd * .04, .11, .11, f, false)
 	# Detailed KI-13 standby compass on the windscreen centre post
 	CockpitDetail.compass(self, MM, Vector3(.24, 2.09, -6.20), true)
 
 func animate(dt: float, t: float) -> void:
 	var F := sim; var S := sim.S; var C := sim.C; var rr := F.Om / F.Om0
 	ang += F.Om * dt; tra += F.Om * 5.58 * dt
-	rS.rotation.y = -ang; tS.rotation.x = tra; rT.rotation = Vector3(-F.a1, 0, -F.b1)
-	(bz.material_override as StandardMaterial3D).albedo_color.a = U.sstep(.3, .9, rr) * .5
-	var cone := -.075 + U.sstep(.25, .8, rr) * (.075 + clampf(F.T / (F.MASS * 9.81), 0, 1.5) * .05)
-	for k in 5:
-		var b: Dictionary = bl[k]; var ps := -ang + k * TAU / 5
-		b.cone.rotation.z = cone; b.pit.rotation.x = -((F.th if F.th else .017) + C.cy * .08 * sin(ps) - C.cx * .06 * cos(ps))
-	sw.rotation = Vector3(-C.cy * .1, 0, -C.cx * .08); sw.position.y = 4.0 + C.coll * .06
+	if rS: rS.rotation.y = -ang
+	if tS: tS.rotation.x = tra
+	if rT: rT.rotation = Vector3(-F.a1, 0, -F.b1)
+	if bz: (bz.material_override as StandardMaterial3D).albedo_color.a = U.sstep(.3, .9, rr) * .5
+	if not bl.is_empty():
+		var cone := -.075 + U.sstep(.25, .8, rr) * (.075 + clampf(F.T / (F.MASS * 9.81), 0, 1.5) * .05)
+		for k in mini(5, bl.size()):
+			var b: Dictionary = bl[k]; var ps := -ang + k * TAU / 5
+			b.cone.rotation.z = cone; b.pit.rotation.x = -((F.th if F.th else .017) + C.cy * .08 * sin(ps) - C.cx * .06 * cos(ps))
+	if sw != null:
+		sw.rotation = Vector3(-C.cy * .1, 0, -C.cx * .08); sw.position.y = 4.0 + C.coll * .06
 	for s in sticks: s.rotation = Vector3(-C.cy * .2, 0, -C.cx * .16)
 	col.rotation.x = C.coll * .3 - .08; grp_.rotation.z = -S.twist * 1.2
 	pd[0].position.z = -6.12 + C.ped * .07; pd[1].position.z = -6.12 - C.ped * .07

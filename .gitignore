@@ -2,8 +2,11 @@ build/
 .idea/
 __pycache__/
 *.pyc
+*.blend1
 native/models/*.import
-native/models/*_img.png
+native/models/**/*.import
+native/models/*.png
+native/models/**/*.png
+native/textures/**/*.import
 native/sounds/**/*.import
-
-
+native/baked/world.scn

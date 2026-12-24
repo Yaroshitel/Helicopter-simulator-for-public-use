@@ -150,7 +150,11 @@ func _tour(dir: String) -> void:
 		low = {pos = Vector3(-14, 2.0, 70), at = Vector3(-140, 2, 230)}, hills = {pos = Vector3(-500, 160, -700), at = Vector3(-1500, 60, -1700)},
 		close = {cam = 2, orb = {a = .55, e = .12, d = d * .55}}, closeL = {cam = 2, orb = {a = -1.9, e = .1, d = d * .55}}, top = {cam = 2, orb = {a = 1.2, e = .9, d = d * .75}},
 		night = {cam = 2, orb = {a = .85, e = .18, d = d}, tod = 22.5}, dusk = {pos = Vector3(-60, 30, 120), at = Vector3(0, 2, -40), tod = 19.6},
-		river = {pos = Vector3(560, 40, -300), at = Vector3(700, -3, 300)}, plant = {pos = Vector3(950, 90, 300), at = Vector3(1200, 20, 700)}}
+		river = {pos = Vector3(560, 40, -300), at = Vector3(700, -3, 300)}, plant = {pos = Vector3(950, 90, 300), at = Vector3(1200, 20, 700)},
+		church = {pos = Vector3(-1336, 94, -490), at = Vector3(-1380, 81, -533)},
+		bridge = {pos = Vector3(645, 18, 228), at = Vector3(704, 2, 140)},
+		train = {pos = Vector3(1456, 10, 232), at = Vector3(1490, 3.5, 275)},
+		pylon = {pos = Vector3(920, 24, 1038), at = Vector3(956, 16, 1081)}}
 	var tod0: float = TOD.h
 	var names: PackedStringArray = AUTO.get("views", "ext,rear,cock,cockL,air,town,low,hills,river,plant").split(",")
 	for n in names:
@@ -272,21 +276,20 @@ func apply_quality(qv: int) -> void:
 func _traffic(lanes: Array) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 11
 	var cms := Gfx.car_meshes()
-	var paint := Gfx.mat(Color.WHITE, .24, .35); paint.clearcoat_enabled = true; paint.clearcoat = .65
-	var rim := Gfx.mat(Color("b8bec6"), .28, .85)
 	var hl := Gfx.unshaded(Color("fff0cc"), 1.0); night_lights.append([hl, Color("fff0cc")])
 	var tl := Gfx.unshaded(Color("ff2218"), 0.9); night_lights.append([tl, Color("ff2218")])
 	for i in 22:
 		var P: Array = lanes[i % 4]; var L := 0.0
 		for k in range(1, P.size()): L += P[k].distance_to(P[k - 1])
 		traffic_cars.append({P = P, L = L, u = rng.randf(), v = (6 + rng.randf() * 6) * (1 if rng.randf() < .5 else -1), c = WorldBuilder.CARC[rng.randi() % 9]})
-	for part in [[cms[0], paint, true, true], [cms[1], Gfx.mat(Color("121820"), .05, .45), false, false],
-			[cms[2], Gfx.mat(Color("181a1d"), .85, .1), false, false], [cms[3], rim, false, false],
+	for part in [[cms[0], null, true, true], [cms[1], null, false, false],
+			[cms[2], null, false, false], [cms[3], null, false, false],
 			[cms[4], hl, false, false], [cms[5], tl, false, false]]:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = part[2]; mm.mesh = part[0]; mm.instance_count = 22
 		if part[2]:
 			for i in 22: mm.set_instance_color(i, traffic_cars[i].c)
-			part[1].vertex_color_use_as_albedo = true
+			if part[1] is StandardMaterial3D:
+				(part[1] as StandardMaterial3D).vertex_color_use_as_albedo = true
 		var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = part[1]
 		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if part[3] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		o.visibility_range_end = 1600

@@ -262,6 +262,7 @@ func _init() -> void:
 	for id in ids:
 		var sp: Dictionary = AircraftDB.get_spec(id)
 		print("\n=== ", sp.name, " (", id, ") ===")
+		chk(sp.model_path != "", "model_path configured: " + str(sp.model_path))
 		if sp.model_path != "":
 			chk(FileAccess.file_exists(sp.model_path), "GLB exists: " + sp.model_path)
 			var bytes := FileAccess.get_file_as_bytes(sp.model_path)

@@ -1,8 +1,8 @@
 shader_type spatial;
-// Lightweight shader for distant tree LODs and vineyards: skips double tri-planar sampling,
-// normal mapping, and vertex wind sway for a ~7x fragment speedup at distance.
-render_mode cull_back;
+// Lightweight alpha-cutout shader for distant tree LODs and vineyards.
+render_mode cull_disabled;
 
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 uniform float clump = 2.0;
 uniform float needle = 0.0;
@@ -16,13 +16,16 @@ void vertex() {
 }
 
 void fragment() {
+	vec4 tex = texture(albedo_tex, UV);
+	ALPHA = clamp(tex.a * 1.55, 0.0, 1.0);
+	ALPHA_SCISSOR_THRESHOLD = 0.28;
+
 	float sc = mix(clump, clump * 0.45, needle);
 	float n = texture(noise_t, wp.xz / sc).r;
-	vec3 c = COLOR.rgb * COLOR.rgb * 1.5;
-	c *= 0.72 + 0.56 * n;
-	c = mix(c, c * vec3(0.85, 0.95, 1.08), needle * 0.4);
+	vec3 c = tex.rgb * COLOR.rgb;
+	c *= 0.84 + 0.30 * n;
 	float up = wn.y * 0.5 + 0.5;
-	c *= mix(0.55, 1.08, up);
+	c *= mix(0.68, 1.08, up);
 	ALBEDO = c;
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.2;

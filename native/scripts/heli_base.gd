@@ -384,3 +384,106 @@ func update_cockpit_lighting(el: bool, dome_on: bool, nvg := false, soviet := fa
 	if ck_fill_light:
 		ck_fill_light.light_energy = 0.44 if dome_on else 0.28
 
+# ---------- shared GLB loader, node finder, material tuner & light empties ----------
+
+func _load_glb_scene(path: String) -> Node3D:
+	var scene_root: Node3D = null
+	if path != "" and FileAccess.file_exists(path):
+		var bytes := FileAccess.get_file_as_bytes(path)
+		if bytes.size() > 0:
+			var gltf := GLTFDocument.new()
+			var state := GLTFState.new()
+			var err := gltf.append_from_buffer(bytes, "", state)
+			if err == OK:
+				var gen := gltf.generate_scene(state)
+				if gen is Node3D:
+					scene_root = gen
+	if scene_root == null and path != "" and ResourceLoader.exists(path):
+		var packed = ResourceLoader.load(path)
+		if packed is PackedScene:
+			var inst = packed.instantiate()
+			if inst is Node3D:
+				scene_root = inst
+	if scene_root == null:
+		push_warning("HeliBase: model not found at " + path)
+		scene_root = Node3D.new()
+	return scene_root
+
+func _find_node(n: Node, target: String) -> Node3D:
+	if n == null:
+		return null
+	if n.name == target or n.name.begins_with(target + ".") or n.name.begins_with(target + "_"):
+		if n is Node3D:
+			return n as Node3D
+	for c in n.get_children():
+		var f := _find_node(c, target)
+		if f != null:
+			return f
+	return null
+
+func _node_pos_relative_to(ancestor: Node3D, node: Node3D) -> Vector3:
+	var xf := Transform3D.IDENTITY
+	var cur: Node = node
+	while cur != null and cur != ancestor:
+		if cur is Node3D:
+			xf = (cur as Node3D).transform * xf
+		cur = cur.get_parent()
+	return xf.origin
+
+func _find_light_empties(n: Node) -> Dictionary:
+	var out := {}
+	if n == null:
+		return out
+	var root3d: Node3D = n as Node3D
+	for key in ["NavLeft", "NavRight", "NavTail", "StrobeTop", "StrobeBot", "LandingLight"]:
+		var found := _find_node(n, key)
+		if found != null:
+			out[key] = _node_pos_relative_to(root3d, found) if root3d != null else found.position
+	return out
+
+func _tune_materials(n: Node) -> void:
+	if n is MeshInstance3D:
+		var mi := n as MeshInstance3D
+		var lname := mi.name.to_lower()
+		var is_frame_part := ("frame" in lname) or ("mullion" in lname) or ("roof" in lname) or ("bow" in lname) or ("pillar" in lname) or ("post" in lname)
+		var is_glass := (("glass" in lname) or ("canopy" in lname) or ("window" in lname)) and (not is_frame_part)
+		if is_glass:
+			var g := StandardMaterial3D.new()
+			g.albedo_color = Color(0.14, 0.22, 0.27, 0.28)
+			g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			g.roughness = 0.03
+			g.metallic = 0.22
+			g.metallic_specular = 1.0
+			g.cull_mode = BaseMaterial3D.CULL_BACK
+			mi.material_override = g
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif "seat" in lname or "bulkhead" in lname:
+			mi.visible = false
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else:
+			var has_textured_surface := false
+			if mi.mesh != null:
+				for si in mi.mesh.get_surface_count():
+					var sm = mi.mesh.surface_get_material(si)
+					if sm is StandardMaterial3D:
+						var std := sm as StandardMaterial3D
+						std.cull_mode = BaseMaterial3D.CULL_BACK
+						if std.albedo_texture != null:
+							has_textured_surface = true
+			if mi.material_override is StandardMaterial3D:
+				var mo := mi.material_override as StandardMaterial3D
+				mo.cull_mode = BaseMaterial3D.CULL_BACK
+				if mo.albedo_texture != null:
+					has_textured_surface = true
+			if (("frame" in lname) or ("mullion" in lname) or ("pillar" in lname) or ("post" in lname)) and not has_textured_surface:
+				var base_c := Color("24282e")
+				if mi.mesh and mi.mesh.get_surface_count() > 0:
+					var sm0 = mi.mesh.surface_get_material(0)
+					if sm0 is StandardMaterial3D:
+						base_c = (sm0 as StandardMaterial3D).albedo_color.darkened(0.22)
+				mi.material_override = crinkle_mat(base_c, 0.56, 0.24, 16.0)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	for c in n.get_children():
+		_tune_materials(c)
+
+

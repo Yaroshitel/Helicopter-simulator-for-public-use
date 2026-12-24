@@ -1,0 +1,714 @@
+{
+  "schema_version": "1.0",
+  "project": "Helicopter Flying Simulator",
+  "blender_version": "4.2.23 LTS",
+  "engine_version": "Godot 4.4.1 Forward+",
+  "assets": [
+    {
+      "id": "r22",
+      "category": "helicopter",
+      "name": "Robinson R22 Beta II",
+      "reference_url": "https://commons.wikimedia.org/wiki/File:CC-AOP_(R22_Beta_II).jpg",
+      "reference_notes": "Compact 2-seat teardrop cabin with wrap-around clear bubble windscreen, center windscreen mullion, small chin air vent, dark-metallic grey fuselage with vibrant orange cowling wrap/accent stripe, white 'R22 Beta II' and 'CC-AOP' tailboom registration, tall slim tapered mast fairing with pitot tube and upper cooling louvers, exposed Lycoming O-360 4-cylinder piston engine with side cooling scroll/duct and exhaust pipes, welded steel-tube truss frame supporting the slender tapered tailboom, 2-blade teetering main rotor, and low tubular skids with angled front tips.",
+      "texture_provenance": "Color palette and livery markings derived from Wikimedia Commons CC BY-SA 4.0 reference (CC-AOP); micro-surface panel seams, flush rivets, and engine bay PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "blender_source": {
+        "blend": "tools/blender/blend/r22.blend",
+        "script": "tools/blender/build_r22.py",
+        "blends": [
+          "tools/blender/blend/r22.blend"
+        ]
+      },
+      "exported_files": [
+        "native/models/r22.glb"
+      ],
+      "pbr_maps": {
+        "resolution": "2048x1024",
+        "channels": [
+          "albedo",
+          "normal",
+          "orm"
+        ]
+      },
+      "tri_counts": {
+        "native/models/r22.glb": 16902
+      }
+    },
+    {
+      "id": "r44",
+      "category": "helicopter",
+      "name": "Robinson R44 Raven II",
+      "reference_url": "https://commons.wikimedia.org/wiki/File:Robinson_r44_raven2_helicopter_arp.jpg",
+      "reference_notes": "Sleek 4-seat rounded cabin with large panoramic bubble windscreen, twin side doors with lower glazing and subtle door latches, twin nose-mounted landing lights in recessed fairing, deep metallic navy blue glossy finish with twin gold cheat-line pinstripes, gold 'G-OJAZ' tailboom registration and 'R44 Raven II' badge, tall tapered mast fairing with intake louvers, slender tapered tailboom with red/white striped tailguard stinger and red strobe beacon, dorsal-ventral vertical stabilizer fins with horizontal stabilizer, 2-blade main rotor with yellow/white tip bands, and 2-blade port tail rotor with black/white warning stripes.",
+      "texture_provenance": "Color palette and livery markings derived from Wikimedia Commons Public Domain reference (G-OJAZ); micro-surface panel seams, flush rivets, and glossy clearcoat PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "blender_source": {
+        "blend": "tools/blender/blend/r44.blend",
+        "script": "tools/blender/build_r44.py",
+        "blends": [
+          "tools/blender/blend/r44.blend"
+        ]
+      },
+      "exported_files": [
+        "native/models/r44.glb"
+      ],
+      "pbr_maps": {
+        "resolution": "2048x1024",
+        "channels": [
+          "albedo",
+          "normal",
+          "orm"
+        ]
+      },
+      "tri_counts": {
+        "native/models/r44.glb": 22994
+      }
+    },
+    {
+      "id": "r66",
+      "category": "helicopter",
+      "name": "Robinson R66 Turbine",
+      "reference_url": "https://commons.wikimedia.org/wiki/File:Robinson_R66_Turbine,_Private_JP7659567.jpg",
+      "reference_notes": "Similar 5-seat cabin profile to R44 but with deeper squared-off aft fuselage/baggage compartment and prominent rear turbine exhaust duct with brushed metal heat shield lip, dark teal-blue metallic finish with crisp white/silver twin cheat-line stripes, 'R66 TURBINE' and 'RA-06360' tailboom markings, three dorsal blade antennas on upper tailboom, tall tapered mast fairing, slender tailboom with red/white tailguard stinger, and high-visibility black/white striped tail rotor.",
+      "texture_provenance": "Color palette and markings derived from Wikimedia Commons CC BY-SA 3.0 reference (RA-06360); panel seams, rivets, and turbine exhaust heat-tint PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "blender_source": {
+        "blend": "tools/blender/blend/r66.blend",
+        "script": "tools/blender/build_r66.py",
+        "blends": [
+          "tools/blender/blend/r66.blend"
+        ]
+      },
+      "exported_files": [
+        "native/models/r66.glb"
+      ],
+      "pbr_maps": {
+        "resolution": "2048x1024",
+        "channels": [
+          "albedo",
+          "normal",
+          "orm"
+        ]
+      },
+      "tri_counts": {
+        "native/models/r66.glb": 18870
+      }
+    },
+    {
+      "id": "bell407",
+      "category": "helicopter",
+      "name": "Bell 407GXi",
+      "reference_url": "https://commons.wikimedia.org/wiki/File:Bell_407_(D-HBEN).jpg",
+      "reference_notes": "Streamlined long-nose utility fuselage with large wrap-around upper/chin windows and two side cabin doors with multi-pane glass, metallic sky-blue upper hull and darker royal-blue lower belly/tailboom divided by crisp white/red cheat-lines, '407' emblem and 'D-HBEN' tailboom registration, prominent contoured upper engine cowling with side intake scoops, square cooling screen array, and single upturned dorsal exhaust stack, 4-blade composite main rotor with wide hub cap, horizontal stabilizer with twin endplate vertical fins, ventral tail fin, and high tubular skids.",
+      "texture_provenance": "Color palette and markings derived from Wikimedia Commons CC BY-SA 4.0 reference (D-HBEN); fuselage panel seams, louver grills, and glossy clearcoat PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "blender_source": {
+        "blend": "tools/blender/blend/bell407.blend",
+        "script": "tools/blender/build_bell407.py",
+        "blends": [
+          "tools/blender/blend/bell407.blend"
+        ]
+      },
+      "exported_files": [
+        "native/models/bell407.glb"
+      ],
+      "pbr_maps": {
+        "resolution": "2048x1024",
+        "channels": [
+          "albedo",
+          "normal",
+          "orm"
+        ]
+      },
+      "tri_counts": {
+        "native/models/bell407.glb": 20590
+      }
+    },
+    {
+      "id": "h135",
+      "category": "helicopter",
+      "name": "Airbus H135",
+      "reference_url": "https://commons.wikimedia.org/wiki/File:EC-135_SP-HXX_HEMS.JPG",
+      "reference_notes": "Modern smooth-contoured twin-engine HEMS fuselage with steeply raked black nose cone housing pitot/sensor probes, large frameless-look panoramic cockpit canopy, side sliding cabin doors with square and tall rear windows, bright rescue yellow livery with dynamic sweeping red chevrons, dark blue belly stripe, 'HEMS' and 'SP-HXX' markings, black/dark-grey upper Arrius twin-engine cowling with slanted side exhausts, bearingless 4-blade main rotor with red/yellow tip stripes, and iconic shrouded 10-blade Fenestron tail fan with endplate stabilizers and ventral fin.",
+      "texture_provenance": "HEMS livery palette and markings derived from Wikimedia Commons Attribution reference (SP-HXX); composite panel seams, Fenestron shroud detailing, and clearcoat PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "blender_source": {
+        "blend": "tools/blender/blend/h135.blend",
+        "script": "tools/blender/build_h135.py",
+        "blends": [
+          "tools/blender/blend/h135.blend"
+        ]
+      },
+      "exported_files": [
+        "native/models/h135.glb"
+      ],
+      "pbr_maps": {
+        "resolution": "2048x1024",
+        "channels": [
+          "albedo",
+          "normal",
+          "orm"
+        ]
+      },
+      "tri_counts": {
+        "native/models/h135.glb": 24514
+      }
+    },
+    {
+      "id": "mi8",
+      "category": "helicopter",
+      "name": "Mil Mi-8MTV",
+      "reference_url": "https://commons.wikimedia.org/wiki/File:Mil_Mi-8MTV-5_on_the_MAKS-2009_(01).jpg",
+      "reference_notes": "Heavy twin-turbine transport helicopter with rounded glazed multi-pane nose cockpit (including lower chin observation windows and wiper blades), broad pod-and-boom cargo fuselage with 6 circular cabin portholes per side, large external conformal side fuel tanks/pods, twin TV3-117 turbine nacelles atop cabin with large circular dust-protection (PZU) intakes and flared side exhausts, weathered olive/khaki-tan camouflage over light blue-grey belly with red star and '27' bort number, stubby external weapon outrigger trusses, fixed tricycle landing gear (twin-wheel steerable nose gear + wide-track main wheels on angled oleo struts), 5-blade main rotor, and 3-blade port tail rotor on swept vertical fin.",
+      "texture_provenance": "Camouflage tones, red star/bort markings, and exhaust soot distribution derived from Wikimedia Commons Public Domain reference (MAKS-2009 Mi-8MTV-5); riveted skin panels, hatches, and matte/satin weathering PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "blender_source": {
+        "blend": "tools/blender/blend/mi8.blend",
+        "script": "tools/blender/build_mi8.py",
+        "blends": [
+          "tools/blender/blend/mi8.blend"
+        ]
+      },
+      "exported_files": [
+        "native/models/mi8.glb"
+      ],
+      "pbr_maps": {
+        "resolution": "2048x1024",
+        "channels": [
+          "albedo",
+          "normal",
+          "orm"
+        ]
+      },
+      "tri_counts": {
+        "native/models/mi8.glb": 50902
+      }
+    },
+    {
+      "id": "mi24",
+      "category": "helicopter",
+      "name": "Mil Mi-24V Hind",
+      "reference_url": "https://commons.wikimedia.org/wiki/File:Mil_Mi-24.jpg",
+      "reference_notes": "Iconic heavy gunship-transport with stepped tandem bubble/flat-armored cockpits (distinctive rounded lower gunner canopy + raised pilot blister with flat front armor glass), prominent bulbous twin PZU dust-separator domes above the pilot canopy, asymmetric nose-chin YaKB-12.7 4-barrel rotary cannon turret on starboard cheek and Raduga/FLIR ball under port chin, two-tone green/olive camouflage over pale sky-blue underside, anhedral stub wings with 3 pylons per wing (wingtip launch rails + B-8V20 20-tube 80mm rocket pods), 5-blade articulated main rotor, swept tailfin with 3-blade tail rotor, and retractable tricycle landing gear.",
+      "texture_provenance": "Two-tone green/sky-blue camouflage and stencil markings derived from Wikimedia Commons CC BY-SA 3.0 reference (Mil Mi-24); riveted armor plates, exhaust soot, and matte military paint PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "blender_source": {
+        "blend": "tools/blender/blend/mi24.blend",
+        "script": "tools/blender/build_mi24.py",
+        "blends": [
+          "tools/blender/blend/mi24.blend"
+        ]
+      },
+      "exported_files": [
+        "native/models/mi24.glb"
+      ],
+      "pbr_maps": {
+        "resolution": "2048x1024",
+        "channels": [
+          "albedo",
+          "normal",
+          "orm"
+        ]
+      },
+      "tri_counts": {
+        "native/models/mi24.glb": 18706
+      }
+    },
+    {
+      "id": "mi35",
+      "category": "helicopter",
+      "name": "Mil Mi-35M",
+      "reference_url": "https://commons.wikimedia.org/wiki/File:Mi-35M_(1).jpg",
+      "reference_notes": "Modernized Hind-E with dark charcoal-grey low-visibility tactical finish, yellow bort '54' and 'ВВС РОССИИ' tailboom lettering, shortened cropped stub wings (2 pylons per wing, no wingtip rails), chin-mounted twin-barrel GSh-23L 23mm cannon, large cylindrical OPS-24N gyro-stabilized EO/FLIR turret under port nose, prominent EVU IR exhaust suppressors aft of twin engine nacelles, fixed non-retractable tricycle landing gear (angled main struts + twin nosewheel), and X-configured 4-blade tail rotor with red/white tip stripes.",
+      "texture_provenance": "Charcoal-grey finish, yellow bort markings, and stencil layout derived from Wikimedia Commons CC BY-SA 4.0 reference (Mi-35M); panel lines, rivets, and matte tactical coating PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "blender_source": {
+        "blend": "tools/blender/blend/mi35.blend",
+        "script": "tools/blender/build_mi35.py",
+        "blends": [
+          "tools/blender/blend/mi35.blend"
+        ]
+      },
+      "exported_files": [
+        "native/models/mi35.glb"
+      ],
+      "pbr_maps": {
+        "resolution": "2048x1024",
+        "channels": [
+          "albedo",
+          "normal",
+          "orm"
+        ]
+      },
+      "tri_counts": {
+        "native/models/mi35.glb": 22022
+      }
+    },
+    {
+      "id": "ah64",
+      "category": "helicopter",
+      "name": "Boeing AH-64D Apache Longbow",
+      "reference_url": "https://commons.wikimedia.org/wiki/File:AH-64D_Apache_Longbow.jpg",
+      "reference_notes": "Chiseled multi-chine flat-plate armored attack helicopter in matte CARC Helo Drab olive-brown, stepped flat-pane tandem canopy (CPG forward, raised Pilot aft) with wire-strike cutters, chunky trapezoidal EFAB avionics sponsons with louvered access bays, bulbous nose-mounted M-TADS/PNVS 'Arrowhead' sensor turret, under-chin M230 30mm chain gun, high-mounted twin T700 nacelles with Black Hole IR exhaust suppressors, stub wings carrying M261 19-tube Hydra rocket pods and M299 quad AGM-114 Hellfire racks, AN/APG-78 Longbow mast radome atop 4-blade rotor, 4-blade X-scissor tail rotor, and trailing-arm main gear + tailwheel.",
+      "texture_provenance": "CARC Helo Drab color and US Army stencil cues derived from Wikimedia Commons Public Domain reference (AH-64D); flat-plate rivet rows, louver grilles, and matte CARC PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "blender_source": {
+        "blend": "tools/blender/blend/ah64.blend",
+        "script": "tools/blender/build_ah64.py",
+        "blends": [
+          "tools/blender/blend/ah64.blend"
+        ]
+      },
+      "exported_files": [
+        "native/models/ah64.glb"
+      ],
+      "pbr_maps": {
+        "resolution": "2048x1024",
+        "channels": [
+          "albedo",
+          "normal",
+          "orm"
+        ]
+      },
+      "tri_counts": {
+        "native/models/ah64.glb": 19578
+      }
+    },
+    {
+      "id": "ah1",
+      "category": "helicopter",
+      "name": "Bell AH-1W SuperCobra",
+      "reference_url": "https://commons.wikimedia.org/wiki/File:AH-1W_Super_Cobra_assigned_to_HMLA_167.jpg",
+      "reference_notes": "Extremely narrow (~1.0 m wide) flat-sided tandem gunship fuselage in USMC two-tone tactical light/medium ghost grey with low-vis 'MARINES' and '45' markings, angular flat-pane tandem canopy, snub nose housing M65/NTS EO turret and chin M197 20mm 3-barrel Gatling turret, wide-spaced twin T700 turbine nacelles on upper deck with upturned IR exhaust ducts and red/black squadron check marking, stub wings with 19-tube Hydra pods, 2-blade wide-chord teetering main rotor on tall mast, swept tailfin with 2-blade tail rotor, and compact low tubular skids.",
+      "texture_provenance": "USMC ghost grey camouflage and low-vis stencil cues derived from Wikimedia Commons Public Domain reference (HMLA-167 AH-1W); panel seams, rivets, and satin/matte PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "blender_source": {
+        "blend": "tools/blender/blend/ah1.blend",
+        "script": "tools/blender/build_ah1.py",
+        "blends": [
+          "tools/blender/blend/ah1.blend"
+        ]
+      },
+      "exported_files": [
+        "native/models/ah1.glb"
+      ],
+      "pbr_maps": {
+        "resolution": "2048x1024",
+        "channels": [
+          "albedo",
+          "normal",
+          "orm"
+        ]
+      },
+      "tri_counts": {
+        "native/models/ah1.glb": 13460
+      }
+    },
+    {
+      "id": "env_houses_private",
+      "category": "environment_buildings",
+      "name": "Rural Single-Family Pitched-Roof Houses",
+      "reference_url": "https://commons.wikimedia.org/wiki/File:Cottage_house.jpg",
+      "reference_notes": "Single-story and two-story pitched-roof residential cottage with weathered cream/stucco masonry walls, exposed stone/brick foundation plinth, steeply pitched shingled/tiled gable roof with overhanging eaves, exterior masonry chimney stack along gable end, recessed multi-pane framed windows with painted sills/lintels, and recessed timber entry doors.",
+      "texture_provenance": "Color/material cues derived from Wikimedia Commons Public Domain reference (Cottage_house.jpg); weathered stucco, brick plinth, shingled/tiled roof, and night-window emission PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "blender_source": {
+        "blend": "tools/blender/blend/world/house_private_a.blend",
+        "script": "tools/blender/build_world_buildings.py",
+        "blends": [
+          "tools/blender/blend/world/house_private_a.blend",
+          "tools/blender/blend/world/house_private_b.blend"
+        ]
+      },
+      "exported_files": [
+        "native/models/world/house_private_a.glb",
+        "native/models/world/house_private_b.glb"
+      ],
+      "pbr_maps": {
+        "resolution": "512x512",
+        "channels": [
+          "albedo",
+          "normal",
+          "orm",
+          "emission"
+        ]
+      },
+      "tri_counts": {
+        "native/models/world/house_private_a.glb": 788,
+        "native/models/world/house_private_b.glb": 1316
+      }
+    },
+    {
+      "id": "env_panel_blocks",
+      "category": "environment_buildings",
+      "name": "Soviet Concrete Panel Apartment Blocks (K5, K5s, P9, T12)",
+      "reference_url": "https://commons.wikimedia.org/wiki/File:Varketili_district_Tbilisi_-_Brezhnevka.jpg",
+      "reference_notes": "Multi-story Soviet-era precast concrete panel apartment blocks (5-story Khrushchyovka and 9/12-story Brezhnevka): gridded precast facade panels with visible horizontal/vertical mortar joints, weathered grey/beige/ochre concrete aggregate, alternating recessed loggias and projecting balconies with painted steel/concrete railings, decorative perforated stairwell screens, ground-floor concrete plinth, flat parapet roof with elevator shaft penthouse and rooftop HVAC/antenna units.",
+      "texture_provenance": "Architectural proportions and concrete/balcony palette derived from Wikimedia Commons CC BY 2.0 reference (Tbilisi Brezhnevka); precast panel seams, recessed windows with curtains, and night emission PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "blender_source": {
+        "blend": "tools/blender/blend/world/panel_block_k5.blend",
+        "script": "tools/blender/build_world_buildings.py",
+        "blends": [
+          "tools/blender/blend/world/panel_block_k5.blend",
+          "tools/blender/blend/world/panel_block_k5s.blend",
+          "tools/blender/blend/world/panel_block_p9.blend",
+          "tools/blender/blend/world/panel_block_t12.blend"
+        ]
+      },
+      "exported_files": [
+        "native/models/world/panel_block_k5.glb",
+        "native/models/world/panel_block_k5s.glb",
+        "native/models/world/panel_block_p9.glb",
+        "native/models/world/panel_block_t12.glb"
+      ],
+      "pbr_maps": {
+        "resolution": "768x864",
+        "channels": [
+          "albedo",
+          "normal",
+          "orm",
+          "emission"
+        ]
+      },
+      "tri_counts": {
+        "native/models/world/panel_block_k5.glb": 1716,
+        "native/models/world/panel_block_k5s.glb": 936,
+        "native/models/world/panel_block_p9.glb": 1332,
+        "native/models/world/panel_block_t12.glb": 744
+      }
+    },
+    {
+      "id": "env_plant",
+      "category": "environment_buildings",
+      "name": "Industrial Ferro-Alloy & Metallurgical Plant",
+      "reference_url": "https://commons.wikimedia.org/wiki/File:20210711_V%C3%B6lklingen_Ironworks_03.jpg",
+      "reference_notes": "Heavy metallurgical plant complex featuring multi-bay corrugated steel smelter halls with clerestory roof monitors, tall tapered industrial smokestacks with aviation warning stripes and maintenance catwalks, external structural steel pipework/exhaust ducts, elevated inclined ore conveyor truss galleries, cylindrical/domed gas scrubber towers, cooling tower frames, and conical ore/slag storage piles.",
+      "texture_provenance": "Industrial steelwork, weathered rust, and furnace geometry cues derived from Wikimedia Commons CC BY 4.0 reference (Völklingen Ironworks); corrugated cladding, rust streaks, red/white stack stripes, and factory window emission PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "blender_source": {
+        "blend": "tools/blender/blend/world/plant_hall.blend",
+        "script": "tools/blender/build_world_buildings.py",
+        "blends": [
+          "tools/blender/blend/world/plant_hall.blend",
+          "tools/blender/blend/world/plant_chimney.blend",
+          "tools/blender/blend/world/plant_gastank.blend",
+          "tools/blender/blend/world/plant_conveyor.blend"
+        ]
+      },
+      "exported_files": [
+        "native/models/world/plant_hall.glb",
+        "native/models/world/plant_chimney.glb",
+        "native/models/world/plant_gastank.glb",
+        "native/models/world/plant_conveyor.glb"
+      ],
+      "pbr_maps": {
+        "resolution": "512x512",
+        "channels": [
+          "albedo",
+          "normal",
+          "orm",
+          "emission"
+        ]
+      },
+      "tri_counts": {
+        "native/models/world/plant_hall.glb": 440,
+        "native/models/world/plant_chimney.glb": 1376,
+        "native/models/world/plant_gastank.glb": 896,
+        "native/models/world/plant_conveyor.glb": 840
+      }
+    },
+    {
+      "id": "env_church",
+      "category": "environment_buildings",
+      "name": "Hilltop Eastern Orthodox Church",
+      "reference_url": "https://commons.wikimedia.org/wiki/File:Bogolyubovo._Church_of_the_Intercession_on_the_Nerl_P5191050_2800.jpg",
+      "reference_notes": "Iconic whitewashed limestone Eastern Orthodox hilltop church: cruciform/cubic nave with vertical pilaster strips, arched blind arcading (zakomary) along the roofline, narrow arched slit windows, tall cylindrical central drum pierced by vertical lancet windows topped by a dark/gilded bulbous onion dome and Orthodox cross, plus adjacent lower side chapel/bell tower.",
+      "texture_provenance": "Silhouette, whitewashed stone masonry, and onion dome proportions derived from Wikimedia Commons CC BY-SA 4.0 reference (Church of the Intercession on the Nerl); dressed limestone block, weathered mortar, and metallic dome PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "blender_source": {
+        "blend": "tools/blender/blend/world/church.blend",
+        "script": "tools/blender/build_world_buildings.py",
+        "blends": [
+          "tools/blender/blend/world/church.blend"
+        ]
+      },
+      "exported_files": [
+        "native/models/world/church.glb"
+      ],
+      "pbr_maps": {
+        "resolution": "512x512",
+        "channels": [
+          "albedo",
+          "normal",
+          "orm"
+        ]
+      },
+      "tri_counts": {
+        "native/models/world/church.glb": 1984
+      }
+    },
+    {
+      "id": "env_airfield",
+      "category": "environment_buildings",
+      "name": "Airfield Hangar, ATC Tower, Office, Fuel Tank & Props",
+      "reference_url": "https://commons.wikimedia.org/wiki/File:Moton_Field_Hangar_2_and_control_tower.jpg",
+      "reference_notes": "General-aviation airfield complex: broad arched-roof metal hangar with corrugated siding, large multi-panel sliding hangar doors under header beam, attached brick/stucco side office wing with multi-pane windows, multi-story control tower topped by cantilevered octagonal/square sloped-glass ATC cab with mullions and rooftop radar/beacon, horizontal cylindrical fuel storage tank on concrete cradles, orange/white striped windsock on mast, and apron floodlight mast.",
+      "texture_provenance": "Architectural layout, arched hangar roof, and control cab glazing derived from Wikimedia Commons CC BY-SA 4.0 reference (Moton Field); corrugated metal, brick/stucco, tank steel, and orange/white windsock PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "blender_source": {
+        "blend": "tools/blender/blend/world/airfield_hangar.blend",
+        "script": "tools/blender/build_world_buildings.py",
+        "blends": [
+          "tools/blender/blend/world/airfield_hangar.blend",
+          "tools/blender/blend/world/airfield_tower.blend",
+          "tools/blender/blend/world/airfield_office.blend",
+          "tools/blender/blend/world/airfield_fueltank.blend",
+          "tools/blender/blend/world/windsock.blend",
+          "tools/blender/blend/world/floodlight_mast.blend"
+        ]
+      },
+      "exported_files": [
+        "native/models/world/airfield_hangar.glb",
+        "native/models/world/airfield_tower.glb",
+        "native/models/world/airfield_office.glb",
+        "native/models/world/airfield_fueltank.glb",
+        "native/models/world/windsock.glb",
+        "native/models/world/floodlight_mast.glb"
+      ],
+      "pbr_maps": {
+        "resolution": "512x512",
+        "channels": [
+          "albedo",
+          "normal",
+          "orm",
+          "emission"
+        ]
+      },
+      "tri_counts": {
+        "native/models/world/airfield_hangar.glb": 948,
+        "native/models/world/airfield_tower.glb": 592,
+        "native/models/world/airfield_office.glb": 1058,
+        "native/models/world/airfield_fueltank.glb": 548,
+        "native/models/world/windsock.glb": 324,
+        "native/models/world/floodlight_mast.glb": 360
+      }
+    },
+    {
+      "id": "env_nature_trees",
+      "category": "environment_nature",
+      "name": "Spruce/Conifer, Broad-Leaved Trees, Cypress & Vineyards",
+      "reference_url": "https://commons.wikimedia.org/wiki/File:Picea_abies.jpg",
+      "reference_notes": "Full natural Norway spruce (Picea abies) conical silhouette with dense overlapping drooping bough tiers, needle-cluster fringes, hanging cones, and furrowed reddish-brown bark; paired with broad-leaved deciduous oak/maple trees (gnarled trunk, forked limbs, airy alpha-masked leaf-card canopy), tall narrow Mediterranean cypresses, and trellised vineyard rows.",
+      "texture_provenance": "Tree crown silhouette, layered drooping boughs, and bark/needle palette derived from Wikimedia Commons CC BY-SA 3.0 reference (Picea_abies.jpg); alpha-cutout leaf/needle cards and furrowed bark PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "blender_source": {
+        "blend": "tools/blender/blend/world/tree_conifer_a.blend",
+        "script": "tools/blender/build_world_nature.py",
+        "blends": [
+          "tools/blender/blend/world/tree_deciduous_a.blend",
+          "tools/blender/blend/world/tree_deciduous_b.blend",
+          "tools/blender/blend/world/tree_deciduous_far.blend",
+          "tools/blender/blend/world/tree_conifer_a.blend",
+          "tools/blender/blend/world/tree_conifer_b.blend",
+          "tools/blender/blend/world/tree_conifer_far.blend",
+          "tools/blender/blend/world/tree_cypress.blend",
+          "tools/blender/blend/world/vineyard_row.blend"
+        ]
+      },
+      "exported_files": [
+        "native/models/world/tree_deciduous_a.glb",
+        "native/models/world/tree_deciduous_b.glb",
+        "native/models/world/tree_deciduous_far.glb",
+        "native/models/world/tree_conifer_a.glb",
+        "native/models/world/tree_conifer_b.glb",
+        "native/models/world/tree_conifer_far.glb",
+        "native/models/world/tree_cypress.glb",
+        "native/models/world/vineyard_row.glb",
+        "native/textures/world/foliage_leaf_alb.png",
+        "native/textures/world/foliage_leaf_nrm.png",
+        "native/textures/world/foliage_needle_alb.png",
+        "native/textures/world/foliage_needle_nrm.png",
+        "native/textures/world/bark_alb.png",
+        "native/textures/world/bark_nrm.png"
+      ],
+      "pbr_maps": {
+        "resolution": "512x512",
+        "channels": [
+          "albedo",
+          "normal",
+          "orm",
+          "alpha"
+        ]
+      },
+      "tri_counts": {
+        "native/models/world/tree_deciduous_a.glb": 1238,
+        "native/models/world/tree_deciduous_b.glb": 1238,
+        "native/models/world/tree_deciduous_far.glb": 48,
+        "native/models/world/tree_conifer_a.glb": 672,
+        "native/models/world/tree_conifer_b.glb": 672,
+        "native/models/world/tree_conifer_far.glb": 96,
+        "native/models/world/tree_cypress.glb": 296,
+        "native/models/world/vineyard_row.glb": 240
+      }
+    },
+    {
+      "id": "env_nature_terrain",
+      "category": "environment_nature",
+      "name": "Caucasus Valley Terrain, Grass Clumps & Ground Surfaces",
+      "reference_url": "https://commons.wikimedia.org/wiki/File:Valley_in_the_Caucasian_mountains_of_Ingushetia,_%D0%93%D0%BE%D1%80%D0%BD%D0%B0%D1%8F_%D0%B4%D0%BE%D0%BB%D0%B8%D0%BD%D0%B0,_%D0%9A%D0%B0%D0%B2%D0%BA%D0%B0%D0%B7,_%D0%98%D0%BD%D0%B3%D1%83%D1%88%D0%B5%D1%82%D0%B8%D1%8F.jpg",
+      "reference_notes": "Caucasus mountain valley biome palette: warm olive-green alpine meadow turf with wildflower/dry-grass variation, exposed stratified grey-brown cliff rock outcrops on steep slopes, dark pine-needle/humus forest floor, river cobble/gravel banks, weathered concrete airfield apron slabs, textured asphalt runway/roads, and crushed-stone railway ballast with timber sleepers.",
+      "texture_provenance": "Terrain color tones and slope rock strata cues derived from Wikimedia Commons CC BY 4.0 reference (Ingushetia Caucasus valley); tileable seamless PBR albedo/normal maps and alpha-cutout grass tuft textures authored in Blender 4.2 pipeline (MIT).",
+      "blender_source": {
+        "blend": "tools/blender/blend/world/grass_clump.blend",
+        "script": "tools/blender/build_world_nature.py",
+        "blends": [
+          "tools/blender/blend/world/grass_clump.blend"
+        ]
+      },
+      "exported_files": [
+        "native/models/world/grass_clump.glb",
+        "native/textures/world/grass_clump.png",
+        "native/textures/world/terrain_meadow_alb.png",
+        "native/textures/world/terrain_meadow_nrm.png",
+        "native/textures/world/terrain_forest_alb.png",
+        "native/textures/world/terrain_forest_nrm.png",
+        "native/textures/world/terrain_gravel_alb.png",
+        "native/textures/world/terrain_gravel_nrm.png",
+        "native/textures/world/terrain_rock_alb.png",
+        "native/textures/world/terrain_rock_nrm.png",
+        "native/textures/world/apron_concrete_alb.png",
+        "native/textures/world/apron_concrete_nrm.png",
+        "native/textures/world/asphalt_alb.png",
+        "native/textures/world/asphalt_nrm.png",
+        "native/textures/world/ballast_alb.png",
+        "native/textures/world/ballast_nrm.png"
+      ],
+      "pbr_maps": {
+        "resolution": "1024x1024",
+        "channels": [
+          "albedo",
+          "normal"
+        ]
+      },
+      "tri_counts": {
+        "native/models/world/grass_clump.glb": 12
+      }
+    },
+    {
+      "id": "env_vehicles",
+      "category": "environment_surroundings",
+      "name": "Passenger Sedan Vehicles",
+      "reference_url": "https://commons.wikimedia.org/wiki/File:Lateral_Toyota_Corolla_Hybrid_CRI_10_2021_1613.jpg",
+      "reference_notes": "Modern 4-door 3-box passenger sedan with sloped hood, sculpted wheel-arch flares, flush tinted side/windshield/rear glazing with B/C-pillars, side mirrors, door handles, multi-spoke alloy wheels inside rubber tires, wrap-around headlights, and red rear taillight clusters. Split into surface-clean MultiMesh pools (body paintable via instance_color, glass, dark trim, alloy rims, headlights, taillights).",
+      "texture_provenance": "Vehicle proportions, greenhouse profile, and wheel/trim detailing derived from Wikimedia Commons CC BY-SA 4.0 reference (Toyota Corolla sedan); body, alloy, and tire PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "blender_source": {
+        "blend": "tools/blender/blend/world/car_sedan.blend",
+        "script": "tools/blender/build_world_props.py",
+        "blends": [
+          "tools/blender/blend/world/car_sedan.blend"
+        ]
+      },
+      "exported_files": [
+        "native/models/world/car_sedan.glb"
+      ],
+      "pbr_maps": {
+        "resolution": "512x512",
+        "channels": [
+          "albedo",
+          "normal",
+          "orm"
+        ]
+      },
+      "tri_counts": {
+        "native/models/world/car_sedan.glb": 964
+      }
+    },
+    {
+      "id": "env_train",
+      "category": "environment_surroundings",
+      "name": "Soviet Diesel Freight Train (Locomotive, Boxcar & Tank Car)",
+      "reference_url": "https://commons.wikimedia.org/wiki/File:2TE10_diesel_locomotive_in_Riga.jpg",
+      "reference_notes": "2TE10-style Soviet mainline diesel freight locomotive in dark forest-green livery with bold horizontal orange/yellow nose warning stripes, twin rectangular cab windshields, central headlight housing, red buffer beam/snowplow, radiator grilles and louvered engine-room flanks, exhaust mufflers on curved roof, and dual multi-axle bogies; coupled with ribbed steel freight boxcars and cylindrical rail tank cars with end ladders and catwalks.",
+      "texture_provenance": "Livery scheme, orange warning stripes, and louver/grille layout derived from Wikimedia Commons CC BY-SA 2.0 reference (2TE10 in Riga); weathered steel rolling stock PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "blender_source": {
+        "blend": "tools/blender/blend/world/train_loco.blend",
+        "script": "tools/blender/build_world_props.py",
+        "blends": [
+          "tools/blender/blend/world/train_loco.blend",
+          "tools/blender/blend/world/train_wagon.blend",
+          "tools/blender/blend/world/train_tanker.blend"
+        ]
+      },
+      "exported_files": [
+        "native/models/world/train_loco.glb",
+        "native/models/world/train_wagon.glb",
+        "native/models/world/train_tanker.glb"
+      ],
+      "pbr_maps": {
+        "resolution": "512x512",
+        "channels": [
+          "albedo",
+          "normal",
+          "orm"
+        ]
+      },
+      "tri_counts": {
+        "native/models/world/train_loco.glb": 1008,
+        "native/models/world/train_wagon.glb": 536,
+        "native/models/world/train_tanker.glb": 1032
+      }
+    },
+    {
+      "id": "env_bridge",
+      "category": "environment_surroundings",
+      "name": "Modular Concrete Girder River Bridge",
+      "reference_url": "https://commons.wikimedia.org/wiki/File:River_Calder_Bridge,_Elland_By-pass_-_geograph.org.uk_-_629406.jpg",
+      "reference_notes": "Multi-span prestressed concrete girder highway bridge crossing a river: modular concrete deck slab with underside longitudinal I-girders, steel/concrete side guardrails and pedestrian sidewalk edge curbs, tapered concrete piers with cap beams and protective river footings, and sloped concrete end abutments.",
+      "texture_provenance": "Girder underside, pier cap, and concrete deck cues derived from Wikimedia Commons CC BY-SA 2.0 reference (River Calder Bridge); weathered poured concrete and guardrail PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "blender_source": {
+        "blend": "tools/blender/blend/world/bridge_span.blend",
+        "script": "tools/blender/build_world_props.py",
+        "blends": [
+          "tools/blender/blend/world/bridge_abutment.blend",
+          "tools/blender/blend/world/bridge_span.blend",
+          "tools/blender/blend/world/bridge_pier.blend"
+        ]
+      },
+      "exported_files": [
+        "native/models/world/bridge_abutment.glb",
+        "native/models/world/bridge_span.glb",
+        "native/models/world/bridge_pier.glb"
+      ],
+      "pbr_maps": {
+        "resolution": "512x512",
+        "channels": [
+          "albedo",
+          "normal",
+          "orm"
+        ]
+      },
+      "tri_counts": {
+        "native/models/world/bridge_abutment.glb": 48,
+        "native/models/world/bridge_span.glb": 516,
+        "native/models/world/bridge_pier.glb": 48
+      }
+    },
+    {
+      "id": "env_pylons_lights",
+      "category": "environment_surroundings",
+      "name": "High-Voltage Steel Lattice Transmission Pylon & Streetlight",
+      "reference_url": "https://commons.wikimedia.org/wiki/File:Lattice-transmission-tower.jpg",
+      "reference_notes": "Tapered galvanized steel lattice high-voltage transmission tower with cross-braced leg bays, flared upper Y-waist, wide horizontal cross-arm with lightning-arrester peaks, and hanging glass/ceramic disc insulator strings; plus curved tubular cobra-head streetlight pole.",
+      "texture_provenance": "Truss geometry, cross-arm proportions, and insulator strings derived from Wikimedia Commons CC BY-SA 4.0 reference (Lattice-transmission-tower.jpg); galvanized weathered steel and ceramic insulator PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "blender_source": {
+        "blend": "tools/blender/blend/world/pylon.blend",
+        "script": "tools/blender/build_world_props.py",
+        "blends": [
+          "tools/blender/blend/world/pylon.blend",
+          "tools/blender/blend/world/streetlight.blend"
+        ]
+      },
+      "exported_files": [
+        "native/models/world/pylon.glb",
+        "native/models/world/streetlight.glb"
+      ],
+      "pbr_maps": {
+        "resolution": "512x512",
+        "channels": [
+          "albedo",
+          "normal",
+          "orm"
+        ]
+      },
+      "tri_counts": {
+        "native/models/world/pylon.glb": 1428,
+        "native/models/world/streetlight.glb": 112
+      }
+    }
+  ]
+}

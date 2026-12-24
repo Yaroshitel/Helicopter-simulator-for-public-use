@@ -33,7 +33,7 @@ A browser-based helicopter flying simulator built with three.js. Learn what ever
 - A river-valley world: a town of Soviet-era panel blocks and private houses with tin roofs, a ferro-alloy plant with smoking chimneys, a railway with a freight train, a bridge, moving traffic, forests, vineyards, a hilltop church and a high-voltage line; windows and street lights come on at night
 - Day/night cycle with a moving sun, golden-hour sunsets, stars, moon, sun glare and lens flare, and airfield lights at night (time of day and cycle speed in the side panel, **N** = +1 hour)
 - Glossy clear-coated paint and polished metal with live sky reflections, a reflective lake
-- HD procedural textures and normal maps (rivets, panel seams, camouflage, concrete, asphalt, brushed metal)
+- Reference-based Blender 4.2 PBR 3D models (`.glb`) and normal/roughness/metallic surface maps (rivets, panel seams, camouflage, concrete, asphalt, foliage, brushed metal) — see [ASSET_MANIFEST.md](ASSET_MANIFEST.md) for real-world photo references and asset provenance; the browser edition loads the `.glb`/`.png` assets asynchronously over HTTP(S) with seamless `file://` fallback
 - Procedural engine, turbine, rotor and tail-rotor sound
 
 ## Controls

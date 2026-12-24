@@ -1,10 +1,9 @@
 shader_type spatial;
-// Grass blades in a patch that follows the camera. Each instance is a fixed world grid point (the patch is moved
-// in whole grid steps, so blades never swim); jitter, turn, size and density come from a hash of that point and from
-// the baked ground maps. Each blade stands exactly on the terrain triangle below it, bends in the wind and is
-// pressed down and outwards by the rotor downwash.
+// Alpha-cutout grass tuft cards in a patch that follows the camera.
+// Supports wind sway, rotor downwash flattening, and terrain biome color matching.
 render_mode cull_disabled;
 
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D color_map : filter_linear, repeat_disable;
 uniform sampler2D mask_map : filter_linear, repeat_disable;
 uniform sampler2D height_map : filter_linear, repeat_disable;
@@ -61,7 +60,7 @@ void vertex() {
 		dens *= 1.0 - smoothstep(0.7, 1.3, sl);
 		dens *= smoothstep(-2.2, -1.2, gy);
 		float fade = 1.0 - smoothstep(radius * 0.52, radius, cd);
-		hs = (0.55 + 0.75 * r4) * step(r3, dens) * fade * (0.5 + 0.5 * dens);
+		hs = (0.65 + 0.75 * r4) * step(r3, dens) * fade * (0.5 + 0.5 * dens);
 		if (hs <= 0.008) {
 			hide = true;
 		}
@@ -77,9 +76,11 @@ void vertex() {
 		float sa = sin(a);
 		vec3 v = VERTEX;
 		v = vec3(v.x * ca - v.z * sa, v.y, v.x * sa + v.z * ca);
-		float sx = 0.8 + 0.4 * r2;
+		float sx = 0.85 + 0.4 * r2;
 		v *= vec3(sx, hs, sx);
-		float k = UV.y * UV.y;
+		// grass_clump.glb has UV.y = 1.0 at ground roots and UV.y = 0.0 at blade tips
+		float t_up = clamp(1.0 - UV.y, 0.0, 1.0);
+		float k = t_up * t_up;
 
 		float ph = dot(base, vec2(0.21, 0.17));
 		vec2 wdir = wind_v.xz;
@@ -104,17 +105,21 @@ void vertex() {
 
 		vec3 c = textureLod(color_map, muv, 0.0).rgb;
 		float bl = dot(c, vec3(0.3, 0.59, 0.11));
-		c = max(mix(vec3(bl), c, 0.86), vec3(0.0)) * vec3(0.46, 0.48, 0.40);
-		c *= 0.85 + 0.3 * r2;
+		c = max(mix(vec3(bl), c, 0.86), vec3(0.0)) * vec3(0.86, 0.90, 0.74);
+		c *= 0.90 + 0.24 * r2;
 		c = mix(c, c * vec3(1.14, 1.06, 0.82), step(0.82, r4) * 0.45);
 		gcol = c;
-		tip = UV.y;
+		tip = t_up;
 	}
 }
 
 void fragment() {
-	vec3 c = gcol * mix(0.55, 1.12, tip);
-	c = mix(c, c * vec3(1.06, 1.04, 0.88), smoothstep(0.8, 1.0, tip) * 0.35);
+	vec4 tex = texture(albedo_tex, UV);
+	ALPHA = tex.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.35;
+	vec3 tex_norm = tex.rgb / max(dot(tex.rgb, vec3(0.3, 0.59, 0.11)), 0.16);
+	vec3 c = gcol * mix(vec3(1.0), tex_norm, 0.65) * mix(0.62, 1.15, tip);
+	c = mix(c, c * vec3(1.06, 1.04, 0.88), smoothstep(0.8, 1.0, tip) * 0.30);
 	ALBEDO = c;
 	ROUGHNESS = 0.84;
 	SPECULAR = 0.25;
