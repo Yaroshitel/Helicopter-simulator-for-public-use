@@ -3,7 +3,7 @@
 This manifest tracks every helicopter and environment asset category in **Helicopter Flying Simulator**, mapping each upgraded asset to its real-world reference photograph, Blender 4.2.23 LTS authoring source (`.blend` + build script), exported game-ready `.glb` / `.png` deliverables, and PBR map provenance.
 
 - **3D Authoring Tool**: Blender 4.2.23 LTS (`export_tangents=True`, `CULL_BACK`, external relative textures, compressed `.blend`)
-- **Runtime Engines**: Godot 4.4.1 Forward+ (`native/`) & Three.js `0.160.0` (`index.html`)
+- **Runtime Engine**: Godot 4.4.1 Forward+ (`native/`; legacy Three.js `0.160.0` web edition archived on the `web` branch)
 
 ---
 

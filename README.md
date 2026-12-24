@@ -1,12 +1,12 @@
 # Helicopter Flying Simulator
 
-A browser-based helicopter flying simulator built with three.js. Learn what every switch, lever and gauge does, start the helicopter from cold yourself, then hover and fly.
-
-**▶ Play in the browser:** https://yaroshitel.github.io/Helicopter-simulator-for-public-use/
+A native desktop helicopter flying simulator built with Godot 4 (Windows / macOS / Linux). Learn what every switch, lever and gauge does, start the helicopter from cold yourself, then hover and fly.
 
 **🖥 Desktop app (Windows / macOS / Linux, no browser needed, updates itself):** download once from the [latest release](https://github.com/Yaroshitel/Helicopter-simulator-for-public-use/releases/latest), see [DESKTOP.md](DESKTOP.md).
 
-## Helicopters (Desktop Edition — 10 Aircraft)
+*(Looking for the legacy browser/Chrome edition? It has been moved to the [`web` branch](../../tree/web).)*
+
+## Helicopters (10 Aircraft)
 
 | Aircraft | Category | Engine(s) | Main Rotor | Tail / Gear |
 |---|---|---|---|---|
@@ -21,7 +21,7 @@ A browser-based helicopter flying simulator built with three.js. Learn what ever
 | **Boeing AH-64D Apache** | Attack / Gunship | 2 × GE T700-GE-701C (2 × 1,890 shp) | 4-blade + Longbow radar · 14.63 m · CCW | 4-blade X-scissor · Tailwheel |
 | **Bell AH-1W SuperCobra** | Attack / Gunship | 2 × GE T700-GE-401 (2 × 1,690 shp) | 2-blade wide-chord · 14.63 m · CCW | 2-blade · Fixed skids |
 
-*(The browser version includes the R44 and Mi-8; all 10 aircraft with Blender-authored `.glb` exteriors in `tools/blender/` and tailored analog/glass 3D cockpits are in `native/`.)*
+*(All 10 aircraft with Blender-authored `.glb` exteriors in `tools/blender/` and tailored analog/glass 3D cockpits are in `native/`.)*
 
 ## Features
 
@@ -33,7 +33,7 @@ A browser-based helicopter flying simulator built with three.js. Learn what ever
 - A river-valley world: a town of Soviet-era panel blocks and private houses with tin roofs, a ferro-alloy plant with smoking chimneys, a railway with a freight train, a bridge, moving traffic, forests, vineyards, a hilltop church and a high-voltage line; windows and street lights come on at night
 - Day/night cycle with a moving sun, golden-hour sunsets, stars, moon, sun glare and lens flare, and airfield lights at night (time of day and cycle speed in the side panel, **N** = +1 hour)
 - Glossy clear-coated paint and polished metal with live sky reflections, a reflective lake
-- Reference-based Blender 4.2 PBR 3D models (`.glb`) and normal/roughness/metallic surface maps (rivets, panel seams, camouflage, concrete, asphalt, foliage, brushed metal) — see [ASSET_MANIFEST.md](ASSET_MANIFEST.md) for real-world photo references and asset provenance; the browser edition loads the `.glb`/`.png` assets asynchronously over HTTP(S) with seamless `file://` fallback
+- Reference-based Blender 4.2 PBR 3D models (`.glb`) and normal/roughness/metallic surface maps (rivets, panel seams, camouflage, concrete, asphalt, foliage, brushed metal) — see [ASSET_MANIFEST.md](ASSET_MANIFEST.md) for real-world photo references and asset provenance
 - Procedural engine, turbine, rotor and tail-rotor sound
 
 ## Controls
@@ -51,6 +51,6 @@ A browser-based helicopter flying simulator built with three.js. Learn what ever
 | N | Advance the time of day by one hour |
 | Esc | Release the mouse |
 
-Runs in Chrome or Edge on a desktop. Needs an internet connection to load three.js from a CDN.
+Runs natively on Windows, macOS, and Linux — see [DESKTOP.md](DESKTOP.md) for downloads and build instructions.
 
 *For learning and entertainment only — not an approved training device and not a substitute for any aircraft's flight manual.*
