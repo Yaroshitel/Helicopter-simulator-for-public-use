@@ -1247,7 +1247,8 @@ def build_tail_rotor(
             base_color=blade_color, tip_color=(0.90, 0.90, 0.88), stripe_color=stripe_color,
             mat_blade=mat_blade,
         )
-        add_mesh_object(f"TailBlade_{k}", bm, mat=mats, parent=hub, smooth=True, split_angle=40.0, loc=(x_off, 0, 0), rot=(ang, -math.pi / 2, 0))
+        bmesh.ops.rotate(bm, verts=bm.verts, matrix=Matrix.Rotation(-math.pi / 2.0, 3, 'Y'))
+        add_mesh_object(f"TailBlade_{k}", bm, mat=mats, parent=hub, smooth=True, split_angle=40.0, loc=(x_off, 0, 0), rot=(ang, 0.0, 0.0))
     return hub
 
 

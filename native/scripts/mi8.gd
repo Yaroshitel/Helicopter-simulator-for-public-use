@@ -1,7 +1,7 @@
 class_name Mi8 extends HeliBase
 ## Mil Mi-8MTV model, cockpit (main panel, centre console, overhead) and animation.
 
-const K8 := [[-7.62, .05, 1.55, 1.32], [-7.52, .46, 1.95, .95], [-7.28, .83, 2.3, .72], [-6.88, 1.08, 2.6, .58], [-6.3, 1.21, 2.83, .52], [-5.6, 1.25, 2.94, .5], [-5.0, 1.26, 2.96, .5], [1.4, 1.26, 2.96, .5], [2.4, 1.22, 2.93, .6], [3.1, 1.05, 2.88, .95], [3.5, .75, 2.82, 1.6], [3.65, .5, 2.8, 2.0]]
+const K8 := [[-7.76, .04, 1.42, 1.28], [-7.68, .28, 1.56, 1.14], [-7.44, .64, 1.76, .88], [-7.12, .90, 1.92, .68], [-6.88, 1.08, 2.48, .58], [-6.3, 1.21, 2.83, .52], [-5.6, 1.25, 2.94, .5], [-5.0, 1.26, 2.96, .5], [1.4, 1.26, 2.96, .5], [2.4, 1.22, 2.93, .6], [3.1, 1.05, 2.88, .95], [3.5, .75, 2.82, 1.6], [3.65, .5, 2.8, 2.0]]
 const O8 := {nx = 3.4, nt = 2.4, nb = 4.0}
 const PORTS := [-3.95, -2.75, -1.55, -.35, .85, 2.05]
 const BLI := {cz = -5.8, cy = 2.18, hz = .41, hy = .45, e = 4.5, bul = .17}
@@ -160,22 +160,40 @@ func w3(w: Dictionary, sd: int, a: float, b: float) -> Vector3:
 
 func _cockpit() -> void:
 	setup_cockpit_lighting(cam_seat() - Vector3(0, -1.9, 0), false, true)
-	# Aluminum diamond-treadplate cockpit floor + lower cockpit cheek closure panels
-	mk(Gfx.box(2.2, .05, 2.3), M.tread, 0, .95, -5.9, null, false)
-	for sd in [-1, 1]:
-		mk(Gfx.box(.06, .76, 1.85), M.wall, sd * 1.13, 1.32, -5.60, null, false)
+	# Tapered aluminum diamond-treadplate cockpit floor fitted cleanly inside Mi8_InteriorHull (no cheek boxes needed: Mi8_InteriorHull is opaque 360 deg)
+	var fl_st := SurfaceTool.new(); fl_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var fl_prof := [[-7.08, .85], [-6.85, .99], [-6.48, 1.08], [-6.12, 1.12], [-5.32, 1.14], [-4.55, 1.14]]
+	var fl_v := func(p: Vector3):
+		fl_st.set_uv(Vector2(p.x * .5 + .5, p.z * .5))
+		fl_st.add_vertex(p)
+	var fl_add_quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3):
+		fl_v.call(a); fl_v.call(b); fl_v.call(c)
+		fl_v.call(a); fl_v.call(c); fl_v.call(d)
+	for i in fl_prof.size() - 1:
+		var z0: float = fl_prof[i][0]; var w0: float = fl_prof[i][1]
+		var z1: float = fl_prof[i + 1][0]; var w1: float = fl_prof[i + 1][1]
+		fl_add_quad.call(Vector3(-w0, .975, z0), Vector3(w0, .975, z0), Vector3(w1, .975, z1), Vector3(-w1, .975, z1))
+		fl_add_quad.call(Vector3(-w1, .925, z1), Vector3(w1, .925, z1), Vector3(w0, .925, z0), Vector3(-w0, .925, z0))
+		fl_add_quad.call(Vector3(-w0, .925, z0), Vector3(-w0, .975, z0), Vector3(-w1, .975, z1), Vector3(-w1, .925, z1))
+		fl_add_quad.call(Vector3(w1, .925, z1), Vector3(w1, .975, z1), Vector3(w0, .975, z0), Vector3(w0, .925, z0))
+	fl_add_quad.call(Vector3(-fl_prof[0][1], .925, fl_prof[0][0]), Vector3(fl_prof[0][1], .925, fl_prof[0][0]), Vector3(fl_prof[0][1], .975, fl_prof[0][0]), Vector3(-fl_prof[0][1], .975, fl_prof[0][0]))
+	fl_add_quad.call(Vector3(-fl_prof[-1][1], .925, fl_prof[-1][0]), Vector3(fl_prof[-1][1], .925, fl_prof[-1][0]), Vector3(fl_prof[-1][1], .975, fl_prof[-1][0]), Vector3(-fl_prof[-1][1], .975, fl_prof[-1][0]))
+	fl_add_quad.call(Vector3(-1.00, .76, fl_prof[-1][0]), Vector3(1.00, .76, fl_prof[-1][0]), Vector3(1.00, .925, fl_prof[-1][0]), Vector3(-1.00, .925, fl_prof[-1][0]))
+	fl_st.generate_normals(); mk(fl_st.commit(), M.tread, 0, 0, 0, null, false)
 	# Left & right Soviet turquoise side switch consoles densely populated with gleaming toggles, guards, knobs & breakers
 	for sd in [-1, 1]:
-		var cons := grp(MM, sd * 1.0, 1.26, -5.65)
+		var cons := grp(MM, sd * .98, 1.26, -5.65)
 		mk(rbox(.32, .34, 1.2, .03), M.pan8, 0, 0, 0, cons, false)
 		CockpitDetail.populate_side_console(self, cons, .30, 1.12, .172, "soviet", float(sd))
-	# Twin green sun visors, overhead dome fixture, windscreen grab handles & console sill wire looms
-	dome_lens_mat = CockpitDetail.dome_fixture(self, MM, Vector3(0, 2.74, -5.28), Vector3.ZERO, false)
+	# Twin green sun visors tucked under upper windshield brow, ceiling-mounted dome fixture, windscreen grab handles & wire looms
+	dome_lens_mat = CockpitDetail.dome_fixture(self, MM, Vector3(0, 2.91, -5.28), Vector3.ZERO, false)
 	for sd in [-1.0, 1.0]:
-		CockpitDetail.sun_visor(self, MM, Vector3(sd * .48, 2.58, -6.10), Vector3(.68, -sd * .12, 0), .44, .105, true)
-		CockpitDetail.cable_loom(self, MM, PackedVector3Array([Vector3(sd * .96, 1.44, -6.12), Vector3(sd * .98, 1.44, -5.65), Vector3(sd * .98, 1.44, -5.08)]), .010)
-		# Overhead grab handle
-		mk(Gfx.line_tube(Vector3(sd * .76, 2.64, -5.92), Vector3(sd * .76, 2.64, -5.58), .010, 8), M.gunmetal, 0, 0, 0, MM, false)
+		CockpitDetail.sun_visor(self, MM, Vector3(sd * .40, 2.68, -6.40), Vector3(1.25, -sd * .10, -sd * .08), .36, .095, true)
+		CockpitDetail.cable_loom(self, MM, PackedVector3Array([Vector3(sd * 1.13, 1.46, -6.12), Vector3(sd * 1.16, 1.46, -5.65), Vector3(sd * 1.16, 1.46, -5.08)]), .010)
+		# Overhead grab handle anchored cleanly to inner ceiling
+		mk(Gfx.line_tube(Vector3(sd * .72, 2.68, -5.92), Vector3(sd * .72, 2.68, -5.58), .010, 8), M.gunmetal, 0, 0, 0, MM, false)
+		for gz in [-5.92, -5.58]:
+			mk(Gfx.line_tube(Vector3(sd * .72, 2.68, gz), Vector3(sd * .72, 2.76, gz), .008, 6), M.gunmetal, 0, 0, 0, MM, false)
 
 	var armor := surf_mat(Color("4c5c52"), Color("344038"), 0.58, 0.44, 10.0, 1.4, 0.0, 0.18, 0.05)
 	var belt := surf_mat(Color("3c4c3e"), Color("28342a"), 0.86, 0.0, 12.0, 1.2, 0.0, 0.08, 0.04)
@@ -188,7 +206,10 @@ func _cockpit() -> void:
 		mk(rbox(.6, 1.0, .03, .012), armor, 0, .1, -.08, bk)
 		mk(rbox(.3, .18, .09, .04), M.leather, x, 2.32, -4.94)
 		for sd in [-1, 1]:
-			mk(Gfx.line_tube(Vector3(x + sd * .12, 2.2, -4.98), Vector3(x + sd * .06, 1.45, -5.45), .025, 4), belt).scale = Vector3(1, 1, .3)
+			var sb_a := Vector3(x + sd * .12, 2.2, -4.98)
+			var sb_b := Vector3(x + sd * .06, 1.45, -5.45)
+			var sb_mid := (sb_a + sb_b) * 0.5
+			mk(Gfx.line_tube(sb_a - sb_mid, sb_b - sb_mid, .022, 4), belt, sb_mid.x, sb_mid.y, sb_mid.z).scale = Vector3(1, 1, .3)
 		mk(Gfx.cyl(.048, .048, .015, 16), M.chrome, x, 1.46, -5.48).rotation.x = PI / 2
 		mk(Gfx.cyl(.018, .018, .018, 12), M.red_anod, x, 1.46, -5.482).rotation.x = PI / 2
 	# cockpit rear bulkhead: follows the fuselage section, with a doorway to the cabin
@@ -221,13 +242,23 @@ func _cockpit() -> void:
 	# Fold-down Flight Engineer jump-seat in center aisle behind console
 	mk(rbox(.38, .06, .34, .016), M.leather, 0, 1.24, -4.92, MM, false)
 	mk(Gfx.cyl(.014, .014, .32, 8), M.steel, 0, 1.08, -4.92, MM, false)
-	# Full enclosed Mi-8MTV troop & cargo cabin: treadplate floor, quilted sidewalls, structural ceiling ribs, troop benches & rear clamshell ramp!
-	mk(Gfx.box(2.3, .06, 7.0), M.tread, 0, .78, -.95, null, false)
+	# Full enclosed Mi-8MTV troop & cargo cabin: treadplate floor, wainscot quilted sidewalls (below portholes), structural ceiling ribs, troop benches & contoured rear clamshell ramp!
+	mk(Gfx.box(2.04, .06, 5.55), M.tread, 0, .79, -1.775, null, false)
+	var cf_st := SurfaceTool.new(); cf_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cf_w0 := 1.02; var cf_w1 := .78; var cf_z0 := 1.00; var cf_z1 := 2.52
+	var cf_v := func(p: Vector3):
+		cf_st.set_uv(Vector2(p.x * .5 + .5, p.z * .5))
+		cf_st.add_vertex(p)
+	cf_v.call(Vector3(-cf_w0, .82, cf_z0)); cf_v.call(Vector3(cf_w0, .82, cf_z0)); cf_v.call(Vector3(cf_w1, .82, cf_z1))
+	cf_v.call(Vector3(-cf_w0, .82, cf_z0)); cf_v.call(Vector3(cf_w1, .82, cf_z1)); cf_v.call(Vector3(-cf_w1, .82, cf_z1))
+	cf_v.call(Vector3(-cf_w1, .76, cf_z1)); cf_v.call(Vector3(cf_w1, .76, cf_z1)); cf_v.call(Vector3(cf_w0, .76, cf_z0))
+	cf_v.call(Vector3(-cf_w1, .76, cf_z1)); cf_v.call(Vector3(cf_w0, .76, cf_z0)); cf_v.call(Vector3(-cf_w0, .76, cf_z0))
+	cf_st.generate_normals(); mk(cf_st.commit(), M.tread, 0, 0, 0, null, false)
 	var bench_m := surf_mat(Color("424f4a"), Color("2d3834"), 0.86, 0.0, 10.0, 1.3, 0.0, 0.08, 0.04)
 	var rib_m := surf_mat(Color("5c6e68"), Color("41504b"), 0.64, 0.24, 14.0, 1.4, 0.0, 0.14, 0.05)
 	for sd in [-1.0, 1.0]:
-		# Quilted Soviet acoustic sidewall liners along cargo hold + overhead steel jump-strap grab rail
-		mk(Gfx.box(.045, 1.45, 6.8), M.quilt, sd * 1.12, 1.56, -.95, MM, false)
+		# Wainscot quilted Soviet acoustic sidewall liners (y = 0.90..1.62, z <= 1.45, inside Mi8_InteriorHull and well below portholes at y = 1.875..2.245) + overhead grab rail
+		mk(Gfx.box(.045, .72, 5.75), M.quilt, sd * 1.05, 1.26, -1.425, MM, false)
 		mk(Gfx.line_tube(Vector3(sd * .88, 2.42, -4.25), Vector3(sd * .88, 2.42, 2.35), .014, 8), M.steel, 0, 0, 0, MM, false)
 		# Continuous padded troop bench seat & padded backrest along both sides + tubular leg frames
 		mk(rbox(.38, .055, 6.0, .018), bench_m, sd * .90, 1.24, -.85, MM, false)
@@ -236,18 +267,37 @@ func _cockpit() -> void:
 			var lz := -3.65 + k * .93
 			mk(Gfx.cyl(.014, .014, .44, 8), M.steel, sd * .74, 1.01, lz, MM, false)
 			mk(Gfx.line_tube(Vector3(sd * .74, 1.22, lz), Vector3(sd * 1.06, 1.22, lz), .012, 8), M.steel, 0, 0, 0, MM, false)
-	# 7 structural fuselage ceiling ribs + 3 overhead cargo dome lights down the cabin
-	for k in 7:
-		var rz := -4.0 + k * 1.02
-		CockpitDetail.cabin_rib_arch(self, MM, 2.18, .82, 2.74, rz, rib_m)
+	# 7 structural fuselage ceiling ribs fitted cleanly inside Mi8_InteriorHull between portholes + 3 overhead cargo dome lights
+	var rib_zs := [-4.35, -3.35, -2.15, -0.95, 0.25, 1.45, 2.38]
+	for rz in rib_zs:
+		var rw := 1.76 if rz > 2.0 else 1.82
+		var ry := 2.60 if rz > 2.0 else 2.65
+		CockpitDetail.cabin_rib_arch(self, MM, rw, .82, ry, rz, rib_m)
 	for lz in [-3.1, -.8, 1.4]:
-		CockpitDetail.ceiling_light(self, MM, Vector3(0, 2.70, lz), .30, true)
-	# Sealed rear clamshell cargo ramp bulkhead at z = 2.52 with twin hydraulic cylinders & hazard stripe!
-	mk(rbox(2.10, 1.88, .09, .024), rib_m, 0, 1.74, 2.52, MM, false)
-	mk(Gfx.box(.022, 1.80, .025), M.black, 0, 1.74, 2.47, MM, false)
+		CockpitDetail.ceiling_light(self, MM, Vector3(0, 2.86, lz), .30, true)
+	# Sealed contoured rear clamshell cargo ramp bulkhead at z = 2.52 (fitted inside Mi8_InteriorHull) with twin hydraulic cylinders & hazard stripe!
+	var z_clam := 2.52; var c_pts := PackedVector2Array()
+	for i in 48:
+		var qc := sec_pt(K8, z_clam, i / 48.0 * TAU, O8)
+		c_pts.append(Vector2(clampf(qc.x * .93, -.88, .88), maxf(.78, 1.75 + (qc.y - 1.75) * .93)))
+	var c_tri := Geometry2D.triangulate_polygon(c_pts)
+	if c_tri.is_empty(): c_pts.reverse(); c_tri = Geometry2D.triangulate_polygon(c_pts)
+	var c_st := SurfaceTool.new(); c_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for fv in [-.045, .045]:
+		var f: float = float(fv)
+		for k in range(0, c_tri.size(), 3):
+			var p0: Vector2 = c_pts[c_tri[k]]; var p1: Vector2 = c_pts[c_tri[k + 1]]; var p2: Vector2 = c_pts[c_tri[k + 2]]
+			var ccw: bool = (p1 - p0).cross(p2 - p0) > 0.0
+			var flip_tri: bool = (f < 0.0) != ccw
+			var ids := [c_tri[k], c_tri[k + 2], c_tri[k + 1]] if flip_tri else [c_tri[k], c_tri[k + 1], c_tri[k + 2]]
+			for ii in ids:
+				c_st.set_uv(Vector2(c_pts[ii].x * .5 + .5, c_pts[ii].y * .5))
+				c_st.add_vertex(Vector3(c_pts[ii].x, c_pts[ii].y, z_clam + f))
+	c_st.generate_normals(); mk(c_st.commit(), rib_m, 0, 0, 0, MM, false)
+	mk(Gfx.box(.022, 1.72, .025), M.black, 0, 1.70, 2.47, MM, false)
 	for sd in [-1.0, 1.0]:
-		mk(Gfx.line_tube(Vector3(sd * .82, .92, 2.42), Vector3(sd * .82, 2.28, 2.42), .028, 10), M.chrome, 0, 0, 0, MM, false)
-		mk(Gfx.box(.68, .065, .014), M.yellow_anod, sd * .46, 1.06, 2.46, MM, false)
+		mk(Gfx.line_tube(Vector3(sd * .78, .92, 2.42), Vector3(sd * .78, 2.24, 2.42), .028, 10), M.chrome, 0, 0, 0, MM, false)
+		mk(Gfx.box(.62, .065, .014), M.yellow_anod, sd * .42, 1.06, 2.46, MM, false)
 	var light := OmniLight3D.new(); light.light_color = Color("fff0d8"); light.light_energy = .55; light.light_specular = 0.0; light.omni_range = 9; light.position = Vector3(0, 2.55, -1); MM.add_child(light)
 	# Controls: cyclic sticks with rubber boots, combat grips, chrome trim hat & red release button
 	for x in [-.55, .55]:
@@ -281,11 +331,11 @@ func _cockpit() -> void:
 		for k in 4: mk(Gfx.box(.082, .014, .006), M.brushed, 0, -.05 + k * .033, .015, p2, false)
 	hit("ped", Vector3(.4, .2, .12), -.55, 1.06, -6.12, MM)
 	# Panels (main, centre console, overhead) with cockpit_panel.gdshader & sculpted Soviet glare shield
-	var mkpan := func(w: float, h: float, pos: Vector3, rx: float, d: Gauges, top_sh := 0.34) -> Array:
+	var mkpan := func(w: float, h: float, pos: Vector3, rx: float, d: Gauges, top_sh := 0.34, depth := 0.16) -> Array:
 		var G := grp(MM, pos.x, pos.y, pos.z); G.rotation.x = rx
 		d.heli = self; d.PS = 1000; draws.append(d)
 		var vp := panel_quad(w, h, 1000, G, d, top_sh, 0.52)
-		mk(rbox(w + .05, h + .05, .16, .02), M.pan8, 0, 0, -.081, G)
+		mk(rbox(w + .05, h + .05, depth, minf(.02, depth * .4)), M.pan8, 0, 0, -depth * .5 - .001, G)
 		for sx in [-w * .47, w * .47]:
 			for sy in [-h * .46, h * .46]:
 				screw(sx, sy, .003, G, .005)
@@ -293,11 +343,11 @@ func _cockpit() -> void:
 	_g8()
 	var r := mkpan.call(1.6, .5, Vector3(0, 1.78, -6.25), -.25, Mi8Main.new(), 0.36); var pnG: Node3D = r[0]; pn8_vp = r[1]
 	CockpitDetail.glareshield(self, pnG, 1.74, .30, .275, .08, "soviet")
-	CockpitDetail.placard(self, pnG, Vector3(-.52, .295, .185), Vector3(-.55, 0, 0), .24, .038, "МИ-8МТВ · ОГРАНИЧЕНИЯ", "VNE 250 КМ/Ч · НВ 92-97%", "dark")
-	CockpitDetail.placard(self, pnG, Vector3(.52, .295, .185), Vector3(-.55, 0, 0), .22, .038, "ВНИМАНИЕ / CAUTION", "ТГ < 750°C ПРИ ЗАПУСКЕ", "yellow")
+	CockpitDetail.placard(self, pnG, Vector3(-.52, .273, .235), Vector3(-.18, 0, 0), .24, .026, "МИ-8МТВ · ОГРАНИЧЕНИЯ", "VNE 250 КМ/Ч · НВ 92-97%", "dark")
+	CockpitDetail.placard(self, pnG, Vector3(.52, .273, .235), Vector3(-.18, 0, 0), .22, .026, "ВНИМАНИЕ / CAUTION", "ТГ < 750°C ПРИ ЗАПУСКЕ", "yellow")
 	r = mkpan.call(.6, .46, Vector3(0, 1.28, -5.82), -1.0, Mi8Console.new(), 0.18); var cnG: Node3D = r[0]; cn8_vp = r[1]
 	mk(rbox(.63, .45, .6, .02), M.pan8, 0, -.04, -.32, cnG)
-	r = mkpan.call(.9, .46, Vector3(0, 2.8, -5.75), PI / 2 - .5, Mi8Overhead.new(), 0.14); var ohG: Node3D = r[0]; oh8_vp = r[1]
+	r = mkpan.call(.9, .46, Vector3(0, 2.66, -5.78), PI / 2 - .45, Mi8Overhead.new(), 0.14, 0.05); var ohG: Node3D = r[0]; oh8_vp = r[1]
 	for g in G8:
 		CockpitDetail.gauge_bezel(self, pnG, g, true)
 		hit(g.id, Vector3(g.r * 1.8, g.r * 1.8, .012), g.x, g.y, .009, pnG)
@@ -372,9 +422,9 @@ func _g8() -> void:
 	sm.call("mApuP", .23, {min = 0, max = 4, maj = 1, mn = .25, lab = [0, 2, 4], arcs = [[1.5, 2.6, "#2bb24c"]], t = "APU AIR"}, "apuP")
 
 func _cockpit_extras() -> void:
-	# Iconic Soviet DV-3 cockpit fans bolted cleanly to the windscreen frame (with spinning rubber blades!)
+	# Iconic Soviet DV-3 cockpit fans mounted cleanly on the side A-pillars (facing aft toward pilots, zero windshield blockage)
 	for sd in [-1, 1]:
-		var f := grp(MM, sd * .74, 2.40, -6.32); f.rotation = Vector3(-.35, sd * .45, 0)
+		var f := grp(MM, sd * .76, 2.38, -6.54); f.rotation = Vector3(.18, PI - sd * .50, 0)
 		mk(Gfx.cyl(.032, .036, .064, 14), M.gunmetal, 0, 0, .04, f, false).rotation.x = PI / 2
 		mk(Gfx.torus(.034, .003, 16, 6), M.chrome, 0, 0, .012, f, false).rotation.x = PI / 2
 		var fsp := grp(f, 0, 0, -.01)
@@ -384,10 +434,15 @@ func _cockpit_extras() -> void:
 		fans8.append(fsp)
 		mk(Gfx.torus(.086, .0045, 28, 6), M.gunmetal, 0, 0, -.018, f, false).rotation.x = PI / 2
 		for k in 3: mk(Gfx.box(.172, .0035, .0035), M.steel, 0, 0, -.022, f, false).rotation.z = k * PI / 3
-		mk(Gfx.line_tube(Vector3(0, 0, .06), Vector3(sd * .04, .11, .11), .009, 8), M.steel, 0, 0, 0, f, false)
-		mk(Gfx.box(.044, .036, .010), M.gunmetal, sd * .04, .11, .11, f, false)
-	# Detailed KI-13 standby compass on the windscreen centre post
-	CockpitDetail.compass(self, MM, Vector3(.24, 2.09, -6.20), true)
+		# Bracket arm bolted flush onto solid A-pillar inner face (~(sd * 0.82, 2.40, -6.66))
+		var p_mount := Vector3(sd * .82, 2.40, -6.66)
+		var p_motor := f.position + Basis.from_euler(f.rotation) * Vector3(0, 0, .055)
+		mk(Gfx.line_tube(p_motor, p_mount, .009, 8), M.steel, 0, 0, 0, MM, false)
+		var brk := mk(Gfx.box(.040, .034, .012), M.gunmetal, p_mount.x, p_mount.y, p_mount.z, MM, false)
+		brk.rotation = Vector3(0, -sd * .65, 0)
+	# Detailed KI-13 standby compass bolted to the windscreen centre post
+	CockpitDetail.compass(self, MM, Vector3(0.0, 2.50, -6.77), true)
+	mk(Gfx.box(.036, .014, .085), M.gunmetal, 0.0, 2.468, -6.81, MM, false)
 
 func animate(dt: float, t: float) -> void:
 	var F := sim; var S := sim.S; var C := sim.C; var rr := F.Om / F.Om0

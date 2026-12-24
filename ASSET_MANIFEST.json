@@ -154,8 +154,8 @@
       "category": "helicopter",
       "name": "Mil Mi-8MTV",
       "reference_url": "https://commons.wikimedia.org/wiki/File:Mil_Mi-8MTV-5_on_the_MAKS-2009_(01).jpg",
-      "reference_notes": "Heavy twin-turbine transport helicopter with rounded glazed multi-pane nose cockpit (including lower chin observation windows and wiper blades), broad pod-and-boom cargo fuselage with 6 circular cabin portholes per side, large external conformal side fuel tanks/pods, twin TV3-117 turbine nacelles atop cabin with large circular dust-protection (PZU) intakes and flared side exhausts, weathered olive/khaki-tan camouflage over light blue-grey belly with red star and '27' bort number, stubby external weapon outrigger trusses, fixed tricycle landing gear (twin-wheel steerable nose gear + wide-track main wheels on angled oleo struts), 5-blade main rotor, and 3-blade port tail rotor on swept vertical fin.",
-      "texture_provenance": "Camouflage tones, red star/bort markings, and exhaust soot distribution derived from Wikimedia Commons Public Domain reference (MAKS-2009 Mi-8MTV-5); riveted skin panels, hatches, and matte/satin weathering PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "reference_notes": "Heavy twin-turbine transport helicopter in clean MAKS-2009 Mi-8MTV-5 configuration: solid projecting dolphin weather-radar nose cone, tall curved-corner main windshields rising continuously to a solid opaque roof brow, side triangular quarter-windows, bulged sliding cockpit blisters, and 6 circular cabin portholes per side with closed-manifold bezels; 100% opaque Soviet grey-green interior lining (Mi8_InteriorHull) bridged to the outer skin by Mi8_FrameJambs with double-walled tinted glass; tucked conformal external fuel pods with sculpted hull fairings and closed retention straps, compact port boarding stirrup, twin TV3-117 turbine nacelles with spaced circular PZU dust-protection intakes and hollow open-bored flared exhausts, weathered olive/khaki-tan camouflage over light blue-grey belly with single rear-flank red star and '27' bort number, fixed tricycle landing gear with lowered main oleo mounts and stub axles, 5-blade main rotor, and 3-blade 120-degree-fanned port tail rotor on swept vertical fin.",
+      "texture_provenance": "Camouflage tones, red star/bort markings, and exhaust soot distribution derived from Wikimedia Commons Public Domain reference (MAKS-2009 Mi-8MTV-5); riveted skin panels, hatches, matte/satin weathering, and Soviet grey-green quilted interior lining PBR maps authored in Blender 4.2 pipeline (MIT).",
       "blender_source": {
         "blend": "tools/blender/blend/mi8.blend",
         "script": "tools/blender/build_mi8.py",
@@ -175,7 +175,7 @@
         ]
       },
       "tri_counts": {
-        "native/models/mi8.glb": 50902
+        "native/models/mi8.glb": 89654
       }
     },
     {
