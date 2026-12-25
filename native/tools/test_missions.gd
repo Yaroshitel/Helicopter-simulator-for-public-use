@@ -135,7 +135,7 @@ func _test_hems_cargo() -> void:
 	# Climb above cable length and accelerate forward so slung load lifts & swings dynamically
 	sim.C.coll = 0.78
 	sim.C.cy = 0.30
-	_step_sim_and_mission(sim, mm, 2.5)
+	_step_sim_and_mission(sim, mm, 3.2)
 	mv.sync(sim, mm.get_state())
 	var cable_node := mv.get_node_or_null("SlungCable") as MeshInstance3D
 	var expected_cable_len := (sim.q * sim.slung_hook + sim.p).distance_to(sim.slung_p + Vector3(0.0, 0.45, 0.0))

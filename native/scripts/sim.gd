@@ -111,9 +111,28 @@ func quick() -> void:
 	reset()
 	if MI8:
 		var n_e := N_ENG
-		S.merge({batt = true, elec = true, genL = true, genR = (n_e > 1), hyd = true, hydP = 65.0, nav = true, beacon = true, strobe = true, svc = true, pL = true, pR = true, fcock = [true, n_e > 1], cond = [2, 2 if n_e > 1 else 0], rbrake = false, pbrake = false, twist = 1.0, gi = .25}, true)
-		for i in n_e: S.eng[i].merge({ng = 80.0, running = true, egt = 650.0, oil = 3.5}, true)
-		Om = (.95 if IS_SOVIET else 1.00) * Om0; We = Om; C.ped = 0.0
+		var r_tgt := 0.95 if IS_SOVIET else 1.00
+		var Om_t := r_tgt * Om0
+		var th0 := float(PHY.TH0)
+		var li0 := 0.03
+		var ct0 := 0.0
+		for _k in 6:
+			ct0 = 0.5 * SIG * CLA * (th0 / 3.0 - li0 * 0.5)
+			li0 += (1.15 * maxf(ct0, 0.0) / (2.0 * maxf(absf(li0), 0.015)) - li0) * 0.5
+		var Qr0: float = (maxf(ct0, 0.0) * li0 + SIG * CD0 / 8.0) * 1.225 * AR * Om_t * Om_t * R * R * R
+		var Qb0 := IR * 0.023
+		var Qd0 := Qr0 + Qb0
+		var trk_lim: float = 2.5 * float(PHY.TRK) * r_tgt * r_tgt
+		for _k in 3:
+			var Ttr0 := clampf(DIR * Qd0 / TRP.z, -trk_lim, trk_lim)
+			var Qtr0: float = (absf(Ttr0) * sqrt(absf(Ttr0) / (2.0 * 1.225 * float(PHY.TRA))) / 0.75 + float(PHY.TRP0) * r_tgt * r_tgt * r_tgt) / Om_t
+			Qd0 = Qr0 + Qtr0 + Qb0
+		var P_flat := Qd0 * Om_t
+		var dem_idle := clampf(P_flat / (P_ENG * float(N_ENG)), 0.0, 1.0)
+		var ng_idle := clampf(60.0 + 40.0 * pow(dem_idle, 1.0 / 1.6), 66.0, 82.0)
+		S.merge({batt = true, elec = true, genL = true, genR = (n_e > 1), hyd = true, hydP = 65.0, nav = true, beacon = true, strobe = true, svc = true, pL = true, pR = true, fcock = [true, n_e > 1], cond = [2, 2 if n_e > 1 else 0], rbrake = false, pbrake = false, twist = 1.0, gi = dem_idle}, true)
+		for i in n_e: S.eng[i].merge({ng = ng_idle, running = true, egt = 650.0, oil = 3.5}, true)
+		Om = Om_t; We = Om; C.ped = 0.0
 		return
 	S.merge({batt = true, elec = true, alt = true, avion = true, gov = true, strobe = true, nav = true, clutch = true, clutchE = 1.0, key = 3, mix = true, fuelV = true, rbrake = false, twist = .25, running = true, oilT = 180.0, oilP = 80.0, cht = 330.0}, true)
 	Om = 1.02 * Om0; We = Om; C.ped = 0.0
@@ -348,7 +367,7 @@ func step(dt: float) -> void:
 	else:
 		m.y += Iy * (wyc - w.y) / TA[2] * au - DIR * HQ.torq * (Qd - Qref)
 	if vrs > 0.0:
-		m += Vector3(sin(p.y * 2.1), 0.0, cos(p.y * 1.7)) * vrs * eff_m * 0.35
+		m += Vector3(sin(p.y * 2.1), 0.0, cos(p.y * 1.7)) * vrs * eff_m * (0.07 * R)
 	# fin / stabiliser: weathervaning that grows with airspeed; only a whisper in the hover
 	var vt := w.cross(TAIL) + vb; var sp := absf(u) * U.sstep(3, 20, absf(u)) + .5
 	var fin := Vector3(-h5 * PHY.FIN * sp * vt.x, -h5 * PHY.STB * sp * vt.y * .3, 0); f += fin; m.y += (TAIL.cross(fin)).y
@@ -370,7 +389,7 @@ func step(dt: float) -> void:
 			if c.t == "n" or (c.t == "w" and not S.get("pbrake", false)):
 				c.anc = null
 				var vpb := qi * vp; var fl := K3 * 4 if c.t == "w" else K3 * .08
-				fc = q * Vector3(clampf(-fl * vpb.x, -lim, lim), 0, clampf(-2000 * vpb.z, -.03 * fn, .03 * fn)); fc.y = fn
+				fc = q * Vector3(clampf(-fl * vpb.x, -lim, lim), 0, clampf(-0.5 * K3 * vpb.z, -.03 * fn, .03 * fn)); fc.y = fn
 			else:
 				if c.anc == null: c.anc = pw
 				var fx: float = -K2 * (pw.x - c.anc.x) - K3 * vp.x; var fz: float = -K2 * (pw.z - c.anc.z) - K3 * vp.z
@@ -387,7 +406,7 @@ func step(dt: float) -> void:
 	if touch:
 		var e := euler_yxz(q)
 		if absf(e.z) > .55 or e.x < -.5 or e.x > .6: crash("Dynamic rollover — blades struck the ground")
-	if not MI8 and agl > 2 and T < .15 * eff_m * 9.81 and r > .8 and absf(w.z) > .7: crash("Mast bumping (low-G + roll)")
+	if int(SPEC.get("blades", 4)) == 2 and agl > 2 and T < .15 * eff_m * 9.81 and r > .8 and absf(w.z) > .7: crash("Mast bumping (low-G + roll)")
 	if slung_active and slung_mass > 0.0:
 		slung_len = move_toward(slung_len, slung_target_len, 2.5 * dt)
 		var hp: Vector3 = q * slung_hook + p
@@ -427,7 +446,8 @@ func step(dt: float) -> void:
 	w.x += m.x / Ix * dt; w.y += m.y / Iy * dt; w.z += m.z / Iz * dt
 	q = (q * Quaternion(w.x * dt / 2, w.y * dt / 2, w.z * dt / 2, 1)).normalized()
 	if MI8:
-		S.low = S.elec and r < .88 and (S.eng[0].running or S.eng[1].running or (not touch and r > .25))
+		var low_lim := 0.88 if IS_SOVIET else 0.94
+		S.low = S.elec and r < low_lim and (S.eng[0].running or S.eng[1].running or (not touch and r > .25))
 	else:
 		S.low = S.elec and r < .97 and (C.coll > .03 or (fail.eng_out and not touch and r > .25))
 
@@ -450,10 +470,12 @@ func r44_drive(dt: float, Ql0: float, dr: float) -> void:
 	if S.running and (not fuelOK or mags == 0 or re < .05 or S.ice > .55): S.running = false
 	if not fail.eng_out and not S.running and fuelOK and mags > 0 and re > .08 and thr < .6: S.running = true
 	S.starter = S.key == 4 and S.elec and not fail.eng_out
-	var Qs := maxf(0, 800 * (1 - re / .14)) if S.starter else 0.0
+	var q_s := QMAX / 4500.0
+	var ir_s := IR / 550.0
+	var Qs := maxf(0, 800.0 * q_s * (1 - re / .14)) if S.starter else 0.0
 	S.frac = maxf(0, (.03 + .97 * pow(thr, 1.5)) * mags * (1 - S.ice) * (1 - .07 * S.carb) * minf(1, dr * 1.02) - .05 * re) * clampf(re * 2.5, 0, 1) if S.running else 0.0
-	var Qn: float = QMAX * S.frac + Qs - ((30 + 320 * re * re + (0.0 if S.running else 220.0)) if We > .01 else 0.0)
-	var Ql: float = Ql0 + ((30 + (1200.0 if S.rbrake else 0.0)) if Om > .01 else 0.0)
+	var Qn: float = QMAX * S.frac + Qs - ((30.0 + 320.0 * re * re + (0.0 if S.running else 220.0)) * q_s if We > .01 else 0.0)
+	var Ql: float = Ql0 + ((30.0 * q_s + (1200.0 * ir_s if S.rbrake else 0.0)) if Om > .01 else 0.0)
 	var tgt := 1.0 if S.clutch else 0.0; S.cm = false
 	if S.elec and S.clutchE != tgt:
 		S.clutchE = clampf(S.clutchE + signf(tgt - S.clutchE) * dt / 9, 0, 1); S.cm = true
@@ -465,7 +487,7 @@ func r44_drive(dt: float, Ql0: float, dr: float) -> void:
 			Om += aC * dt; We = Om; Qd = Ql + IR * aC
 	else:
 		var e: float = S.clutchE
-		Qd = clampf(e * e * 3000 * (We - Om), 0, minf(e * e * 1500, maxf(0, Qn * .9 + (We - .35 * Om0) * 60)))
+		Qd = clampf(e * e * 3000.0 * q_s * (We - Om), 0, minf(e * e * 1500.0 * q_s, maxf(0, Qn * .9 + (We - .35 * Om0) * 60.0 * q_s)))
 		We += (Qn - Qd) / IE * dt; Om += (Qd - Ql) / IR * dt
 	We = maxf(0, We); Om = maxf(0, Om)
 	if S.running:
@@ -500,10 +522,14 @@ func mi8_drive(dt: float, Ql: float, r: float) -> float:
 	A.air = 2.2 if A.on else (A.n / 100 * 1.4 if A.start else 0.0)
 	# governor: pitch-gas correlator + integral trim holds the rotor at 95% (Soviet) or 100% (Western turbine)
 	var tgt_r := .95 if IS_SOVIET else 1.00
+	var r_err := tgt_r - r
+	var pre_dem: float = S.gi + r_err * 8.0 + .55 * C.coll
 	if S.cond[0] == 2 or (N_ENG > 1 and S.cond[1] == 2):
-		S.gi = clampf(S.gi + (tgt_r - r) * 1.2 * dt, -.5, 1)
-	var dem: float = clampf(S.gi + (tgt_r - r) * 8 + .55 * C.coll, 0, 1) * S.twist
-	var gNg := maxf(66, 60 + 40 * pow(dem, .625)); var P := 0.0
+		if not ((pre_dem <= 0.0 and r_err < 0.0) or (pre_dem >= 1.0 and r_err > 0.0)):
+			S.gi = clampf(S.gi + r_err * 1.2 * dt, -.5, 1.0)
+	var dem: float = clampf(S.gi + r_err * 8.0 + .55 * C.coll, 0, 1) * S.twist
+	var idle_ng := 62.0 if (S.cond[0] == 2 or (N_ENG > 1 and S.cond[1] == 2)) else 66.0
+	var gNg := maxf(idle_ng, 60.0 + 40.0 * pow(dem, .625)); var P := 0.0
 	for i in N_ENG:
 		var E: Dictionary = S.eng[i]
 		var fOK: bool = (not fail.eng_out) and fuelP and S.fcock[i] and (S.pL or S.pR or S.fuel > 0) and S.cond[i] > 0
