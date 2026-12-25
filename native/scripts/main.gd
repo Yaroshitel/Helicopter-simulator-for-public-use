@@ -33,6 +33,7 @@ var _was_airborne := false
 var _landed_settled_t := 0.0
 var _debrief_shown := false
 var _last_debrief: Dictionary = {}
+var _last_crash_msg := ""
 var CTRL: Dictionary
 var LES: Dictionary
 var L := {k = "start", done = []}
@@ -75,7 +76,7 @@ func _build_scene(a: String, preview: bool, start_running := false) -> void:
 	sim = Sim.new(sp.id)
 	sim.crashed.connect(func(m): if AUTO.has("autoplay"): print("CRASH: ", m, " euler ", Sim.euler_yxz(sim.q), " v ", sim.v)
 	)
-	sim.crashed.connect(func(m): ui.show_msg("IMPACT: " + m + "\n[font_size=15]Press Backspace to reset[/font_size]"))
+	sim.crashed.connect(func(m): _last_crash_msg = m; ui.show_msg("IMPACT: " + m + "\n[font_size=15]Press Backspace to reset[/font_size]"))
 	if world == null:
 		_env()
 		world = WorldBuilder.new().build(); add_child(world)
@@ -500,6 +501,7 @@ func start_mission(id: String) -> bool:
 	_was_airborne = false
 	_landed_settled_t = 0.0
 	_debrief_shown = false
+	_last_crash_msg = ""
 	_last_debrief.clear()
 	var ok := mission_mgr.start(id, sim)
 	if ok:
@@ -561,6 +563,17 @@ func _trigger_touchdown_debrief(summary: Dictionary = {}, force := false) -> voi
 	var debrief := stats.duplicate(true)
 	debrief["mission_summary"] = summary.duplicate(true) if not summary.is_empty() else null
 	_last_debrief = debrief
+	if recorder and DisplayServer.get_name() != "headless":
+		var meta := {
+			saved_at = Time.get_datetime_string_from_system(true),
+			aircraft = sim.AIR,
+			mission_id = mission_mgr.current_id if mission_mgr else "",
+			crashed = sim.is_crashed,
+			crash_msg = _last_crash_msg,
+			fail = sim.fail.duplicate(true),
+			debrief = debrief,
+		}
+		recorder.export_json("user://replays/last_flight.json", meta, 120.0)
 	if ui and ui.has_method("show_debrief_card"):
 		ui.show_debrief_card(debrief)
 
@@ -874,6 +887,7 @@ func _process(delta: float) -> void:
 				_was_airborne = true
 				_landed_settled_t = 0.0
 				_debrief_shown = false
+				_last_crash_msg = ""
 			if _was_airborne and not _debrief_shown:
 				if sim.is_crashed:
 					_trigger_touchdown_debrief()

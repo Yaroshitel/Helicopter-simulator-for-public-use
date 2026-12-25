@@ -277,3 +277,51 @@ func compute_approach_stats(pad_pos: Vector3, pad_name: String = "") -> Dictiona
 		pitch_deg = pitch_deg,
 		duration_s = maxf(0.0, float(c_frame.t) - start_time()),
 	}
+
+func export_json(path: String, meta: Dictionary = {}, max_seconds: float = 120.0) -> bool:
+	if _count == 0 or path == "":
+		return false
+	var abs_dir := ProjectSettings.globalize_path(path).get_base_dir()
+	if abs_dir != "":
+		DirAccess.make_dir_recursive_absolute(abs_dir)
+	var pts := get_approach_points(max_seconds)
+	var frames: Array = []
+	frames.resize(pts.size())
+	for i in pts.size():
+		var f: Dictionary = pts[i]
+		var p: Vector3 = f.p
+		var v: Vector3 = f.v
+		var e := Sim.euler_yxz((f.q as Quaternion).normalized())
+		var h_spd := Vector2(v.x, v.z).length()
+		frames[i] = {
+			t = snappedf(float(f.t), 0.001),
+			p = [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01)],
+			v = [snappedf(v.x, 0.01), snappedf(v.y, 0.01), snappedf(v.z, 0.01)],
+			agl = snappedf(float(f.agl), 0.01),
+			h_spd = snappedf(h_spd, 0.01),
+			ias_kt = snappedf(v.length() * 1.94384, 0.1),
+			pitch_deg = snappedf(rad_to_deg(e.x), 0.1),
+			roll_deg = snappedf(rad_to_deg(e.z), 0.1),
+			yaw_deg = snappedf(rad_to_deg(e.y), 0.1),
+			nr_pct = snappedf(float(f.rpm) * 100.0, 0.1),
+			we_pct = snappedf(float(f.we) * 100.0, 0.1),
+			cx = snappedf(float(f.cx), 0.001),
+			cy = snappedf(float(f.cy), 0.001),
+			coll = snappedf(float(f.coll), 0.001),
+			ped = snappedf(float(f.ped), 0.001),
+			thr = snappedf(float(f.thr), 0.001),
+			touch = bool(f.touch),
+			thrust = snappedf(float(f.thrust), 1.0),
+		}
+	var payload := {
+		meta = meta,
+		sample_hz = SAMPLE_HZ,
+		count = frames.size(),
+		frames = frames,
+	}
+	var fa := FileAccess.open(path, FileAccess.WRITE)
+	if fa == null:
+		return false
+	fa.store_string(JSON.stringify(payload))
+	fa.close()
+	return true
