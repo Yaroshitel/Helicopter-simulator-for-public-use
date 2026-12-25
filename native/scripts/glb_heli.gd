@@ -3,6 +3,7 @@ class_name GlbHeli extends HeliBase
 ## and installs a museum-grade, physically shaded interactive 3D cockpit tailored to each real-life helicopter.
 
 const Mi24CockpitCls := preload("res://scripts/mi24_cockpit.gd")
+const Mi35CockpitCls := preload("res://scripts/mi35_cockpit.gd")
 
 var spec: Dictionary
 var rTilt: Node3D
@@ -22,6 +23,17 @@ var ped_vp: SubViewport
 var ped_draw: CockpitPanels.CivilPedestal
 var _ped_on := -1
 var mi24_ck: RefCounted = null
+var mi35_ck: RefCounted = null
+var mi24_gear_doors: Array = [] # {node: Node3D, base_rot: Vector3, kind: String}
+var mi24_turret_yaw: Node3D = null
+var mi24_turret_pitch: Node3D = null
+var mi24_turret_barrels: Node3D = null
+var mi24_wiper_pilot: Node3D = null
+var mi24_wiper_gunner: Node3D = null
+var _mi24_tyaw_base_y := 0.0
+var _mi24_tpitch_base_x := 0.0
+var _mi24_wp_base_z := 0.0
+var _mi24_wg_base_z := 0.0
 var navL: Array = []; var strobeL: Array = []
 var ldg: SpotLight3D; var ldg_flood: SpotLight3D; var taxi_omni: OmniLight3D; var dome_light: OmniLight3D
 var ldg_lens: StandardMaterial3D
@@ -76,6 +88,41 @@ func _load_glb() -> Node3D:
 		var g := _find_node(scene_root, gn)
 		if g != null:
 			gear_nodes.append({node = g, base_pos = g.position, base_rot = g.rotation, name = gn})
+
+	if str(spec.id) == "mi24":
+		mi24_gear_doors.clear()
+		for gd_spec in [["Mi24_GearDoor_Nose", "nose"], ["Mi24_GearDoor_Left", "left"], ["Mi24_GearDoor_Right", "right"]]:
+			var gd_n := _find_node(scene_root, gd_spec[0])
+			if gd_n != null:
+				mi24_gear_doors.append({node = gd_n, base_rot = gd_n.rotation, kind = gd_spec[1]})
+		mi24_turret_yaw = _find_node(scene_root, "Mi24_TurretYaw")
+		if mi24_turret_yaw != null:
+			_mi24_tyaw_base_y = mi24_turret_yaw.rotation.y
+		mi24_turret_pitch = _find_node(scene_root, "Mi24_TurretPitch")
+		if mi24_turret_pitch != null:
+			_mi24_tpitch_base_x = mi24_turret_pitch.rotation.x
+		mi24_turret_barrels = _find_node(scene_root, "Mi24_TurretBarrels")
+		mi24_wiper_pilot = _find_node(scene_root, "Mi24_Wiper_Pilot")
+		if mi24_wiper_pilot != null:
+			_mi24_wp_base_z = mi24_wiper_pilot.rotation.z
+		mi24_wiper_gunner = _find_node(scene_root, "Mi24_Wiper_Gunner")
+		if mi24_wiper_gunner != null:
+			_mi24_wg_base_z = mi24_wiper_gunner.rotation.z
+	elif str(spec.id) == "mi35":
+		mi24_gear_doors.clear()
+		mi24_turret_yaw = _find_node(scene_root, "Mi35_TurretYaw")
+		if mi24_turret_yaw != null:
+			_mi24_tyaw_base_y = mi24_turret_yaw.rotation.y
+		mi24_turret_pitch = _find_node(scene_root, "Mi35_TurretPitch")
+		if mi24_turret_pitch != null:
+			_mi24_tpitch_base_x = mi24_turret_pitch.rotation.x
+		mi24_turret_barrels = _find_node(scene_root, "Mi35_TurretBarrels")
+		mi24_wiper_pilot = _find_node(scene_root, "Mi35_Wiper_Pilot")
+		if mi24_wiper_pilot != null:
+			_mi24_wp_base_z = mi24_wiper_pilot.rotation.z
+		mi24_wiper_gunner = _find_node(scene_root, "Mi35_Wiper_Gunner")
+		if mi24_wiper_gunner != null:
+			_mi24_wg_base_z = mi24_wiper_gunner.rotation.z
 
 	_tune_materials(scene_root)
 	return scene_root
@@ -152,6 +199,9 @@ func _build_cockpit() -> void:
 	var id: String = spec.id
 	if id == "mi24":
 		mi24_ck = Mi24CockpitCls.build(self)
+		return
+	if id == "mi35":
+		mi35_ck = Mi35CockpitCls.build(self)
 		return
 	var seat: Vector3 = spec.cam_seat - Vector3(0, float(spec.model_y), 0)
 	var is_mil := id in ["mi24", "mi35", "ah64", "ah1"]
@@ -1000,6 +1050,37 @@ func animate(dt: float, t: float) -> void:
 				var sd := 1.0 if bp.x > 0 else -1.0
 				n.rotation = br + Vector3(0, 0, sd * 1.38 * gear_state)
 				n.position = bp + Vector3(-sd * 0.48 * gear_state, 0.55 * gear_state, 0)
+		if not mi24_gear_doors.is_empty():
+			var door_t := clampf((gear_state - 0.55) / 0.45, 0.0, 1.0)
+			var door_k := door_t * door_t * (3.0 - 2.0 * door_t)
+			for gd in mi24_gear_doors:
+				var dn: Node3D = gd.node
+				var dbr: Vector3 = gd.base_rot
+				match str(gd.kind):
+					"nose":
+						dn.rotation = dbr + Vector3(1.45 * door_k, 0.0, 0.0)
+					"left":
+						dn.rotation = dbr + Vector3(0.0, 0.0, 1.48 * door_k)
+					"right":
+						dn.rotation = dbr + Vector3(0.0, 0.0, -1.48 * door_k)
+
+	# Mi-24 / Mi-35M chin turret & windscreen wipers
+	if str(spec.id) in ["mi24", "mi35"]:
+		var el_pwr: bool = bool(S.get("elec", false))
+		var k_tur := 1.0 if dt <= 0.0 else clampf(dt * 3.5, 0.0, 1.0)
+		var want_yaw := clampf(sin(t * 0.55) * 0.48, -0.65, 0.65) if el_pwr else 0.0
+		var want_pit := clampf(-0.18 + cos(t * 0.85) * 0.24, -0.55, 0.18) if el_pwr else 0.0
+		if mi24_turret_yaw != null:
+			mi24_turret_yaw.rotation.y = lerpf(mi24_turret_yaw.rotation.y, _mi24_tyaw_base_y + want_yaw, k_tur)
+		if mi24_turret_pitch != null:
+			mi24_turret_pitch.rotation.x = lerpf(mi24_turret_pitch.rotation.x, _mi24_tpitch_base_x + want_pit, k_tur)
+		var wiper_on := el_pwr and bool(S.get("wiper", false))
+		var k_wip := 1.0 if dt <= 0.0 else clampf(dt * 8.0, 0.0, 1.0)
+		var want_wip := sin(t * 4.5) * 0.45 if wiper_on else 0.0
+		if mi24_wiper_pilot != null:
+			mi24_wiper_pilot.rotation.z = lerpf(mi24_wiper_pilot.rotation.z, _mi24_wp_base_z + want_wip, k_wip)
+		if mi24_wiper_gunner != null:
+			mi24_wiper_gunner.rotation.z = lerpf(mi24_wiper_gunner.rotation.z, _mi24_wg_base_z + want_wip, k_wip)
 
 	# Exterior lights
 	var el: bool = S.elec
@@ -1016,6 +1097,8 @@ func animate(dt: float, t: float) -> void:
 	# Cockpit controls, switch jewel LEDs & interior lighting
 	if mi24_ck != null:
 		mi24_ck.animate(self, sim, dt)
+	elif mi35_ck != null:
+		mi35_ck.animate(self, sim, dt)
 	else:
 		if cyc: cyc.rotation = Vector3(-C.cy * 0.20, 0, -C.cx * 0.18)
 		if col: col.rotation.x = C.coll * 0.30 - 0.08
@@ -1056,6 +1139,9 @@ func animate(dt: float, t: float) -> void:
 func redraw_panels() -> void:
 	if mi24_ck != null:
 		mi24_ck.redraw_panels(self, sim)
+		return
+	if mi35_ck != null:
+		mi35_ck.redraw_panels(self, sim)
 		return
 	if panel_vp and pdraw:
 		panel_vp.render_target_update_mode = SubViewport.UPDATE_ONCE

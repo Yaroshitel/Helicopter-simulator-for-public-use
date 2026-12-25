@@ -15,6 +15,7 @@ Visual hallmarks matched to Wikimedia Commons Mil Mi-24 reference:
 
 import math
 import os
+import subprocess
 import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -25,6 +26,9 @@ import bpy
 import numpy as np
 
 import heli_lib as H
+import mi24_bake as B
+import mi24_cockpit as CK
+import mi24_exterior as EXT
 from build_mi8 import draw_flank_star, draw_flank_text
 
 
@@ -275,113 +279,152 @@ def build_hind_core(
     H.add_tube(prefix + "_TailSkid", [(0.0, -8.90, 2.22), (0.0, -9.35, 1.48), (0.0, -9.65, 2.20)], 0.042, 8, mat=mat_steel, parent=fus)
 
 
+def _ensure_mi24_textures(repo_root: str, tex_dir: str) -> dict:
+    """Generates 2K-4K Cyrillic cockpit & exterior textures via Python 3.12 venv + Pillow."""
+    os.makedirs(tex_dir, exist_ok=True)
+    venv_py = os.path.join(repo_root, "rl", ".venv", "Scripts", "python.exe")
+    tex_script = os.path.join(SCRIPT_DIR, "mi24_textures.py")
+
+    if os.path.exists(venv_py):
+        print(f"[build_mi24] Generating PBR textures via {venv_py}...")
+        res = subprocess.run(
+            [venv_py, tex_script, "--out-dir", tex_dir],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        if res.stdout:
+            print(res.stdout.strip())
+    else:
+        print(f"[build_mi24] venv python not found at {venv_py}; using pre-committed PNGs in {tex_dir}")
+
+    required = {
+        "hull": (
+            os.path.join(tex_dir, "mi24_hull_alb.png"),
+            os.path.join(tex_dir, "mi24_hull_nrm.png"),
+            os.path.join(tex_dir, "mi24_hull_orm.png"),
+        ),
+        "trim": (
+            os.path.join(tex_dir, "mi24_trim_alb.png"),
+            os.path.join(tex_dir, "mi24_trim_nrm.png"),
+            os.path.join(tex_dir, "mi24_trim_orm.png"),
+        ),
+        "struct": (
+            os.path.join(tex_dir, "mi24_cockpit_struct_alb.png"),
+            os.path.join(tex_dir, "mi24_cockpit_struct_nrm.png"),
+            os.path.join(tex_dir, "mi24_cockpit_struct_orm.png"),
+        ),
+        "panels": (
+            os.path.join(tex_dir, "mi24_cockpit_panels_alb.png"),
+            os.path.join(tex_dir, "mi24_cockpit_panels_nrm.png"),
+            os.path.join(tex_dir, "mi24_cockpit_panels_orm.png"),
+            os.path.join(tex_dir, "mi24_cockpit_panels_em.png"),
+        ),
+        "rotor": (
+            os.path.join(tex_dir, "mi24_rotor_alb.png"),
+            os.path.join(tex_dir, "mi24_rotor_nrm.png"),
+            os.path.join(tex_dir, "mi24_rotor_orm.png"),
+        ),
+        "tire": (
+            os.path.join(tex_dir, "mi24_tire_alb.png"),
+            os.path.join(tex_dir, "mi24_tire_nrm.png"),
+            os.path.join(tex_dir, "mi24_tire_orm.png"),
+        ),
+    }
+    for key, paths in required.items():
+        for p in paths:
+            if not os.path.exists(p):
+                raise FileNotFoundError(f"Missing required Mi-24 texture ({key}): {p}")
+    return required
+
+
 def build(out_path: str, blend_path: str | None = None) -> None:
     H.reset_scene()
     repo_root = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
     tex_dir = os.path.join(repo_root, "tools", "blender", "textures", "mi24")
-    tex = generate_mi24_textures(tex_dir)
+    tex = _ensure_mi24_textures(repo_root, tex_dir)
 
-    mat_camo = H.make_pbr_mat("Mi24_Camo", *tex["hull"], cull_back=True, normal_strength=0.65)
-    mat_olive = H.make_pbr_mat("Mi24_Olive", *tex["olive"], cull_back=True, normal_strength=0.55)
-    mat_boom = H.make_pbr_mat("Mi24_Boom", *tex["boom"], cull_back=True, normal_strength=0.55)
-    mat_wing = H.make_pbr_mat("Mi24_Wing", *tex["wing"], cull_back=True, normal_strength=0.55)
-    mat_sky = H.make_pbr_mat("Mi24_Sky", *tex["sky"], cull_back=True, normal_strength=0.45)
-    mat_dark = H.make_pbr_mat("Mi24_Dark", *tex["dark"], cull_back=True, normal_strength=0.5)
-    mat_steel = H.make_pbr_mat("Mi24_Steel", *tex["steel"], cull_back=True, normal_strength=0.5)
-    mat_soot = H.make_pbr_mat("Mi24_Soot", *tex["soot"], cull_back=True, normal_strength=0.6)
-    mat_pod = H.make_pbr_mat("Mi24_Pod", *tex["pod"], cull_back=True, normal_strength=0.5)
-    mat_rotor = H.make_pbr_mat("Mi24_Rotor", *tex["rotor"], cull_back=True, normal_strength=0.5)
-    mat_tire = H.make_pbr_mat("Mi24_Tire", *tex["tire"], cull_back=True, normal_strength=0.7)
+    # Strictly <= 20 materials across entire Mi-24V asset
+    mat_hull = H.make_pbr_mat("Mi24_Hull", *tex["hull"], cull_back=True, normal_strength=0.65)
+    mat_trim = H.make_pbr_mat("Mi24_Trim", *tex["trim"], cull_back=True, normal_strength=0.55)
+    mat_struct = H.make_pbr_mat("Mi24_CockpitStruct", *tex["struct"], cull_back=True, normal_strength=0.65)
+    mat_panels = H.make_pbr_mat(
+        "Mi24_CockpitPanels",
+        albedo_path=tex["panels"][0],
+        normal_path=tex["panels"][1],
+        orm_path=tex["panels"][2],
+        emission_path=tex["panels"][3],
+        cull_back=True,
+        normal_strength=0.60,
+        emission_strength=0.0,
+    )
+    mat_rotor = H.make_pbr_mat("Mi24_Rotor", *tex["rotor"], cull_back=True, normal_strength=0.50)
+    mat_tire = H.make_pbr_mat("Mi24_Tire", *tex["tire"], cull_back=True, normal_strength=0.70)
 
-    # Hardware-only accents per R2
-    mat_glass = H.make_mat("Mi24_Glass", color=(0.14, 0.24, 0.26), roughness=0.04, metallic=0.25, alpha=0.32, cull_back=True)
-    mat_chrome = H.make_mat("Mi24_Chrome", color=(0.76, 0.78, 0.80), roughness=0.14, metallic=0.95, cull_back=True)
-    mat_lens = H.make_mat("Mi24_Lens", color=(0.06, 0.15, 0.17), roughness=0.04, metallic=0.88, cull_back=True)
+    mat_dark = H.make_mat("Mi24_DarkMetal", color=(0.14, 0.16, 0.18), roughness=0.52, metallic=0.42, cull_back=True)
+    mat_steel = H.make_mat("Mi24_Steel", color=(0.64, 0.67, 0.70), roughness=0.26, metallic=0.86, cull_back=True)
+    mat_soot = H.make_mat("Mi24_Soot", color=(0.13, 0.13, 0.14), roughness=0.88, metallic=0.12, cull_back=True)
+    mat_glass = H.make_mat("Mi24_Glass", color=(0.14, 0.22, 0.27), roughness=0.03, metallic=0.22, alpha=0.28, cull_back=True)
+    mat_gglass = H.make_mat("Mi24_GaugeGlass", color=(0.76, 0.86, 0.88), roughness=0.04, metallic=0.12, coat=1.0, coat_rough=0.03, alpha=0.10, cull_back=True)
+    mat_lens = H.make_mat("Mi24_Lens", color=(0.06, 0.15, 0.18), roughness=0.04, metallic=0.88, cull_back=True)
+    mat_comb = H.make_mat("Mi24_SightCombiner", color=(1.0, 0.68, 0.16), roughness=0.02, metallic=0.10, alpha=0.14, cull_back=False)
+    mat_ret = H.make_mat("Mi24_SightReticle", color=(1.0, 0.68, 0.14), roughness=0.20, metallic=0.0, emission=(1.0, 0.68, 0.14), emission_strength=3.2, cull_back=False)
+    mat_red = H.make_mat("Mi24_RedAnod", color=(0.81, 0.14, 0.12), roughness=0.32, metallic=0.36, cull_back=True)
+    mat_yellow = H.make_mat("Mi24_YellowAnod", color=(0.90, 0.70, 0.11), roughness=0.36, metallic=0.24, cull_back=True)
+    mat_white = H.make_mat("Mi24_WhiteTip", color=(0.93, 0.95, 0.96), roughness=0.28, metallic=0.14, cull_back=True)
+    mat_btn_g = H.make_mat("Mi24_BtnGreen", color=(0.14, 0.42, 0.22), roughness=0.22, metallic=0.08, emission=(0.18, 0.90, 0.42), emission_strength=0.15, cull_back=True)
+    mat_btn_r = H.make_mat("Mi24_BtnRed", color=(0.45, 0.10, 0.08), roughness=0.22, metallic=0.08, emission=(1.0, 0.18, 0.10), emission_strength=0.15, cull_back=True)
+    mat_visor = H.make_mat("Mi24_VisorGreen", color=(0.10, 0.36, 0.20), roughness=0.06, metallic=0.10, alpha=0.42, cull_back=False)
 
-    fus = H.make_empty("Fuselage")
-    build_hind_core(
-        "Mi24", mat_camo, mat_olive, mat_olive, mat_boom, mat_wing,
-        mat_glass, mat_steel, mat_dark, mat_soot, mat_lens, fus,
+    mats = {
+        "hull": mat_hull,
+        "trim": mat_trim,
+        "struct": mat_struct,
+        "panels": mat_panels,
+        "rotor": mat_rotor,
+        "tire": mat_tire,
+        "dark": mat_dark,
+        "steel": mat_steel,
+        "soot": mat_soot,
+        "glass": mat_glass,
+        "gauge_glass": mat_gglass,
+        "lens": mat_lens,
+        "sight_combiner": mat_comb,
+        "sight_reticle": mat_ret,
+        "red": mat_red,
+        "yellow": mat_yellow,
+        "white": mat_white,
+        "btn_green": mat_btn_g,
+        "btn_red": mat_btn_r,
+        "visor_green": mat_visor,
+    }
+
+    ext_res = EXT.build_mi24_exterior(mats)
+    ck_res = CK.build_mi24_cockpit(mats, extra_struct_uv_jobs=ext_res["struct_uv_jobs"])
+
+    H.triangulate_all()
+
+    # Cycles AO baking (OPTIX GPU with CPU fallback) -> composites into ORM R & Albedo crevices
+    B.run_ao_bake_pipeline(
+        hull_objs=ext_res["hull_objs"],
+        hull_mat=mat_hull,
+        hull_paths=tex["hull"],
+        struct_objs=ck_res["struct_objs"],
+        struct_mat=mat_struct,
+        struct_paths=tex["struct"],
+        panel_objs=ck_res["panel_objs"],
+        panel_mat=mat_panels,
+        panel_paths=tex["panels"],
+        samples=40,
     )
 
-    # Side exhaust ducts & EVU suppressors
-    for sd in (-1.0, 1.0):
-        H.add_cylinder(f"Mi24_Exhaust_{sd}", 0.20, 0.22, 0.65, 18, loc=(sd * 0.96, 0.40, 3.18), rot=(0, math.pi / 2 - sd * 0.25, -sd * 0.45), mat=mat_soot, parent=fus)
-        H.add_box(f"Mi24_EVU_{sd}", 0.36, 1.18, 0.42, loc=(sd * 1.04, -0.05, 3.12), mat=mat_soot, parent=fus, bevel=0.025)
-        H.add_louver_panel(f"Mi24_EVUSlots_{sd}", 0.30, 0.82, 0.035, 5, loc=(sd * 1.22, -0.08, 3.12), rot=(0, sd * math.pi / 2, 0), mat_frame=mat_dark, mat_dark=mat_dark, parent=fus)
-
-    # 4. Nose Armament (YaKB-12.7 4-barrel cannon turret) + Starboard Raduga-Sh Box + Port Chin Sensor Ball
-    H.add_box("Mi24_ChinTurret", 0.34, 0.48, 0.28, loc=(0.04, 6.52, 1.18), mat=mat_dark, parent=fus, bevel=0.04)
-    for k in range(4):
-        a = k * math.pi / 2.0
-        H.add_cylinder(f"Mi24_GatlingBarrel_{k}", 0.016, 0.016, 0.94, 8, loc=(0.04 + math.cos(a) * 0.040, 7.04, 1.16 + math.sin(a) * 0.040), rot=(math.pi / 2, 0, 0), mat=mat_steel, parent=fus)
-    H.add_cylinder("Mi24_GatlingClamp", 0.064, 0.064, 0.075, 12, loc=(0.04, 7.40, 1.16), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
-
-    # Starboard Raduga-Sh rectangular guidance pod & port spherical FLIR dome (matching mi24.jpg)
-    H.add_box("Mi24_RadugaPod", 0.32, 0.56, 0.30, loc=(0.32, 5.82, 1.12), mat=mat_sky, parent=fus, bevel=0.04)
-    H.add_cylinder("Mi24_RadugaLens", 0.09, 0.09, 0.07, 14, loc=(0.32, 6.12, 1.12), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
-    H.add_sphere("Mi24_ChinDome", 0.20, 18, 12, loc=(-0.22, 5.88, 1.04), mat=mat_dark, parent=fus)
-    # Recessed landing light on port forward cheek (visible in mi24.jpg)
-    H.add_cylinder("Mi24_CheekLdgRing", 0.10, 0.11, 0.08, 16, loc=(-0.56, 5.20, 1.24), rot=(math.pi / 2 + 0.18, 0, -0.16), mat=mat_steel, parent=fus)
-    H.add_cylinder("Mi24_CheekLdgLens", 0.085, 0.085, 0.02, 16, loc=(-0.57, 5.24, 1.23), rot=(math.pi / 2 + 0.18, 0, -0.16), mat=mat_lens, parent=fus)
-    # Angled nose air-data pitot boom with vanes
-    H.add_cylinder("Mi24_AirDataBoom", 0.014, 0.022, 1.32, 8, loc=(0.34, 7.06, 1.62), rot=(math.pi / 2 + 0.16, 0, -0.08), mat=mat_steel, parent=fus)
-    H.add_box("Mi24_BoomVaneH", 0.15, 0.08, 0.012, loc=(0.38, 7.56, 1.72), mat=mat_steel, parent=fus)
-    H.add_box("Mi24_BoomVaneV", 0.012, 0.08, 0.15, loc=(0.38, 7.56, 1.72), mat=mat_steel, parent=fus)
-
-    # 5. Long Anhedral Stub Wings (3 pylons/side: inner/mid B-8V20 + wingtip drop plates & Shturm ATGMs)
-    for sd in (-1.0, 1.0):
-        H.add_airfoil_fin(
-            f"Mi24_StubWing_{sd}",
-            (sd * 0.94, 0.88, 2.38), 1.78,
-            (sd * 3.32, 0.32, 1.88), 1.16,
-            thickness=0.12, axis='Z', mat=mat_wing, parent=fus,
-        )
-        H.add_box(f"Mi24_WingTipPlate_{sd}", 0.09, 1.22, 0.52, loc=(sd * 3.34, -0.22, 1.78), mat=mat_olive, parent=fus, bevel=0.01)
-        for idx, (xp, zp) in enumerate(((1.68, 2.04), (2.48, 1.86))):
-            H.add_wedge(f"Mi24_Pylon_{sd}_{idx}", 0.11, 0.98, 0.36, taper_x=0.8, taper_z=0.85, loc=(sd * xp, -0.05, zp), mat=mat_dark, parent=fus)
-            if idx == 0:
-                H.build_b8v20_pod(f"Mi24_B8Pod_{sd}", (sd * xp, -0.02, zp - 0.34), mat_pod, mat_dark, mat_steel, parent=fus)
-        H.build_atgm_pair(f"Mi24_Shturm_{sd}", (sd * 3.38, -0.08, 1.54), mat_olive, mat_dark, parent=fus)
-
-    # 6. Retractable Tricycle Gear (GearNose, GearLeft, GearRight) with Z=0 ground contact
-    gear_nose = H.make_empty("GearNose", loc=(0.0, 4.45, 0.92))
-    H.add_oleo_strut("NoseOleo", (0.0, 0.0, 0.0), (0.0, 0.0, -0.68), 0.062, mat_sky, mat_chrome, mat_dark, parent=gear_nose)
-    for dx in (-0.15, 0.15):
-        H.build_wheel(f"NoseWheel_{dx}", 0.24, 0.11, (dx, 0.0, -0.68), mat_tire=mat_tire, mat_rim=mat_steel, parent=gear_nose)
-
-    for tag, sd in (("GearLeft", -1.0), ("GearRight", 1.0)):
-        gl = H.make_empty(tag, loc=(sd * 1.12, -0.45, 1.15))
-        H.add_oleo_strut(tag + "_Oleo", (0.0, 0.0, 0.0), (sd * 0.42, 0.0, -0.78), 0.066, mat_sky, mat_chrome, mat_dark, parent=gl)
-        H.add_tube(tag + "_Drag", [(0.0, 0.35, -0.10), (sd * 0.42, 0.0, -0.78)], 0.040, 10, mat=mat_dark, parent=gl)
-        H.build_wheel(tag + "_Wheel", 0.37, 0.22, (sd * 0.52, 0.0, -0.78), mat_tire=mat_tire, mat_rim=mat_steel, parent=gl)
-
-    # 7. Detailed 5-Blade Articulated Main Rotor (HUB z=4.13) & 3-Blade Port Tail Rotor (TRP=(-0.38, -9.95, 4.20))
-    H.build_main_rotor(
-        hub_loc=(0.0, 0.15, 4.13), n_blades=5, radius=8.65, chord=0.56,
-        hub_r=0.38, mast_h=0.62, mat_metal=mat_steel, mat_dark=mat_dark,
-        mat_blade=mat_rotor, tip_color=(0.90, 0.85, 0.20), stripe_color=(0.78, 0.14, 0.10),
-        beanie_color=(0.62, 0.74, 0.79),
-    )
-    H.build_tail_rotor(
-        hub_loc=(-0.38, -9.95, 4.20), n_blades=3, radius=1.95, chord=0.26,
-        mat_metal=mat_steel, mat_dark=mat_dark, mat_blade=mat_rotor,
-        stripe_color=(0.82, 0.16, 0.10),
-    )
-
-    # 8. Light Empties
-    H.make_empty("NavLeft", loc=(-3.34, -0.18, 1.88))
-    H.make_empty("NavRight", loc=(3.34, -0.18, 1.88))
-    H.make_empty("NavTail", loc=(0.0, -10.35, 3.60))
-    H.make_empty("StrobeTop", loc=(0.0, -10.10, 4.48))
-    H.make_empty("StrobeBot", loc=(0.0, -1.00, 0.86))
-    H.make_empty("LandingLight", loc=(-0.57, 5.24, 1.23))
+    mesh_objs = [o for o in bpy.data.objects if o.type == 'MESH']
+    tris = sum(len(o.data.polygons) for o in mesh_objs)
+    total_texels = sum(im.size[0] * im.size[1] for im in bpy.data.images if im.users > 0)
+    print(f"[build_mi24] Triangles: {tris} | Mesh Objects: {len(mesh_objs)} | Materials: {len(bpy.data.materials)} | Embedded Texels: {total_texels:,}")
 
     if blend_path is None:
         blend_path = os.path.join(repo_root, "tools", "blender", "blend", "mi24.blend")
-    H.triangulate_all()
-    tris = sum(len(o.data.polygons) for o in bpy.data.objects if o.type == 'MESH')
-    print(f"[build_mi24] Total triangles: {tris}")
     H.save_blend(blend_path)
     H.export_glb(out_path)
 

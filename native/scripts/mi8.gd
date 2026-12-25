@@ -23,7 +23,9 @@ var MM: Node3D; var rT: Node3D; var rS: Node3D; var bl: Array = []; var bz: Mesh
 var sticks: Array = []; var col: Node3D; var grp_: Node3D; var pd: Array = []; var nav8: Array = []; var bcn: Array = []; var ldgs: Array = []; var ldg_flood: SpotLight3D; var taxi_omni: OmniLight3D; var dome_light: OmniLight3D
 var cl: Array = []; var rbH: Node3D; var selK: Node3D; var apuS: StandardMaterial3D; var stB: StandardMaterial3D; var SW8: Array = []
 var pn8_vp: SubViewport; var cn8_vp: SubViewport; var oh8_vp: SubViewport; var draws: Array = []
-var fans8: Array = []; var dome_lens_mat: StandardMaterial3D
+var _last_cn_key := ""; var _last_oh_key := ""
+var fans8: Array = []; var dome_lens_mat: StandardMaterial3D; var arufosh_mats: Array = []
+var cabin_light: OmniLight3D = null
 var G8: Array = []; var WIN: Array = []
 var ang := 0.0; var tra := 0.0
 var P8: StandardMaterial3D; var OL: StandardMaterial3D
@@ -46,9 +48,79 @@ func _init(s: Sim) -> void:
 func _init_mi8_mats() -> void:
 	M.inner8 = StandardMaterial3D.new(); M.inner8.albedo_color = Color("5a7673"); M.inner8.roughness = .86; M.inner8.cull_mode = BaseMaterial3D.CULL_FRONT
 	M.inner8.normal_enabled = true; M.inner8.normal_texture = _TEX_NRM_CRK; M.inner8.uv1_scale = Vector3(50, 50, 1)
-	M.pan8 = crinkle_mat(Color("3b676b"), 0.62, 0.14, 18.0)
-	M.wall = surf_mat(Color("4c6c6e"), Color("344c4e"), 0.80, 0.08, 7.0, 1.4, 2.0, 0.12, 0.045)
+	M.pan8 = crinkle_mat(Color("2b7f7c"), 0.58, 0.14, 18.0)
+	M.subpanel_bezel = surf_mat(Color("16181c"), Color("0e1013"), 0.72, 0.12, 20.0, 1.4, 0.0, 0.12, 0.045)
+	M.wall = surf_mat(Color("466567"), Color("2c4244"), 0.80, 0.08, 7.0, 1.5, 2.0, 0.12, 0.045)
+	M.tread = surf_mat(Color("666e76"), Color("343a40"), 0.48, 0.56, 7.5, 1.8, 1.0, 0.22, 0.06)
 	M.panel = M.pan8
+
+func _mi8_panel_quad(w: float, h: float, ps: float, p: Node3D, drawer: Control, top_shadow := 0.36, grain_str := 0.55) -> SubViewport:
+	_ensure_cockpit_assets()
+	var vp := SubViewport.new()
+	vp.size = Vector2i(int(w * ps), int(h * ps))
+	vp.transparent_bg = false
+	vp.msaa_2d = Viewport.MSAA_2X
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	vp.disable_3d = true
+	drawer.size = Vector2(vp.size)
+	vp.add_child(drawer)
+	add_child(vp)
+
+	var sh_mi8: Shader = load("res://shaders/cockpit/mi8_panel.gdshader")
+	var m := ShaderMaterial.new()
+	m.shader = sh_mi8
+	m.set_shader_parameter("panel_tex", vp.get_texture())
+	m.set_shader_parameter("grain_tex", _TEX_NOISE_CRK)
+	m.set_shader_parameter("grain_scale", Vector2(maxf(12.0, w * 36.0), maxf(12.0, h * 36.0)))
+	m.set_shader_parameter("grain_strength", grain_str)
+	m.set_shader_parameter("base_roughness", 0.64)
+	m.set_shader_parameter("base_metallic", 0.14)
+	m.set_shader_parameter("top_shadow", top_shadow)
+	m.set_shader_parameter("edge_ao", 0.18)
+	m.set_shader_parameter("emission_base", 0.22)
+	m.set_shader_parameter("backlight_energy", 0.0)
+	m.set_shader_parameter("backlight_tint", Color(0.95, 0.96, 1.0))
+	m.set_shader_parameter("night_red_energy", 0.0)
+	m.set_shader_parameter("night_red_tint", Color(0.95, 0.05, 0.03))
+	panel_mats.append(m)
+
+	var q := QuadMesh.new()
+	q.size = Vector2(w, h)
+	mk(q, m, 0.0, 0.0, 0.0, p, false)
+	return vp
+
+func _add_stepped_bezel_frame(parent: Node3D, x0: float, y0: float, x1: float, y1: float, bar_w := 0.008, depth := 0.0045, inward := 0.002, screws := true) -> void:
+	var in_x0 := x0 + inward
+	var in_x1 := x1 - inward
+	var in_y0 := y0 + inward
+	var in_y1 := y1 - inward
+	var out_x0 := in_x0 - bar_w
+	var out_x1 := in_x1 + bar_w
+	var out_y0 := in_y0 - bar_w
+	var out_y1 := in_y1 + bar_w
+	var zc := depth * 0.5 + 0.0005
+	var bev := minf(0.0014, minf(bar_w, depth) * 0.32)
+	var span_x := out_x1 - out_x0
+	var span_y := in_y1 - in_y0
+	var cx := (out_x0 + out_x1) * 0.5
+	var cy := (in_y0 + in_y1) * 0.5
+	mk(rbox(span_x, bar_w, depth, bev), M.subpanel_bezel, cx, in_y1 + bar_w * 0.5, zc, parent, false)
+	mk(rbox(span_x, bar_w, depth, bev), M.subpanel_bezel, cx, in_y0 - bar_w * 0.5, zc, parent, false)
+	mk(rbox(bar_w, span_y, depth, bev), M.subpanel_bezel, in_x0 - bar_w * 0.5, cy, zc, parent, false)
+	mk(rbox(bar_w, span_y, depth, bev), M.subpanel_bezel, in_x1 + bar_w * 0.5, cy, zc, parent, false)
+	if screws:
+		for sx in [in_x0 - bar_w * 0.45, in_x1 + bar_w * 0.45]:
+			for sy in [in_y0 - bar_w * 0.45, in_y1 + bar_w * 0.45]:
+				screw(sx, sy, depth + 0.0004, parent, 0.0028)
+
+func _add_switch_guard_rail(parent: Node3D, p0: Vector2, p1: Vector2, z_top := 0.018) -> void:
+	var pts := PackedVector3Array([
+		Vector3(p0.x, p0.y, 0.001),
+		Vector3(p0.x, p0.y, z_top),
+		Vector3(p1.x, p1.y, z_top),
+		Vector3(p1.x, p1.y, 0.001),
+	])
+	mk(Gfx.tube(pts, 0.0030, 6), M.chrome, 0.0, 0.0, 0.0, parent, false)
 
 func _bind_glb_nodes(scene_root: Node3D) -> void:
 	var mr := _find_node(scene_root, "MainRotorHub")
@@ -108,8 +180,9 @@ func _setup_lights(scene_root: Node3D) -> void:
 	taxi_omni = OmniLight3D.new(); taxi_omni.light_color = Color("ffeed4"); taxi_omni.light_energy = 0
 	taxi_omni.omni_range = 34; taxi_omni.omni_attenuation = 1.05; taxi_omni.position = p_ldg + Vector3(0, 0.15, -0.4)
 	MM.add_child(taxi_omni)
-	dome_light = OmniLight3D.new(); dome_light.light_color = Color("ffe8c8"); dome_light.light_energy = 0
-	dome_light.light_specular = 0.08; dome_light.omni_range = 3.8; dome_light.omni_attenuation = 1.2
+	dome_light = OmniLight3D.new(); dome_light.light_color = Color("e0120c"); dome_light.light_energy = 0
+	dome_light.light_specular = 0.08; dome_light.omni_range = 2.2; dome_light.omni_attenuation = 1.6
+	dome_light.shadow_enabled = false
 	dome_light.position = Vector3(0, 2.55, -5.60)
 	MM.add_child(dome_light)
 
@@ -237,8 +310,20 @@ func _cockpit() -> void:
 	CockpitDetail.circuit_breaker_bank(self, MM, Vector3(.76, 2.02, -4.59), Vector3(0, PI, 0), 6, 3, .052, .054, "АЗС / CIRCUIT BREAKERS")
 	CockpitDetail.avionics_bay(self, MM, Vector3(-.78, 1.66, -4.70), Vector3(0, PI, 0), .44, .62, .22, "soviet")
 	CockpitDetail.headset(self, MM, Vector3(-.76, 2.18, -4.61), Vector3(0, PI, 0), true)
+	# Coiled intercom headset cord draping down to rear-bulkhead jack box (clear of all windows)
+	var cord_pts := PackedVector3Array()
+	for ci in 26:
+		var ct := float(ci) / 25.0
+		var ang_c := ct * TAU * 4.5
+		cord_pts.append(Vector3(-0.77 - 0.06 * ct + cos(ang_c) * 0.011, lerpf(2.07, 1.58, ct), -4.615 - 0.015 * sin(ct * PI) + sin(ang_c) * 0.011))
+	mk(Gfx.tube(cord_pts, 0.0032, 6), M.rubber, 0, 0, 0, MM, false)
+	mk(rbox(.055, .075, .026, .005), M.gunmetal, -0.83, 1.56, -4.60, MM, false)
+	mk(Gfx.cyl(.007, .007, .016, 10), M.chrome, -0.83, 1.58, -4.615, MM, false).rotation.x = PI / 2
 	CockpitDetail.first_aid_kit(self, MM, Vector3(.76, 1.68, -4.62), Vector3(0, PI, 0), true)
 	CockpitDetail.placard(self, MM, Vector3(0, 2.48, -4.585), Vector3(0, PI, 0), .34, .046, "МИ-8МТВ · ГРУЗОВАЯ КАБИНА", "ВЫХОД / CARGO BAY", "dark")
+	# Scuffed dark rubber footwell wear mats in cockpit pedal bays (clear of pedal travel)
+	for px_w in [-0.55, 0.55]:
+		mk(rbox(.40, .006, .34, .003), M.rubber, px_w, 0.978, -5.92, MM, false)
 	# Fold-down Flight Engineer jump-seat in center aisle behind console
 	mk(rbox(.38, .06, .34, .016), M.leather, 0, 1.24, -4.92, MM, false)
 	mk(Gfx.cyl(.014, .014, .32, 8), M.steel, 0, 1.08, -4.92, MM, false)
@@ -254,12 +339,16 @@ func _cockpit() -> void:
 	cf_v.call(Vector3(-cf_w1, .76, cf_z1)); cf_v.call(Vector3(cf_w1, .76, cf_z1)); cf_v.call(Vector3(cf_w0, .76, cf_z0))
 	cf_v.call(Vector3(-cf_w1, .76, cf_z1)); cf_v.call(Vector3(cf_w0, .76, cf_z0)); cf_v.call(Vector3(-cf_w0, .76, cf_z0))
 	cf_st.generate_normals(); mk(cf_st.commit(), M.tread, 0, 0, 0, null, false)
-	var bench_m := surf_mat(Color("424f4a"), Color("2d3834"), 0.86, 0.0, 10.0, 1.3, 0.0, 0.08, 0.04)
-	var rib_m := surf_mat(Color("5c6e68"), Color("41504b"), 0.64, 0.24, 14.0, 1.4, 0.0, 0.14, 0.05)
+	var bench_m := surf_mat(Color("3c4944"), Color("26302c"), 0.88, 0.0, 10.0, 1.4, 0.0, 0.08, 0.04)
+	var rib_m := surf_mat(Color("566862"), Color("3c4b46"), 0.64, 0.24, 14.0, 1.5, 0.0, 0.14, 0.05)
 	for sd in [-1.0, 1.0]:
 		# Wainscot quilted Soviet acoustic sidewall liners (y = 0.90..1.62, z <= 1.45, inside Mi8_InteriorHull and well below portholes at y = 1.875..2.245) + overhead grab rail
 		mk(Gfx.box(.045, .72, 5.75), M.quilt, sd * 1.05, 1.26, -1.425, MM, false)
 		mk(Gfx.line_tube(Vector3(sd * .88, 2.42, -4.25), Vector3(sd * .88, 2.42, 2.35), .014, 8), M.steel, 0, 0, 0, MM, false)
+		# Lower-wall hydraulic/wiring conduit with P-clamps strictly below portholes (y = 1.72 < 1.875)
+		CockpitDetail.cable_loom(self, MM, PackedVector3Array([Vector3(sd * 1.06, 1.72, -4.15), Vector3(sd * 1.06, 1.72, -2.15), Vector3(sd * 1.06, 1.72, -0.15), Vector3(sd * 1.06, 1.72, 1.85)]), .009)
+		# Floor cargo tie-down rail along cabin edges
+		mk(Gfx.box(.045, .008, 5.20), M.gunmetal, sd * 0.62, 0.822, -1.65, MM, false)
 		# Continuous padded troop bench seat & padded backrest along both sides + tubular leg frames
 		mk(rbox(.38, .055, 6.0, .018), bench_m, sd * .90, 1.24, -.85, MM, false)
 		mk(rbox(.065, .36, 6.0, .018), bench_m, sd * 1.06, 1.54, -.85, MM, false)
@@ -298,7 +387,7 @@ func _cockpit() -> void:
 	for sd in [-1.0, 1.0]:
 		mk(Gfx.line_tube(Vector3(sd * .78, .92, 2.42), Vector3(sd * .78, 2.24, 2.42), .028, 10), M.chrome, 0, 0, 0, MM, false)
 		mk(Gfx.box(.62, .065, .014), M.yellow_anod, sd * .42, 1.06, 2.46, MM, false)
-	var light := OmniLight3D.new(); light.light_color = Color("fff0d8"); light.light_energy = .55; light.light_specular = 0.0; light.omni_range = 9; light.position = Vector3(0, 2.55, -1); MM.add_child(light)
+	cabin_light = OmniLight3D.new(); cabin_light.light_color = Color("fff0d8"); cabin_light.light_energy = .55; cabin_light.light_specular = 0.0; cabin_light.shadow_enabled = false; cabin_light.omni_range = 6.5; cabin_light.position = Vector3(0, 2.55, -1.1); MM.add_child(cabin_light)
 	# Controls: cyclic sticks with rubber boots, combat grips, chrome trim hat & red release button
 	for x in [-.55, .55]:
 		var g := grp(MM, x, .97, -5.85)
@@ -330,11 +419,11 @@ func _cockpit() -> void:
 		mk(rbox(.10, .16, .028, .008), M.gunmetal, 0, 0, 0, p2, false)
 		for k in 4: mk(Gfx.box(.082, .014, .006), M.brushed, 0, -.05 + k * .033, .015, p2, false)
 	hit("ped", Vector3(.4, .2, .12), -.55, 1.06, -6.12, MM)
-	# Panels (main, centre console, overhead) with cockpit_panel.gdshader & sculpted Soviet glare shield
+	# Panels (main, centre console, overhead) with dedicated mi8_panel.gdshader & open-windowed stepped matte-black bezel frames
 	var mkpan := func(w: float, h: float, pos: Vector3, rx: float, d: Gauges, top_sh := 0.34, depth := 0.16) -> Array:
 		var G := grp(MM, pos.x, pos.y, pos.z); G.rotation.x = rx
 		d.heli = self; d.PS = 1000; draws.append(d)
-		var vp := panel_quad(w, h, 1000, G, d, top_sh, 0.52)
+		var vp := _mi8_panel_quad(w, h, 1000, G, d, top_sh, 0.54)
 		mk(rbox(w + .05, h + .05, depth, minf(.02, depth * .4)), M.pan8, 0, 0, -depth * .5 - .001, G)
 		for sx in [-w * .47, w * .47]:
 			for sy in [-h * .46, h * .46]:
@@ -342,12 +431,48 @@ func _cockpit() -> void:
 		return [G, vp]
 	_g8()
 	var r := mkpan.call(1.6, .5, Vector3(0, 1.78, -6.25), -.25, Mi8Main.new(), 0.36); var pnG: Node3D = r[0]; pn8_vp = r[1]
-	CockpitDetail.glareshield(self, pnG, 1.74, .30, .275, .08, "soviet")
+	# Open-windowed stepped matte-black chamfered subpanel bezel frames on pnG (leaving all dials & annunciators 100% open)
+	_add_stepped_bezel_frame(pnG, -0.780, -0.165, -0.285, 0.178, 0.008, 0.0045, 0.002, true)
+	_add_stepped_bezel_frame(pnG, -0.270, -0.165,  0.298, 0.178, 0.008, 0.0045, 0.002, true)
+	_add_stepped_bezel_frame(pnG,  0.315, -0.165,  0.780, 0.178, 0.008, 0.0045, 0.002, true)
+	_add_stepped_bezel_frame(pnG, -0.758,  0.186,  0.750, 0.226, 0.006, 0.0038, 0.001, false)
+	var gs_n := CockpitDetail.glareshield(self, pnG, 1.74, .30, .275, .08, "soviet")
+	for gsc in gs_n.get_children():
+		for gc in gsc.get_children():
+			if gc is MeshInstance3D and gc.material_override is StandardMaterial3D:
+				var gm := gc.material_override as StandardMaterial3D
+				if gm.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+					arufosh_mats.append(gm)
 	CockpitDetail.placard(self, pnG, Vector3(-.52, .273, .235), Vector3(-.18, 0, 0), .24, .026, "МИ-8МТВ · ОГРАНИЧЕНИЯ", "VNE 250 КМ/Ч · НВ 92-97%", "dark")
 	CockpitDetail.placard(self, pnG, Vector3(.52, .273, .235), Vector3(-.18, 0, 0), .22, .026, "ВНИМАНИЕ / CAUTION", "ТГ < 750°C ПРИ ЗАПУСКЕ", "yellow")
 	r = mkpan.call(.6, .46, Vector3(0, 1.28, -5.82), -1.0, Mi8Console.new(), 0.18); var cnG: Node3D = r[0]; cn8_vp = r[1]
 	mk(rbox(.63, .45, .6, .02), M.pan8, 0, -.04, -.32, cnG)
+	# Stepped subpanel frames & protective switch-guard rails on center console
+	_add_stepped_bezel_frame(cnG, -0.285,  0.035, -0.055, 0.212, 0.007, 0.0042, 0.0015, true)
+	_add_stepped_bezel_frame(cnG, -0.035,  0.035,  0.285, 0.212, 0.007, 0.0042, 0.0015, true)
+	_add_stepped_bezel_frame(cnG, -0.285, -0.195,  0.285, 0.015, 0.007, 0.0042, 0.0015, true)
+	_add_switch_guard_rail(cnG, Vector2(-0.078, -0.118), Vector2(-0.078, -0.062), 0.018)
+	_add_switch_guard_rail(cnG, Vector2( 0.112, -0.118), Vector2( 0.112, -0.062), 0.018)
+	# Clipped laminated startup checklist card on port side of center console pedestal
+	var clp := grp(MM, -0.325, 1.28, -5.78); clp.rotation = Vector3(-0.35, -1.25, 0.0)
+	mk(rbox(.115, .155, .004, .002), M.anod, 0, 0, 0, clp, false)
+	mk(rbox(.102, .140, .003, .001), M.white_ring, 0, -0.002, 0.0025, clp, false)
+	mk(Gfx.box(.048, .016, .008), M.chrome, 0, 0.068, 0.004, clp, false)
+	var clp_lbl := Label3D.new()
+	clp_lbl.text = "МИ-8МТВ · ЗАПУСК\n1. АККУМ / НАСОСЫ\n2. ВСУ АИ-9В -> ДВ 1/2\nVNE 250 · НВ 95%"; clp_lbl.font_size = 16; clp_lbl.pixel_size = 0.00050
+	clp_lbl.position = Vector3(0, -0.004, 0.0045); clp_lbl.modulate = Color("14181c"); clp_lbl.outline_size = 0
+	clp.add_child(clp_lbl)
+	# Braided wire looms & P-clamps from dashboard into center console & overhead aft spine
+	for sd_l in [-1.0, 1.0]:
+		CockpitDetail.cable_loom(self, MM, PackedVector3Array([Vector3(sd_l * 0.27, 1.50, -6.16), Vector3(sd_l * 0.30, 1.32, -5.96), Vector3(sd_l * 0.30, 1.18, -5.58)]), 0.0085)
+		CockpitDetail.cable_loom(self, MM, PackedVector3Array([Vector3(sd_l * 0.34, 2.75, -5.54), Vector3(sd_l * 0.37, 2.76, -5.08), Vector3(sd_l * 0.38, 2.74, -4.64)]), 0.0090)
 	r = mkpan.call(.9, .46, Vector3(0, 2.66, -5.78), PI / 2 - .45, Mi8Overhead.new(), 0.14, 0.05); var ohG: Node3D = r[0]; oh8_vp = r[1]
+	# Stepped subpanel frames & protective switch-guard rail on overhead console
+	_add_stepped_bezel_frame(ohG, -0.425,  0.036,  0.435, 0.206, 0.007, 0.0042, 0.0015, true)
+	_add_stepped_bezel_frame(ohG, -0.340, -0.205, -0.010, 0.015, 0.007, 0.0042, 0.0015, true)
+	_add_stepped_bezel_frame(ohG,  0.060, -0.205,  0.265, 0.015, 0.007, 0.0042, 0.0015, true)
+	_add_stepped_bezel_frame(ohG,  0.285, -0.205,  0.435, 0.015, 0.007, 0.0042, 0.0015, true)
+	_add_switch_guard_rail(ohG, Vector2(-0.405, 0.044), Vector2(0.415, 0.044), 0.016)
 	for g in G8:
 		CockpitDetail.gauge_bezel(self, pnG, g, true)
 		hit(g.id, Vector3(g.r * 1.8, g.r * 1.8, .012), g.x, g.y, .009, pnG)
@@ -385,11 +510,11 @@ func _cockpit() -> void:
 		for sx in [-.027, .027]: mk(Gfx.cyl(.015, .015, .004, 14), M.chrome, sx, 0, .038, h, false).rotation.z = PI / 2
 		hit("mcondR" if i else "mcondL", Vector3(.065, .065, .065), 0, 0, .035, h); cl.append(h)
 	# Overhead Rotor Brake lever with gated quadrant & contoured red handle
-	mk(Gfx.box(.044, .18, .010), M.gunmetal, .16, -.10, .004, ohG, false)
-	rbH = grp(ohG, .16, -.04, .010)
-	mk(Gfx.cyl(.008, .008, .12, 10), M.chrome, 0, -.05, .016, rbH, false)
-	mk(rbox(.034, .095, .026, .009), M.red_anod, 0, -.09, .024, rbH, false)
-	hit("rbrake", Vector3(.075, .19, .065), 0, -.06, .025, rbH)
+	mk(Gfx.box(.044, .16, .010), M.gunmetal, .16, -.10, .004, ohG, false)
+	rbH = grp(ohG, .16, -.05, .010)
+	mk(Gfx.cyl(.008, .008, .10, 10), M.chrome, 0, -.042, .015, rbH, false)
+	mk(rbox(.032, .076, .024, .008), M.red_anod, 0, -.072, .022, rbH, false)
+	hit("rbrake", Vector3(.075, .19, .065), 0, -.05, .025, rbH)
 
 func _g8() -> void:
 	var P := PI
@@ -480,27 +605,117 @@ func animate(dt: float, t: float) -> void:
 	if ldg_flood: ldg_flood.light_energy = 16.0 if ldg_on else 0.0
 	if taxi_omni: taxi_omni.light_energy = 3.8 if ldg_on else 0.0
 	var dome_on: bool = (el or S.batt) and S.get("dome", false)
-	if dome_light:
-		dome_light.light_energy = 1.35 if dome_on else (0.24 if el else 0.0)
+	for lm in arufosh_mats:
+		(lm as StandardMaterial3D).emission = Color("e81810")
+		(lm as StandardMaterial3D).emission_energy_multiplier = 1.8 if dome_on else 0.12
 	if dome_lens_mat:
-		dome_lens_mat.emission_energy_multiplier = 3.5 if dome_on else 0.2
-	update_cockpit_lighting(el, dome_on, false, true)
+		dome_lens_mat.emission = Color("e81810") if dome_on else Color("fff0d4")
+		dome_lens_mat.emission_energy_multiplier = 1.8 if dome_on else 0.20
+
+	# Calibrated crimson night-lighting overrides directly in mi8.gd (never HeliBase salmon-orange)
+	if dome_light:
+		dome_light.light_color = Color("e0120c") if dome_on else Color("ffe8c8")
+		dome_light.light_energy = 0.66 if dome_on else (0.14 if el else 0.0)
+		dome_light.omni_range = 2.2
+		dome_light.omni_attenuation = 1.6
+		dome_light.light_specular = 0.08
+	if ck_panel_light:
+		ck_panel_light.light_color = Color("e81810") if dome_on else Color("fff2df")
+		ck_panel_light.light_energy = 0.46 if dome_on else (0.06 if el else 0.0)
+		ck_panel_light.omni_range = 1.45
+		ck_panel_light.omni_attenuation = 1.8
+		ck_panel_light.light_specular = 0.0
+	if ck_fill_light:
+		ck_fill_light.light_color = Color("dde8f4")
+		ck_fill_light.light_energy = 0.035 if dome_on else 0.28
+	if cabin_light:
+		cabin_light.light_energy = 0.18 if dome_on else 0.55
+
+	var bl_e := 0.0 if dome_on else (0.06 if el else 0.0)
+	var nr_e := 0.72 if dome_on else 0.0
+	var day_tint := Color(0.95, 0.96, 1.0)
+	var red_tint := Color(0.95, 0.05, 0.03)
+	for pm in panel_mats:
+		if pm is ShaderMaterial:
+			pm.set_shader_parameter("backlight_tint", day_tint)
+			pm.set_shader_parameter("backlight_energy", bl_e)
+			pm.set_shader_parameter("night_red_tint", red_tint)
+			pm.set_shader_parameter("night_red_energy", nr_e)
 
 func redraw_panels() -> void:
-	# Only the main gauge panel changes dynamically; console and overhead are static (UPDATE_ONCE)
-	pn8_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-	if draws.size() > 0: draws[0].queue_redraw()
+	var S: Dictionary = sim.S
+	var el: bool = bool(S.get("elec", false))
+	var batt: bool = bool(S.get("batt", false))
+
+	if pn8_vp and draws.size() > 0:
+		pn8_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		draws[0].queue_redraw()
+
+	var apu: Dictionary = S.get("apu", {})
+	var eng_arr: Array = S.get("eng", [{}, {}])
+	var fcock: Array = S.get("fcock", [false, false])
+	var cn_key := "%s|%s|%s|%s|%s|%s|%s|%s|%d|%s|%s|%d|%d|%s|%s|%s" % [
+		str(el), str(batt), str(S.get("svc", false)), str(S.get("pL", false)), str(S.get("pR", false)),
+		str(fcock[0]), str(fcock[1]), str(S.get("pbrake", false)), int(S.get("sel", 0)),
+		str(apu.get("on", false)), str(apu.get("start", false)),
+		roundi(float(apu.get("egt", 15.0)) * 0.2), roundi(float(apu.get("air", 0.0)) * 10.0),
+		str(eng_arr[0].get("start", false)), str(eng_arr[1].get("start", false)), str(S.get("dome", false))
+	]
+	if cn8_vp and draws.size() > 1 and cn_key != _last_cn_key:
+		_last_cn_key = cn_key
+		cn8_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		draws[1].queue_redraw()
+
+	var cond: Array = S.get("cond", [0, 0])
+	var oh_key := "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%d|%d" % [
+		str(el), str(batt), str(S.get("genL", false)), str(S.get("genR", false)),
+		str(S.get("hyd", false)), str(S.get("nav", false)), str(S.get("beacon", false)),
+		str(S.get("ldg", false)), str(S.get("dome", false)), str(S.get("rbrake", false)),
+		str(cond[0]), str(cond[1]), roundi(float(S.get("volts", 0.0)) * 10.0), roundi(float(S.get("hydP", 0.0)))
+	]
+	if oh8_vp and draws.size() > 2 and oh_key != _last_oh_key:
+		_last_oh_key = oh_key
+		oh8_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		draws[2].queue_redraw()
 
 func cam_seat() -> Vector3: return Vector3(-.55, .33, -5.32)
 
 # ---------------------------------------------------------------- panels
+static func _mi8_subplate_bg(ctrl: Gauges, base_col: Color, subplates: Array) -> void:
+	ctrl.draw_rect(Rect2(Vector2.ZERO, ctrl.size), base_col)
+	for i in 12:
+		var f := float(i) / 12.0
+		var y0 := f * ctrl.size.y * 0.22
+		ctrl.draw_rect(Rect2(0, y0, ctrl.size.x, ctrl.size.y * 0.020), Color(0, 0, 0, (1.0 - f) * 0.26))
+	ctrl.draw_rect(Rect2(2, 2, ctrl.size.x - 4, ctrl.size.y - 4), base_col.lightened(0.20), false, 2.0)
+	ctrl.draw_rect(Rect2(5, 5, ctrl.size.x - 10, ctrl.size.y - 10), base_col.darkened(0.35), false, 1.5)
+	for sp in subplates:
+		var r: Rect2 = sp[0]
+		var title: String = sp[1] if sp.size() > 1 else ""
+		# Soft contact AO shadow onto #2b7f7c structural frame, then #1a1d21 matte anodized krinkle plate
+		ctrl.draw_rect(r.grow(5.0), Color(0.03, 0.10, 0.10, 0.55))
+		ctrl.draw_rect(r, Color("1a1d21"))
+		ctrl.draw_rect(r, Color("383e46"), false, 1.5)
+		ctrl.draw_rect(r.grow(-2.0), Color("0d0f12"), false, 1.2)
+		for cx in [r.position.x + 9, r.end.x - 9]:
+			for cy in [r.position.y + 9, r.end.y - 9]:
+				ctrl.draw_circle(Vector2(cx, cy), 3.0, Color("0a0c0e"))
+				ctrl.draw_circle(Vector2(cx, cy), 2.0, Color("666e78"))
+		if title != "":
+			var tw := ctrl.font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 14.0
+			var tx := r.get_center().x
+			var ty := r.position.y + 13.0
+			ctrl.draw_rect(Rect2(tx - tw * 0.5, ty - 7.0, tw, 14.0), Color("111417"))
+			ctrl.draw_rect(Rect2(tx - tw * 0.5, ty - 7.0, tw, 14.0), Color("2b7f7c"), false, 1.0)
+			ctrl.txt(title, Vector2(tx, ty), 10, Color("e6eef2"))
+
 class Mi8Main extends Gauges:
 	func _draw() -> void:
 		var h: Mi8 = heli; var F: Sim = h.sim; var S: Dictionary = F.S; var el: bool = S.elec
-		panel_plate(Color("3a666a"), [
-			[Rect2(P2(-.78, .178), Vector2(.49 * PS, .34 * PS)), "КОМАНДИР · COMMANDER"],
-			[Rect2(P2(-.27, .178), Vector2(.57 * PS, .34 * PS)), "ДВИГАТЕЛИ · ENGINES & SYSTEMS"],
-			[Rect2(P2(.32, .178), Vector2(.46 * PS, .34 * PS)), "ПРАВ. ПИЛОТ · CO-PILOT"],
+		Mi8._mi8_subplate_bg(self, Color("2b7f7c"), [
+			[Rect2(P2(-.780, .178), Vector2(.495 * PS, .343 * PS)), ""],
+			[Rect2(P2(-.270, .178), Vector2(.568 * PS, .343 * PS)), ""],
+			[Rect2(P2(.315, .178), Vector2(.465 * PS, .343 * PS)), ""],
 		])
 		var e := Sim.euler_yxz(F.q); var vb := F.q.inverse() * (F.v - F.wind)
 		var V := {ias = maxf(0, -vb.z * 3.6), alt100 = fmod(maxf(0, F.p.y), 1000.0) / 100, alt1000 = fmod(maxf(0, F.p.y), 10000.0) / 1000, vs = clampf(F.v.y, -30, 30),
@@ -515,7 +730,11 @@ class Mi8Main extends Gauges:
 			else:
 				for n in g.nd:
 					needle(g, A(g, clampf(V[n[0]], g.o.min, g.o.max)), n[1] if n.size() > 1 else .82, n[2] if n.size() > 2 else .05, Color(n[3]) if n.size() > 3 else Color("f4f4f4"))
-		txt("COMMANDER", P2(-.52, -.205), 15, Color("d8ffee")); txt("ENGINES · SYSTEMS", P2(0, -.205), 15, Color("d8ffee")); txt("CO-PILOT", P2(.53, -.205), 15, Color("d8ffee"))
+		for np in [[-0.52, "КОМАНДИР · COMMANDER", 0.30], [0.00, "ДВИГАТЕЛИ · ENGINES & SYSTEMS", 0.36], [0.53, "ПРАВ. ПИЛОТ · CO-PILOT", 0.28]]:
+			var nr_rect := Rect2(P2(float(np[0]) - float(np[2]) * 0.5, -0.189), Vector2(float(np[2]) * PS, 0.032 * PS))
+			draw_rect(nr_rect, Color("14171a"))
+			draw_rect(nr_rect, Color("3c444c"), false, 1.2)
+			txt(str(np[1]), nr_rect.get_center(), 13.5, Color("edf4f6"))
 		var ANN := [["APU START", "#ffb000", S.apu.start], ["APU ON", "#33cc33", S.apu.on], ["STARTER 1", "#ffb000", S.eng[0].start], ["STARTER 2", "#ffb000", S.eng[1].start], ["ENG 1 OUT", "#ff3030", not S.eng[0].running],
 			["ENG 2 OUT", "#ff3030", not S.eng[1].running], ["GEN 1 OFF", "#ffb000", not (S.genL and S.eng[0].ng > 60)], ["GEN 2 OFF", "#ffb000", not (S.genR and S.eng[1].ng > 60)], ["HYD MAIN", "#ff3030", S.hydP < 30], ["HYD BACKUP", "#ffb000", S.hydB > 30],
 			["ROTOR BRAKE", "#ffb000", S.rbrake], ["PARK BRAKE", "#ffb000", S.pbrake], ["LOW FUEL", "#ff3030", S.fuel < 270], ["Nr LOW", "#ff3030", S.low]]
@@ -542,28 +761,90 @@ class Mi8Main extends Gauges:
 
 class Mi8Console extends Gauges:
 	func _draw() -> void:
-		panel_plate(Color("3a666a"), [
-			[Rect2(P2(-.285, .21), Vector2(.23 * PS, .17 * PS)), "АИ-9В · APU"],
-			[Rect2(P2(-.035, .21), Vector2(.32 * PS, .17 * PS)), "ЗАПУСК · ENGINE START"],
-			[Rect2(P2(-.285, .015), Vector2(.57 * PS, .20 * PS)), "ТОПЛИВО · FUEL & BRAKES"],
+		var h: Mi8 = heli; var S: Dictionary = h.sim.S
+		var el: bool = bool(S.get("elec", false))
+		var batt: bool = bool(S.get("batt", false))
+		var pwr := el or batt
+		var apu: Dictionary = S.get("apu", {})
+		var eng_arr: Array = S.get("eng", [{}, {}])
+		Mi8._mi8_subplate_bg(self, Color("2b7f7c"), [
+			[Rect2(P2(-.285, .212), Vector2(.230 * PS, .177 * PS)), "АИ-9В · APU"],
+			[Rect2(P2(-.035, .212), Vector2(.320 * PS, .177 * PS)), "ЗАПУСК · ENGINE START"],
+			[Rect2(P2(-.285, .015), Vector2(.570 * PS, .210 * PS)), "ТОПЛИВО · FUEL & BRAKES"],
 		])
 		var w := Color("f0f6fa")
-		txt("START", P2(-.21, .072), 13, w); txt("STOP", P2(-.12, .072), 13, w); txt("1      2", P2(.03, .165), 14, Color("ffd166")); txt("SELECT", P2(.03, .072), 13, w)
-		txt("START", P2(.13, .072), 13, w); txt("ABORT", P2(.22, .072), 13, w)
-		for l in [[-.22, "SVC PUMP", false], [-.13, "TANK PMP", false], [-.03, "FIRE 1", true], [.06, "FIRE 2", true], [.18, "PARK BRK", false]]:
-			switch_legend(l[0], -.09, l[1], "OPEN" if l[2] else "ON", "SHUT" if l[2] else "OFF", w, 12.0, l[2])
+		# Live APU status & compressed air pill
+		var apu_st := "RUN  %3d°C  %.1f" % [roundi(float(apu.get("egt", 15.0))), float(apu.get("air", 0.0))] if bool(apu.get("on", false)) else ("STARTING %d%%" % roundi(float(apu.get("n", 0.0))) if bool(apu.get("start", false)) else ("RDY (BAT)" if batt else "APU OFF"))
+		var apu_c := Color("3ee678") if bool(apu.get("on", false)) else (Color("ffb830") if bool(apu.get("start", false)) else Color("8ea0aa"))
+		ann(-.265, .176, .190, .022, apu_st, apu_c, pwr and (bool(apu.get("on", false)) or bool(apu.get("start", false)) or batt), 10)
+		txt("START", P2(-.21, .072), 13, Color("3ee678") if bool(apu.get("start", false)) else w)
+		txt("STOP", P2(-.12, .072), 13, w)
+
+		# Live Start Selector & Engine Crank indicator
+		var sel := int(S.get("sel", 0))
+		txt("1", P2(.006, .165), 14, Color("3ee678") if (pwr and sel == 0) else Color("7c8892"))
+		txt("2", P2(.054, .165), 14, Color("3ee678") if (pwr and sel == 1) else Color("7c8892"))
+		txt("SELECT", P2(.03, .072), 13, w)
+		var cranking := bool(eng_arr[0].get("start", false)) or bool(eng_arr[1].get("start", false))
+		txt("START", P2(.13, .072), 13, Color("ffb830") if (pwr and cranking) else w)
+		txt("ABORT", P2(.22, .072), 13, w)
+		ann(.105, .176, .145, .022, "CRANK ENG %d" % (sel + 1) if cranking else "AUTOSTART", Color("ffb830") if cranking else Color("3ee678"), pwr and (cranking or bool(apu.get("on", false))), 10)
+
+		var fcock: Array = S.get("fcock", [false, false])
+		var sw_items := [
+			[-.22, "SVC PUMP", false, bool(S.get("svc", false))],
+			[-.13, "TANK PMP", false, bool(S.get("pL", false)) and bool(S.get("pR", false))],
+			[-.03, "FIRE 1", true, bool(fcock[0])],
+			[.06, "FIRE 2", true, bool(fcock[1])],
+			[.18, "PARK BRK", false, bool(S.get("pbrake", false))],
+		]
+		for l in sw_items:
+			var is_g := bool(l[2])
+			var is_on := bool(l[3])
+			var lbl_c := Color("44f088") if (pwr and is_on and not (str(l[1]) == "PARK BRK")) else (Color("ffb830") if (pwr and is_on) else w)
+			switch_legend(float(l[0]), -.09, str(l[1]), "OPEN" if is_g else "ON", "SHUT" if is_g else "OFF", lbl_c, 12.0, is_g)
 
 class Mi8Overhead extends Gauges:
 	func _draw() -> void:
-		panel_plate(Color("3a666a"), [
-			[Rect2(P2(-.425, .20), Vector2(.86 * PS, .165 * PS)), "ЭЛЕКТРОСИСТЕМА · ELECTRICAL & LIGHTS"],
-			[Rect2(P2(-.34, .015), Vector2(.32 * PS, .21 * PS)), "ОСТАНОВ · CONDITION"],
-			[Rect2(P2(.06, .015), Vector2(.20 * PS, .21 * PS)), "ТОРМОЗ НВ"],
+		var h: Mi8 = heli; var S: Dictionary = h.sim.S
+		var el: bool = bool(S.get("elec", false))
+		var batt: bool = bool(S.get("batt", false))
+		var pwr := el or batt
+		Mi8._mi8_subplate_bg(self, Color("2b7f7c"), [
+			[Rect2(P2(-.425, .206), Vector2(.860 * PS, .170 * PS)), "ЭЛЕКТРОСИСТЕМА · ELECTRICAL & LIGHTS"],
+			[Rect2(P2(-.340, .015), Vector2(.330 * PS, .220 * PS)), "ОСТАНОВ · CONDITION"],
+			[Rect2(P2(.060, .015), Vector2(.205 * PS, .220 * PS)), "ТОРМОЗ НВ · R.BRAKE"],
+			[Rect2(P2(.285, .015), Vector2(.150 * PS, .220 * PS)), "ПЗУ · ПОС"],
 		])
 		var w := Color("f0f6fa")
-		for l in [[-.36, "BATT"], [-.26, "GEN 1"], [-.16, "GEN 2"], [-.04, "HYD"], [.08, "NAV"], [.18, "BCN"], [.28, "LDG"], [.38, "DOME"]]:
-			switch_legend(l[0], .10, l[1], "ON", "OFF", w, 12.5, false)
+		var sw_defs := [
+			[-.36, "BATT", batt], [-.26, "GEN 1", bool(S.get("genL", false))],
+			[-.16, "GEN 2", bool(S.get("genR", false))], [-.04, "HYD", bool(S.get("hyd", false))],
+			[.08, "NAV", bool(S.get("nav", false))], [.18, "BCN", bool(S.get("beacon", false))],
+			[.28, "LDG", bool(S.get("ldg", false))], [.38, "DOME", bool(S.get("dome", false))],
+		]
+		for l in sw_defs:
+			var is_on := bool(l[2])
+			var lc := Color("44f088") if (is_on and (pwr or str(l[1]) == "BATT")) else w
+			switch_legend(float(l[0]), .10, str(l[1]), "ON", "OFF", lc, 12.5, false)
+
+		var cond: Array = S.get("cond", [0, 0])
 		for i in 2:
 			var x: float = [-.25, -.13][i]
-			txt("ENG %d" % (i + 1), P2(x, .00), 13, Color("ffd166")); txt("AUTO", P2(x + .055, -.03), 11, w); txt("IDLE", P2(x + .055, -.1), 11, w); txt("STOP", P2(x + .055, -.17), 11, Color("ff9090"))
-		txt("ROTOR BRAKE", P2(.16, .00), 13, Color("ff9898"))
+			var cv := int(cond[i])
+			txt("ENG %d" % (i + 1), P2(x, -.018), 12.5, Color("ffd166"))
+			txt("AUTO", P2(x + .055, -.045), 11, Color("44f088") if (pwr and cv == 2) else w)
+			txt("IDLE", P2(x + .055, -.105), 11, Color("ffd166") if (pwr and cv == 1) else w)
+			txt("STOP", P2(x + .055, -.165), 11, Color("ff5850") if cv == 0 else Color("a89090"))
+
+		var rb := bool(S.get("rbrake", false))
+		ann(.080, -.170, .165, .022, "APPLIED" if rb else "RELEASED", Color("ffb830") if rb else Color("3ee678"), pwr or rb, 10.0)
+
+		# Live DC Bus / PZU / Wiper status subplate
+		var volts := float(S.get("volts", 0.0))
+		if volts < 1.0 and pwr:
+			volts = 28.0 if (bool(S.get("genL", false)) or bool(S.get("genR", false))) else 24.0
+		ann(.298, -.030, .124, .026, "%.1f V DC" % volts if pwr else "BUS OFF", Color("3ee678") if volts > 25.0 else Color("ffb830"), pwr, 11)
+		ann(.298, -.076, .124, .024, "PZU NORM", Color("3ee678"), el, 10)
+		ann(.298, -.120, .124, .024, "HYD %d" % roundi(float(S.get("hydP", 0.0))), Color("3ee678") if float(S.get("hydP", 0.0)) > 40.0 else Color("ff3030"), el, 10)
+		ann(.298, -.164, .124, .024, "DV-3 FAN ON" if el else "FAN OFF", Color("3ee678"), el, 10)

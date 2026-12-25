@@ -29,6 +29,7 @@ from mathutils import Vector, Euler, Matrix
 import numpy as np
 
 import heli_lib as H
+import heli_weathered_tex as WT
 
 
 # ---------------------------------------------------------------------------
@@ -218,19 +219,44 @@ def generate_mi8_textures(tex_dir: str) -> dict:
         (0.75, 0.58, 0.042, 0.05),
         (0.55, 0.14, 0.050, 0.05),
     ]
-    H._apply_aerospace_skin_detail(img, hmap, orm, stations, stringers, hatches, rough_base=0.58, metal_base=0.12, seed=808)
+    WT.apply_panel_seams_and_rivets(
+        img[:, :, :3], hmap, orm[:, :, :3],
+        stations, stringers, hatches,
+        rough_base=0.58, metal_base=0.12,
+        chip_strength=0.38, chip_color=(0.61, 0.64, 0.65),
+        seam_darken=0.22, rivet_step_px=16, seed=808,
+    )
+
+    # Subtle bare-aluminum chipping on nose radome seam, cockpit step & cargo sill
+    chip_zone = (
+        np.clip(1.0 - np.abs(u - 0.86) / 0.12, 0.0, 1.0) * 0.55
+        + np.clip(1.0 - np.abs(u - 0.36) / 0.08, 0.0, 1.0) * np.clip(1.0 - np.abs(y_norm - 0.48) / 0.08, 0.0, 1.0) * 0.70
+    )
+    WT.apply_edge_chipping(
+        img[:, :, :3], hmap, orm[:, :, :3],
+        mask=np.clip(chip_zone, 0.0, 1.0),
+        chip_color=(0.61, 0.64, 0.65), intensity=0.45, threshold=0.73, seed=812,
+    )
 
     clam_x = int(0.11 * w)
     img[:, clam_x:clam_x + 3, :3] *= 0.55
     hmap[:, clam_x:clam_x + 3] = 0.16
 
-    for ev in (0.62, 0.88):
-        soot = np.exp(-((u - 0.38) / 0.14) ** 2) * np.exp(-((y_norm - ev) / 0.07) ** 2) * 0.42
-        img[:, :, :3] *= (1.0 - soot[:, :, None])
-        orm[:, :, 1] = np.clip(orm[:, :, 1] + soot * 0.75, 0.08, 0.98)
+    # Directional turbulent exhaust soot trailing aft (u < 0.44 on Mi-8 hull UV) from twin TV3-117 outlets
+    WT.apply_exhaust_soot(
+        img[:, :, :3], orm[:, :, :3],
+        plumes=[
+            (0.44, 0.62, 0.05, 0.16, 0.068, 0.46),
+            (0.44, 0.88, 0.05, 0.16, 0.068, 0.46),
+        ],
+        seed=815,
+    )
 
-    dust = belly_mask * (0.08 + 0.08 * H.fbm2d(h, w, base_freq=10, octaves=3, seed=819))
-    img[:, :, :3] *= (1.0 - dust[:, :, None])
+    WT.apply_belly_grime(
+        img[:, :, :3], orm[:, :, :3],
+        grime_mask=belly_mask,
+        dust_color=(0.45, 0.43, 0.37), intensity=0.26, seed=819,
+    )
 
     # Red '27' bort on rear cabin flanks & SINGLE red star aft/below '27' (no duplicate on tailboom!)
     draw_flank_text(img, "27", 0.21, "port", 0.60, scale=8, color=(0.82, 0.16, 0.12), outline_color=(0.94, 0.92, 0.86), aspect_x=1.45)
@@ -239,7 +265,7 @@ def generate_mi8_textures(tex_dir: str) -> dict:
     draw_flank_star(img, 0.13, 0.95, "starboard", radius=24, aspect_x=1.4)
 
     img = np.clip(img, 0.0, 1.0)
-    nrm = H.height_to_normal(hmap, strength=2.4)
+    nrm = WT.height_to_normal(hmap, strength=2.4, rgba=True)
     hull_paths = (
         H.save_png(os.path.join(tex_dir, "mi8_hull_alb.png"), img, 'sRGB'),
         H.save_png(os.path.join(tex_dir, "mi8_hull_nrm.png"), nrm, 'Non-Color'),
@@ -257,21 +283,25 @@ def generate_mi8_textures(tex_dir: str) -> dict:
     t_mask = np.clip((t_camo - 0.50) * 14.0, 0.0, 1.0)
     for c in range(3):
         t_img[:, :, c] = t_img[:, :, c] * (1.0 - t_mask) + khaki_rgb[c] * t_mask
-    H._apply_aerospace_skin_detail(
-        t_img, t_hmap, t_orm,
+    WT.apply_panel_seams_and_rivets(
+        t_img[:, :, :3], t_hmap, t_orm[:, :, :3],
         [0.12, 0.28, 0.46, 0.65, 0.84], [0.15, 0.35, 0.58, 0.80],
         [(0.32, 0.22, 0.09, 0.09), (0.68, 0.62, 0.08, 0.08)],
-        rough_base=0.58, metal_base=0.14, seed=825,
+        rough_base=0.58, metal_base=0.14, chip_strength=0.38, seed=825,
+    )
+    WT.apply_edge_chipping(
+        t_img[:, :, :3], t_hmap, t_orm[:, :, :3],
+        chip_color=(0.59, 0.62, 0.63), intensity=0.32, threshold=0.77, seed=826,
     )
     t_img = np.clip(t_img, 0.0, 1.0)
-    t_nrm = H.height_to_normal(t_hmap, strength=2.2)
+    t_nrm = WT.height_to_normal(t_hmap, strength=2.2, rgba=True)
     trim_paths = (
         H.save_png(os.path.join(tex_dir, "mi8_trim_alb.png"), t_img, 'sRGB'),
         H.save_png(os.path.join(tex_dir, "mi8_trim_nrm.png"), t_nrm, 'Non-Color'),
         H.save_png(os.path.join(tex_dir, "mi8_trim_orm.png"), t_orm, 'Non-Color'),
     )
 
-    # Tailboom PBR (camo + blue-grey belly, NO duplicate red star!)
+    # Tailboom PBR (camo + blue-grey belly + belly grime, NO duplicate red star!)
     b_img = t_img.copy()
     b_hmap = t_hmap.copy()
     b_orm = t_orm.copy()
@@ -281,38 +311,39 @@ def generate_mi8_textures(tex_dir: str) -> dict:
     bm = bm * bm * (3.0 - 2.0 * bm)
     for c in range(3):
         b_img[:, :, c] = b_img[:, :, c] * (1.0 - bm) + belly_rgb[c] * bm
+    WT.apply_belly_grime(b_img[:, :, :3], b_orm[:, :, :3], bm, dust_color=(0.45, 0.43, 0.37), intensity=0.22, seed=828)
     b_img = np.clip(b_img, 0.0, 1.0)
     boom_paths = (
         H.save_png(os.path.join(tex_dir, "mi8_boom_alb.png"), b_img, 'sRGB'),
-        H.save_png(os.path.join(tex_dir, "mi8_boom_nrm.png"), H.height_to_normal(b_hmap, strength=2.2), 'Non-Color'),
+        H.save_png(os.path.join(tex_dir, "mi8_boom_nrm.png"), WT.height_to_normal(b_hmap, strength=2.2, rgba=True), 'Non-Color'),
         H.save_png(os.path.join(tex_dir, "mi8_boom_orm.png"), b_orm, 'Non-Color'),
     )
 
-    # Authentic 1024x1024 Soviet grey-green interior lining PBR (acoustic quilting + metal ribs)
+    # Authentic 1024x1024 Soviet grey-green interior lining PBR (weathered acoustic quilting + metal ribs)
     ih, iw = 1024, 1024
     i_img = np.ones((ih, iw, 4), dtype=np.float32)
     i_hmap = np.full((ih, iw), 0.5, dtype=np.float32)
     i_orm = np.ones((ih, iw, 4), dtype=np.float32)
-    int_base = np.array([0.32, 0.42, 0.40], dtype=np.float32)   # #526b66 Soviet cockpit grey-green
-    int_rib = np.array([0.26, 0.35, 0.34], dtype=np.float32)    # #425957 structural rib tone
+    int_base = np.array([0.31, 0.41, 0.39], dtype=np.float32)   # #4f6963 Soviet cockpit grey-green
+    int_rib = np.array([0.25, 0.34, 0.33], dtype=np.float32)
     for c in range(3):
         i_img[:, :, c] = int_base[c]
 
     iyy, ixx = np.mgrid[0:ih, 0:iw]
     iu = ixx / float(iw)
     iv = iyy / float(ih)
-    grain = H.fbm2d(ih, iw, base_freq=22, octaves=4, seed=840)
+    grain = WT.fbm2d(ih, iw, base_freq=22, octaves=4, seed=840)
+    grime = np.clip((WT.fbm2d(ih, iw, base_freq=10, octaves=3, seed=841) - 0.48) * 1.5, 0.0, 1.0) * 0.16
     i_img[:, :, :3] += (grain[:, :, None] - 0.5) * 0.045
 
-    # Subtle quilted diamond acoustic padding texture
+    # Subtle stitched diamond acoustic padding (clean continuous stitch lines, zero dark square dots)
     q_diag1 = np.abs(np.sin((iu * 28.0 + iv * 28.0) * math.pi))
     q_diag2 = np.abs(np.sin((iu * 28.0 - iv * 28.0) * math.pi))
     quilt_seam = np.minimum(q_diag1, q_diag2)
-    seam_dip = np.clip(1.0 - quilt_seam / 0.14, 0.0, 1.0)
-    i_img[:, :, :3] *= (1.0 - 0.16 * seam_dip[:, :, None])
+    seam_dip = np.clip(1.0 - quilt_seam / 0.12, 0.0, 1.0)
+    i_img[:, :, :3] *= (1.0 - 0.14 * seam_dip[:, :, None]) * (1.0 - grime[:, :, None])
     i_hmap = 0.52 + 0.10 * (quilt_seam ** 0.5) - 0.16 * seam_dip + (grain - 0.5) * 0.04
 
-    # Painted aluminum station ribs & stringer bands
     for ru in [0.12, 0.25, 0.38, 0.51, 0.64, 0.77, 0.90]:
         band = np.abs(iu - ru) < 0.008
         for c in range(3):
@@ -320,20 +351,46 @@ def generate_mi8_textures(tex_dir: str) -> dict:
         i_hmap = np.where(band, 0.62, i_hmap)
         i_orm[:, :, 2] = np.where(band, 0.22, 0.06)
 
-    i_orm[:, :, 0] = np.clip(0.92 - seam_dip * 0.25, 0.35, 1.0)
-    i_orm[:, :, 1] = np.clip(0.80 + (grain - 0.5) * 0.08 - seam_dip * 0.04, 0.50, 0.95)
+    i_orm[:, :, 0] = np.clip(0.92 - seam_dip * 0.22 - grime * 0.20, 0.40, 1.0)
+    i_orm[:, :, 1] = np.clip(0.82 + (grain - 0.5) * 0.08 + grime * 0.25, 0.52, 0.96)
     i_img = np.clip(i_img, 0.0, 1.0)
     int_paths = (
         H.save_png(os.path.join(tex_dir, "mi8_interior_alb.png"), i_img, 'sRGB'),
-        H.save_png(os.path.join(tex_dir, "mi8_interior_nrm.png"), H.height_to_normal(i_hmap, strength=2.0), 'Non-Color'),
+        H.save_png(os.path.join(tex_dir, "mi8_interior_nrm.png"), WT.height_to_normal(i_hmap, strength=2.0, rgba=True), 'Non-Color'),
         H.save_png(os.path.join(tex_dir, "mi8_interior_orm.png"), i_orm, 'Non-Color'),
     )
 
-    dark_paths = H.generate_hardware_pbr(tex_dir, "mi8_dark", kind="painted", base_rgb=(0.15, 0.16, 0.15), size=512, seed=830)
+    d_alb, d_h, d_orm = WT.make_painted_metal(512, 512, base_rgb=(0.14, 0.15, 0.15), rough=0.58, metal=0.20, chip_intensity=0.28, grime_intensity=0.20, seed=830)
+    dark_paths = (
+        H.save_png(os.path.join(tex_dir, "mi8_dark_alb.png"), d_alb, 'sRGB'),
+        H.save_png(os.path.join(tex_dir, "mi8_dark_nrm.png"), WT.height_to_normal(d_h, strength=2.1, rgba=True), 'Non-Color'),
+        H.save_png(os.path.join(tex_dir, "mi8_dark_orm.png"), d_orm, 'Non-Color'),
+    )
     steel_paths = H.generate_hardware_pbr(tex_dir, "mi8_steel", kind="metal", base_rgb=(0.45, 0.48, 0.50), size=512, seed=831)
-    soot_paths = H.generate_hardware_pbr(tex_dir, "mi8_soot", kind="painted", base_rgb=(0.19, 0.19, 0.18), size=512, seed=832)
-    rotor_paths = H.generate_hardware_pbr(tex_dir, "mi8_rotor", kind="rotor", base_rgb=(0.28, 0.30, 0.25), accent_rgb=(0.82, 0.16, 0.12), size=512, seed=833)
-    tire_paths = H.generate_hardware_pbr(tex_dir, "mi8_tire", kind="tire", size=512, seed=834)
+    s_alb, s_h, s_orm = WT.make_painted_metal(512, 512, base_rgb=(0.18, 0.18, 0.17), dark_rgb=(0.08, 0.08, 0.08), rough=0.76, metal=0.14, chip_intensity=0.18, grime_intensity=0.45, seed=832)
+    soot_paths = (
+        H.save_png(os.path.join(tex_dir, "mi8_soot_alb.png"), s_alb, 'sRGB'),
+        H.save_png(os.path.join(tex_dir, "mi8_soot_nrm.png"), WT.height_to_normal(s_h, strength=2.1, rgba=True), 'Non-Color'),
+        H.save_png(os.path.join(tex_dir, "mi8_soot_orm.png"), s_orm, 'Non-Color'),
+    )
+    r_alb, r_h, r_orm = WT.make_rotor_pbr(
+        size=512, base_rgb=(0.27, 0.29, 0.24), le_rgb=(0.45, 0.47, 0.50),
+        tip_rgb=(0.90, 0.85, 0.20), stripe_rgb=(0.82, 0.14, 0.10), seed=833,
+    )
+    rotor_paths = (
+        H.save_png(os.path.join(tex_dir, "mi8_rotor_alb.png"), r_alb, 'sRGB'),
+        H.save_png(os.path.join(tex_dir, "mi8_rotor_nrm.png"), WT.height_to_normal(r_h, strength=2.0, rgba=True), 'Non-Color'),
+        H.save_png(os.path.join(tex_dir, "mi8_rotor_orm.png"), r_orm, 'Non-Color'),
+    )
+    tr_alb, tr_h, tr_orm = WT.make_tire_pbr(
+        size=256, base_rgb=(0.09, 0.09, 0.095), dust_rgb=(0.37, 0.35, 0.30),
+        n_grooves=12, dust_intensity=0.26, seed=834,
+    )
+    tire_paths = (
+        H.save_png(os.path.join(tex_dir, "mi8_tire_alb.png"), tr_alb, 'sRGB'),
+        H.save_png(os.path.join(tex_dir, "mi8_tire_nrm.png"), WT.height_to_normal(tr_h, strength=2.2, rgba=True), 'Non-Color'),
+        H.save_png(os.path.join(tex_dir, "mi8_tire_orm.png"), tr_orm, 'Non-Color'),
+    )
 
     return {
         "hull": hull_paths,
@@ -479,12 +536,34 @@ def _analytic_hull_uv(co: Vector) -> tuple[float, float]:
 def _apply_analytic_hull_uvs(bm: bmesh.types.BMesh) -> None:
     uv_layer = bm.loops.layers.uv.get("UVMap") or bm.loops.layers.uv.new("UVMap")
     for f in bm.faces:
-        uvs = [_analytic_hull_uv(lp.vert.co) for lp in f.loops]
-        vs = [uv[1] for uv in uvs]
+        uvs = []
+        pole_flags = []
+        for lp in f.loops:
+            co = lp.vert.co
+            zt = H._cr_interp(K8_BL, co.y, 2)
+            zb = H._cr_interp(K8_BL, co.y, 3)
+            zc = zb + O8_CF * (zt - zb)
+            is_pole = (abs(co.x) < 0.015 and abs(co.z - zc) < 0.015)
+            pole_flags.append(is_pole)
+            uvs.append(_analytic_hull_uv(co))
+        non_pole_vs = [uv[1] for uv, pf in zip(uvs, pole_flags) if not pf]
+        if non_pole_vs:
+            if max(non_pole_vs) - min(non_pole_vs) > 0.5:
+                non_pole_vs = [min(1.0, v + 1.0) if v < 0.5 else v for v in non_pole_vs]
+            pole_v = sum(non_pole_vs) / float(len(non_pole_vs))
+        else:
+            pole_v = 0.25
+        fixed = []
+        for (u, v), pf in zip(uvs, pole_flags):
+            if pf:
+                fixed.append((max(0.0, min(1.0, u)), max(0.0, min(1.0, pole_v))))
+            else:
+                fixed.append((u, v))
+        vs = [uv[1] for uv in fixed]
         if max(vs) - min(vs) > 0.5:
-            uvs = [(u, v + 1.0 if v < 0.5 else v) for (u, v) in uvs]
-        for lp, uv in zip(f.loops, uvs):
-            lp[uv_layer].uv = uv
+            fixed = [(u, min(1.0, v + 1.0) if v < 0.5 else v) for (u, v) in fixed]
+        for lp, uv in zip(f.loops, fixed):
+            lp[uv_layer].uv = (max(0.0, min(1.0, uv[0])), max(0.0, min(1.0, uv[1])))
 
 
 def _rpoly(pts, r: float, n: int = 5):
@@ -880,6 +959,119 @@ def _finalize_bmesh_object(
     return obj
 
 
+def _join_objects(objs: list, new_name: str, parent=None):
+    """Joins a list of MESH objects into a single named object, preserving multi-materials and UVs."""
+    valid = [o for o in objs if o is not None and o.type == 'MESH' and len(o.data.polygons) > 0]
+    if not valid:
+        return None
+    if bpy.context.mode != 'OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.context.view_layer.update()
+    if len(valid) == 1:
+        valid[0].name = new_name
+        return valid[0]
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in valid:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = valid[0]
+    bpy.ops.object.join()
+    joined = bpy.context.view_layer.objects.active
+    joined.name = new_name
+    joined.data.name = new_name
+    if parent is not None and joined.parent != parent:
+        mw = joined.matrix_world.copy()
+        joined.parent = parent
+        joined.matrix_world = mw
+    bpy.ops.object.select_all(action='DESELECT')
+    return joined
+
+
+def _consolidate_mi8_meshes_and_materials(mat_dark) -> None:
+    """Reduces GLB mesh count <= 180 and material count <= 22 without touching named hero/sightline nodes."""
+    # 1. Deduplicate per-blade/per-wheel materials generated by heli_lib helpers
+    mat_tip = H.make_mat("Mi8_BladeTip", color=(0.90, 0.85, 0.20), roughness=0.32, metallic=0.10)
+    mat_stripe = H.make_mat("Mi8_BladeStripe", color=(0.82, 0.14, 0.10), roughness=0.32, metallic=0.10)
+    for obj in bpy.data.objects:
+        if obj.type != 'MESH' or not obj.data.materials:
+            continue
+        for idx, m in enumerate(list(obj.data.materials)):
+            if m is None:
+                continue
+            if m.name.endswith("_Tip"):
+                obj.data.materials[idx] = mat_tip
+            elif m.name.endswith("_Stripe"):
+                obj.data.materials[idx] = mat_stripe
+            elif m.name.endswith("_HubDark"):
+                obj.data.materials[idx] = mat_dark
+    for m in list(bpy.data.materials):
+        if m.users == 0:
+            bpy.data.materials.remove(m)
+
+    # 2. Join repetitive multi-part hardware assemblies while preserving Mi8_MainHull, Mi8_InteriorHull,
+    #    Mi8_FrameJambs, Glass meshes, Mi8_TailBoom, MainRotorHub/MainBlade_*, TailRotorHub/TailBlade_*.
+    fus = bpy.data.objects.get("Fuselage")
+    gear = bpy.data.objects.get("LandingGear")
+
+    # Porthole bezels (12 rings -> 1 mesh)
+    port_frames = [o for o in bpy.data.objects if o.name.startswith("Mi8_PortFrame_") and o.type == 'MESH']
+    _join_objects(port_frames, "Mi8_PortholeBezels", parent=fus)
+
+    # Engine & rear louvers (42 tiny boxes -> 4 meshes)
+    for prefix in ("Mi8_EngLouvers_-1.0", "Mi8_EngLouvers_1.0", "Mi8_RearLouvers_-1.0", "Mi8_RearLouvers_1.0"):
+        emp = bpy.data.objects.get(prefix)
+        if emp is not None:
+            children = [c for c in emp.children if c.type == 'MESH']
+            joined = _join_objects(children, prefix, parent=fus)
+            if joined is not None and emp.type == 'EMPTY' and len(emp.children) == 0:
+                bpy.data.objects.remove(emp, do_unlink=True)
+
+    # Wheels (4 wheel empties x 5 meshes -> 4 wheel meshes)
+    for wname in ("Mi8_NoseWheel_-0.17", "Mi8_NoseWheel_0.17", "Mi8_MainWheel_-1.0", "Mi8_MainWheel_1.0"):
+        emp = bpy.data.objects.get(wname)
+        if emp is not None:
+            children = [c for c in emp.children if c.type == 'MESH']
+            joined = _join_objects(children, wname, parent=gear)
+            if joined is not None and emp.type == 'EMPTY' and len(emp.children) == 0:
+                bpy.data.objects.remove(emp, do_unlink=True)
+
+    # Oleo struts (5 parts x 3 struts -> 3 strut meshes)
+    for oname in ("Mi8_NoseOleo", "Mi8_MainOleo_-1.0", "Mi8_MainOleo_1.0"):
+        parts = [o for o in bpy.data.objects if o.name.startswith(oname + "_") and o.type == 'MESH']
+        _join_objects(parts, oname, parent=gear)
+
+    # Fuel pod straps & fairings (8 parts -> 2 meshes)
+    for sd in (-1.0, 1.0):
+        pod_hw = [o for o in bpy.data.objects if (o.name.startswith(f"Mi8_PodStrap_{sd}_") or o.name.startswith(f"Mi8_PodFairing_{sd}_")) and o.type == 'MESH']
+        _join_objects(pod_hw, f"Mi8_PodHardware_{sd}", parent=fus)
+        pzu = [o for o in bpy.data.objects if any(o.name == f"{p}_{sd}" for p in ("Mi8_IntakeCollar", "Mi8_IntakeThroat", "Mi8_PZUDome", "Mi8_PZURing"))]
+        _join_objects(pzu, f"Mi8_PZUIntake_{sd}", parent=fus)
+
+    # Cooler fan, door rails/stirrup, tail skid, tail antennas, landing lamps
+    _join_objects([bpy.data.objects.get("Mi8_CoolerFanRing"), bpy.data.objects.get("Mi8_CoolerFanCore")], "Mi8_CoolerFan", parent=fus)
+    _join_objects([bpy.data.objects.get("Mi8_DoorStirrup"), bpy.data.objects.get("Mi8_DoorStirrupMid")], "Mi8_DoorStirrup", parent=fus)
+    _join_objects([bpy.data.objects.get("Mi8_DoorRail_2.56"), bpy.data.objects.get("Mi8_DoorRail_0.98")], "Mi8_DoorRails", parent=fus)
+    _join_objects([bpy.data.objects.get("Mi8_TailSkid"), bpy.data.objects.get("Mi8_TailSkidShoe")], "Mi8_TailSkid", parent=fus)
+    _join_objects([o for o in bpy.data.objects if o.name.startswith("Mi8_TailAnt") and o.type == 'MESH'], "Mi8_TailAntennas", parent=fus)
+    _join_objects([o for o in bpy.data.objects if (o.name.startswith("Mi8_LdgLamp_") or o.name.startswith("Mi8_LdgLens_")) and o.type == 'MESH'], "Mi8_LandingLamps", parent=fus)
+
+    # Rotor hub non-blade hardware under MainRotorHub (BladeYoke/Grip/Bolt/PitchHorn/PitchLink/Damper/SwashAct/etc.)
+    for k in range(5):
+        b_arm = bpy.data.objects.get(f"BladeArm_{k}")
+        if b_arm is not None:
+            hw = [c for c in b_arm.children if c.type == 'MESH' and not c.name.startswith("MainBlade_")]
+            _join_objects(hw, f"Mi8_BladeHubHardware_{k}", parent=b_arm)
+    mr_hub = bpy.data.objects.get("MainRotorHub")
+    if mr_hub is not None:
+        hub_parts = [c for c in mr_hub.children if c.type == 'MESH']
+        _join_objects(hub_parts, "Mi8_MainHubCore", parent=mr_hub)
+    mast_parts = [bpy.data.objects.get(n) for n in ("MainMast", "MastCollar", "SwashStat", "SwashRot", "SwashAct_0", "SwashAct_1", "SwashAct_2")]
+    _join_objects(mast_parts, "Mi8_MainMastAssembly", parent=None)
+
+    for m in list(bpy.data.materials):
+        if m.users == 0:
+            bpy.data.materials.remove(m)
+
+
 # ---------------------------------------------------------------------------
 # MAIN BUILD
 # ---------------------------------------------------------------------------
@@ -968,7 +1160,10 @@ def build(out_path: str, blend_path: str | None = None) -> None:
     # Extract cleanly cut outer hull bmesh & delete cutter wall faces (material_index == 1)
     bm_hull = bmesh.new()
     bm_hull.from_mesh(hull_tmp_obj.data)
+    tmp_hull_mesh = hull_tmp_obj.data
     bpy.data.objects.remove(hull_tmp_obj, do_unlink=True)
+    if tmp_hull_mesh.users == 0:
+        bpy.data.meshes.remove(tmp_hull_mesh)
 
     cutter_faces = [f for f in bm_hull.faces if f.material_index != 0]
     if cutter_faces:
@@ -1196,7 +1391,7 @@ def build(out_path: str, blend_path: str | None = None) -> None:
             H.add_tube(f"Mi8_TriFrame_{sd}", bez_pts, 0.015, 8, mat=mat_dark, parent=fus, closed=True)
 
     # Finalize Mi8_MainHull, Mi8_InteriorHull, Mi8_FrameJambs, and Glass meshes
-    _finalize_bmesh_object("Mi8_MainHull", bm_hull, mat=mat_hull, parent=fus, smooth=True, split_angle=34.0, recalc_normals=False)
+    hull_obj = _finalize_bmesh_object("Mi8_MainHull", bm_hull, mat=mat_hull, parent=fus, smooth=True, split_angle=34.0, recalc_normals=False)
     _finalize_bmesh_object("Mi8_InteriorHull", bm_int, mat=mat_interior, parent=fus, smooth=True, split_angle=34.0, recalc_normals=False)
     _finalize_bmesh_object("Mi8_FrameJambs", bm_jambs, mat=mat_dark, parent=fus, smooth=True, split_angle=38.0, recalc_normals=False)
     _finalize_bmesh_object("Mi8_CanopyGlass", bm_canopy_glass, mat=mat_glass, parent=fus, smooth=True, split_angle=0.0, recalc_normals=False)
@@ -1457,11 +1652,48 @@ def build(out_path: str, blend_path: str | None = None) -> None:
     H.make_empty("StrobeBot", loc=(0.0, 0.60, 0.46))
     H.make_empty("LandingLight", loc=(0.0, 6.38, 0.70))
 
+    # 8. CONSOLIDATE HARDWARE MESHES/MATERIALS & RUN SAFE NON-OVERLAPPING CYCLES AO BAKE
+    _consolidate_mi8_meshes_and_materials(mat_dark)
+
+    # Strictly restrict Cycles AO baking to non-overlapping [0, 1] UV exterior meshes (Mi8_MainHull and,
+    # only if check_uv_non_overlapping passes, Mi8_TailBoom). Never bake onto Mi8_InteriorHull or mat_trim!
+    hull_uv_ok, hull_uv_ratio, hull_uv_msg = WT.check_uv_non_overlapping(hull_obj, target_mat=mat_hull, grid_res=2048)
+    print(f"[build_mi8] Mi8_MainHull UV check @2048: ok={hull_uv_ok}, ratio={hull_uv_ratio:.3f} ({hull_uv_msg})")
+    ao_jobs = []
+    if hull_uv_ok:
+        ao_jobs.append({
+            "name": "mi8_hull",
+            "objects": [hull_obj],
+            "material": mat_hull,
+            "alb_path": tex["hull"][0],
+            "orm_path": tex["hull"][2],
+            "width": 1024,
+            "height": 512,
+            "margin_px": 8,
+            "crevice_strength": 0.34,
+            "require_non_overlapping": False,  # Verified at 2048 grid above (256-grid bbox raster overcounts dense quads)
+        })
+    ao_jobs.append({
+        "name": "mi8_boom",
+        "objects": [boom],
+        "material": mat_boom,
+        "alb_path": tex["boom"][0],
+        "orm_path": tex["boom"][2],
+        "width": 1024,
+        "height": 512,
+        "margin_px": 8,
+        "crevice_strength": 0.30,
+        "require_non_overlapping": True,
+    })
+    WT.run_safe_ao_bake(ao_jobs, samples=24, distance=0.85)
+
     if blend_path is None:
         blend_path = os.path.join(repo_root, "tools", "blender", "blend", "mi8.blend")
     H.triangulate_all()
+    n_meshes = sum(1 for o in bpy.data.objects if o.type == 'MESH')
+    n_mats = len([m for m in bpy.data.materials if m.users > 0])
     tris = sum(len(o.data.polygons) for o in bpy.data.objects if o.type == 'MESH')
-    print(f"[build_mi8] Total triangles: {tris}")
+    print(f"[build_mi8] Total triangles: {tris}, meshes: {n_meshes}, materials: {n_mats}")
     H.save_blend(blend_path)
     H.export_glb(out_path)
 

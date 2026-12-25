@@ -97,6 +97,8 @@ static func _tailor_turbine_tooltips(out: Dictionary, sim: Sim) -> void:
 
 	if sim.AIR == "mi24":
 		_tailor_mi24_tooltips(out, sim)
+	elif sim.AIR == "mi35":
+		_tailor_mi35_tooltips(out, sim)
 
 static func _tailor_mi24_tooltips(out: Dictionary, sim: Sim) -> void:
 	for copilot_id in ["mAsi2", "mAi2", "mAlt2", "mNr2", "mHsi2", "mVsi2"]:
@@ -223,6 +225,60 @@ static func _tailor_mi24_tooltips(out: Dictionary, sim: Sim) -> void:
 		d = "Overhead switch bank right rail. Brakes and locks the Mi-24V 5-blade main rotor when parked. Release (РАСТОРМ) before start; apply (ТОРМОЗ) after shutdown below ~30 % Nr."
 	}
 
+static func _tailor_mi35_tooltips(out: Dictionary, sim: Sim) -> void:
+	_tailor_mi24_tooltips(out, sim)
+	out.erase("mGear")
+	out.erase("mGear_sw")
+	out.erase("mpR")
+	out.mMfdL = {
+		n = "MFI-10-6M MFD — LEFT (МФИ-Л)",
+		d = "Left 10-inch NVG-compatible glass Multi-Function Display. Click (or right-click) to cycle pages: PFD/ADI (КПП), HSI/NAV (НПП), VK-2500 Engine/Systems (ДВИГ), OPS-24N EO/FLIR & Weapons (ВООР)."
+	}
+	out.mMfdR = {
+		n = "MFI-10-6M MFD — RIGHT (МФИ-П)",
+		d = "Right 10-inch NVG-compatible glass Multi-Function Display. Click (or right-click) to cycle pages: PFD/ADI (КПП), HSI/NAV (НПП), VK-2500 Engine/Systems (ДВИГ), OPS-24N EO/FLIR & Weapons (ВООР)."
+	}
+	out.cyc = {
+		n = "CYCLIC STICK (РУЧКА УПРАВЛЕНИЯ)",
+		d = "Mi-35M Hind-E center cyclic stick with trim hat and weapons release. Controls main-rotor swashplate pitch & roll. Do not exceed Vne 167 kt (310 km/h)."
+	}
+	out.coll = {
+		n = "COLLECTIVE & TWIST GRIP (ШАГ-ГАЗ)",
+		d = "Left-hand collective lever with VK-2500 throttle twist grip. Raise collective (W) after both engines are at AUTO/FLIGHT and 95 % Nr."
+	}
+	out.mstart = {
+		n = "ENGINE START (ЗАПУСК ДВИГАТЕЛЕЙ)",
+		d = "Left console start panel. Starts the automatic air-starter and ignition sequence on the selected Klimov VK-2500 (2,400 shp) engine up to ground idle (~66 % Ng)."
+	}
+	out.mgenL = {
+		n = "GENERATOR 1 (ГЕНЕР ЛЕВ — ПЕРЕМЕННЫЙ ТОК)",
+		d = "Right console AC electrical panel. Engine 1 generator on the Mi-35M. Switch ON once engine 1 reaches ground idle."
+	}
+	out.mgenR = {
+		n = "GENERATOR 2 (ГЕНЕР ПРАВ — ПЕРЕМЕННЫЙ ТОК)",
+		d = "Right console AC electrical panel. Engine 2 generator on the Mi-35M. Switch ON once engine 2 reaches ground idle."
+	}
+	out.mbeacon = {
+		n = "BEACON (МАЯК)",
+		d = "Right console РАДИОНАВИГАЦИЯ panel. Flashing red anti-collision beacons on the Mi-35M. Switch ON before starting the APU or engines."
+	}
+	out.dome = {
+		n = "NVG COCKPIT LIGHTING (ПОДСВЕТ НВГ)",
+		d = "Right console NVG lighting switch (also Shift+F). Activates emerald-green NVG-compatible cockpit floodlamps and backlit displays for night operations."
+	}
+	out.mpbrake = {
+		n = "PARKING BRAKE (СТОЯН ТОРМОЗ)",
+		d = "Right console front-inner lip. Locks the Mi-35M fixed heavy tricycle landing-gear wheels when parked. Release before taxi or lift-off."
+	}
+	out.mhyd = {
+		n = "HYDRAULICS — MAIN (ВЕРХНИЙ ПУЛЬТ — ГИДРО ОСН)",
+		d = "Overhead switch bank. Powers the Mi-35M main hydraulic flight-control servos (45–65 kgf/cm²). Backup hydraulics take over automatically if main pressure drops."
+	}
+	out.rbrake = {
+		n = "ROTOR BRAKE (ТОРМОЗ НВ — ВЕРХНИЙ ПУЛЬТ)",
+		d = "Overhead switch bank right rail. Brakes and locks the Mi-35M 5-blade composite main rotor when parked. Release before start; apply below ~30 % Nr."
+	}
+
 static func build(sim: Sim) -> Dictionary:
 	var T := text(); var S := sim.S; var C := sim.C
 	var out := {}
@@ -246,6 +302,14 @@ static func build(sim: Sim) -> Dictionary:
 			cyc = func(): return "fwd %d %%, right %d %%" % [roundi(sim.C.cy * 100), roundi(sim.C.cx * 100)], ped = func(): return "%d %% (− = left)" % roundi(sim.C.ped * 100),
 			ann = func(): return "powered" if sim.S.elec else "no power"}
 		for k in g: out[k].g = g[k]
+		if sim.AIR == "mi35":
+			if not S.has("mfd_l_page"): S["mfd_l_page"] = 0
+			if not S.has("mfd_r_page"): S["mfd_r_page"] = 2
+			var page_names := ["PFD / ADI", "HSI / NAV", "VK-2500 / SYS", "OPS-24N / WPN"]
+			out.mMfdL.a = func(b := false): S["mfd_l_page"] = posmod(int(S.get("mfd_l_page", 0)) + (-1 if b else 1), 4)
+			out.mMfdL.g = func(): return page_names[posmod(int(sim.S.get("mfd_l_page", 0)), 4)]
+			out.mMfdR.a = func(b := false): S["mfd_r_page"] = posmod(int(S.get("mfd_r_page", 2)) + (-1 if b else 1), 4)
+			out.mMfdR.g = func(): return page_names[posmod(int(sim.S.get("mfd_r_page", 2)), 4)]
 	else:
 		var src: Dictionary = T.ctrl8
 		for id in src: out[id] = {n = src[id].n, d = src[id].d}
@@ -283,6 +347,14 @@ static func build(sim: Sim) -> Dictionary:
 			twist = func(): return "%d %% open" % roundi(sim.S.twist * 100), cyc = func(): return "fwd %d %%, right %d %%" % [roundi(sim.C.cy * 100), roundi(sim.C.cx * 100)],
 			ped = func(): return "%d %% (+ = right)" % roundi(sim.C.ped * 100), mAnn = func(): return "powered" if sim.S.elec else "no power"}
 		for k in g: out[k].g = g[k]
+		if sim.AIR == "mi35":
+			if not S.has("mfd_l_page"): S["mfd_l_page"] = 0
+			if not S.has("mfd_r_page"): S["mfd_r_page"] = 2
+			var page_names := ["PFD / ADI", "HSI / NAV", "VK-2500 / SYS", "OPS-24N / WPN"]
+			out.mMfdL.a = func(b := false): S["mfd_l_page"] = posmod(int(S.get("mfd_l_page", 0)) + (-1 if b else 1), 4)
+			out.mMfdL.g = func(): return page_names[posmod(int(sim.S.get("mfd_l_page", 0)), 4)]
+			out.mMfdR.a = func(b := false): S["mfd_r_page"] = posmod(int(S.get("mfd_r_page", 2)) + (-1 if b else 1), 4)
+			out.mMfdR.g = func(): return page_names[posmod(int(sim.S.get("mfd_r_page", 2)), 4)]
 	return out
 
 static func lessons(sim: Sim, ht: Callable) -> Dictionary:
@@ -317,15 +389,15 @@ static func lessons(sim: Sim, ht: Callable) -> Dictionary:
 			free = [["cyc", "Free flight — " + sim.SPEC.name, func(): return false]]}
 	if sim.MI8:
 		var is_mi8 := sim.AIR == "mi8"
-		var is_mi24 := sim.AIR == "mi24"
+		var is_hind := sim.AIR in ["mi24", "mi35"]
 		var is_h135 := sim.AIR == "h135"
 		var elec_loc := "overhead" if (is_mi8 or is_h135) else "right console"
-		var sys_loc := "console" if is_mi8 else ("left console" if is_mi24 else "panel")
-		var cond_loc := "overhead" if is_mi8 else ("left console" if is_mi24 else "panel")
+		var sys_loc := "console" if is_mi8 else ("left console" if is_hind else "panel")
+		var cond_loc := "overhead" if is_mi8 else ("left console" if is_hind else "panel")
 		var pbrk_loc := "console" if is_mi8 else "right console"
-		var rbrk_loc := "red lever, overhead" if (is_mi8 or is_mi24) else elec_loc
-		var hyd_loc := " (overhead)" if is_mi24 else ""
-		var left_tag := " (left console)" if is_mi24 else ""
+		var rbrk_loc := "red lever, overhead" if (is_mi8 or is_hind) else elec_loc
+		var hyd_loc := " (overhead)" if is_hind else ""
+		var left_tag := " (left console)" if is_hind else ""
 		var has_wheels := false
 		for cp in sim.CPTS:
 			if cp.t == "w":
@@ -337,7 +409,7 @@ static func lessons(sim: Sim, ht: Callable) -> Dictionary:
 			["mbeacon", "Beacon — ON (%s)" % elec_loc, func(): return S.beacon],
 			["msvc", "Service tank pump — ON (%s)" % sys_loc, func(): return S.svc],
 			["mpL", "Tank pumps — ON (%s)" % sys_loc, func(): return S.pL and S.pR],
-			["mfcL", "Fire cocks 1 and 2 — OPEN (guarded%s)" % (", left console" if is_mi24 else ""), func(): return S.fcock[0] and S.fcock[1]],
+			["mfcL", "Fire cocks 1 and 2 — OPEN (guarded%s)" % (", left console" if is_hind else ""), func(): return S.fcock[0] and S.fcock[1]],
 			["mapuS", "APU — press START%s; wait for APU ON and air pressure ~2" % left_tag, func(): return S.apu.on and S.apu.air > 1.5],
 			["mcondL", "Engine 1 condition lever — IDLE (%s)" % cond_loc, func(): return S.cond[0] >= 1],
 			["msel", "Start selector — 1%s" % left_tag, func(): return S.sel == 0],
@@ -359,19 +431,19 @@ static func lessons(sim: Sim, ht: Callable) -> Dictionary:
 		var shut_steps: Array = [
 			["coll", "Collective — full down", func(): return C.coll < .02],
 			["twist", "Correction grip — fully LEFT (G)", func(): return S.twist < .05],
-			["mcondL", "Condition levers — IDLE (cool down, right-click%s)" % (", left console" if is_mi24 else ""), func(): return S.cond[0] == 1 and S.cond[1] == 1],
+			["mcondL", "Condition levers — IDLE (cool down, right-click%s)" % (", left console" if is_hind else ""), func(): return S.cond[0] == 1 and S.cond[1] == 1],
 		]
 		if has_wheels:
 			shut_steps.append(["mpbrake", "Parking brake — ON (%s)" % pbrk_loc, func(): return S.pbrake])
 		shut_steps.append_array([
-			["mcondL", "Condition levers — STOP (right-click%s)" % (", left console" if is_mi24 else ""), func(): return S.cond[0] == 0 and S.cond[1] == 0],
-			["rbrake", "Rotor brake — apply below 30 % rotor RPM" + (" (overhead)" if is_mi24 else ""), func(): return S.rbrake and sim.Om / sim.Om0 < .3],
+			["mcondL", "Condition levers — STOP (right-click%s)" % (", left console" if is_hind else ""), func(): return S.cond[0] == 0 and S.cond[1] == 0],
+			["rbrake", "Rotor brake — apply below 30 % rotor RPM" + (" (overhead)" if is_hind else ""), func(): return S.rbrake and sim.Om / sim.Om0 < .3],
 			["mfcL", "Fire cocks — CLOSE" + left_tag, func(): return not S.fcock[0] and not S.fcock[1]],
 			["msvc", "Service pump OFF; tank pumps OFF" + left_tag, func(): return not S.svc and not S.pL and not S.pR],
-			["mgenL", "Generators — OFF (%s)" % elec_loc if is_mi24 else "Generators — OFF", func(): return not S.genL and not S.genR],
+			["mgenL", "Generators — OFF (%s)" % elec_loc if is_hind else "Generators — OFF", func(): return not S.genL and not S.genR],
 			["mhyd", "Hydraulics — OFF" + hyd_loc, func(): return not S.hyd],
-			["mbeacon", "Beacon — OFF (%s)" % elec_loc if is_mi24 else "Beacon — OFF", func(): return not S.beacon],
-			["batt", "Batteries — OFF (%s)" % elec_loc if is_mi24 else "Batteries — OFF", func(): return not S.batt],
+			["mbeacon", "Beacon — OFF (%s)" % elec_loc if is_hind else "Beacon — OFF", func(): return not S.beacon],
+			["batt", "Batteries — OFF (%s)" % elec_loc if is_hind else "Batteries — OFF", func(): return not S.batt],
 		])
 		var free_txt: String = "Free flight — hover-taxi, take off at 100 km/h, and feel how much slower the 10-tonne Mi-8 answers than the R44" if is_mi8 else ("Free flight — " + str(sim.SPEC.name))
 		return {start = start_steps, shut = shut_steps, free = [["cyc", free_txt, func(): return false]]}

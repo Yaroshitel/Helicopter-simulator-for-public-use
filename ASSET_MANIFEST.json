@@ -154,11 +154,15 @@
       "category": "helicopter",
       "name": "Mil Mi-8MTV",
       "reference_url": "https://commons.wikimedia.org/wiki/File:Mil_Mi-8MTV-5_on_the_MAKS-2009_(01).jpg",
-      "reference_notes": "Heavy twin-turbine transport helicopter in clean MAKS-2009 Mi-8MTV-5 configuration: solid projecting dolphin weather-radar nose cone, tall curved-corner main windshields rising continuously to a solid opaque roof brow, side triangular quarter-windows, bulged sliding cockpit blisters, and 6 circular cabin portholes per side with closed-manifold bezels; 100% opaque Soviet grey-green interior lining (Mi8_InteriorHull) bridged to the outer skin by Mi8_FrameJambs with double-walled tinted glass; tucked conformal external fuel pods with sculpted hull fairings and closed retention straps, compact port boarding stirrup, twin TV3-117 turbine nacelles with spaced circular PZU dust-protection intakes and hollow open-bored flared exhausts, weathered olive/khaki-tan camouflage over light blue-grey belly with single rear-flank red star and '27' bort number, fixed tricycle landing gear with lowered main oleo mounts and stub axles, 5-blade main rotor, and 3-blade 120-degree-fanned port tail rotor on swept vertical fin.",
-      "texture_provenance": "Camouflage tones, red star/bort markings, and exhaust soot distribution derived from Wikimedia Commons Public Domain reference (MAKS-2009 Mi-8MTV-5); riveted skin panels, hatches, matte/satin weathering, and Soviet grey-green quilted interior lining PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "reference_notes": "Heavy twin-turbine transport helicopter in clean MAKS-2009 Mi-8MTV-5 configuration: solid projecting dolphin weather-radar nose cone, tall curved-corner main windshields rising continuously to a solid opaque roof brow, side triangular quarter-windows, bulged sliding cockpit blisters, and 6 circular cabin portholes per side with closed-manifold bezels; preserved 100% opaque Soviet grey-green interior lining (Mi8_InteriorHull, -0.032 m offset) bridged to the outer skin by Mi8_FrameJambs with double-walled tinted glass and unobstructed sightlines; tucked conformal external fuel pods with sculpted hull fairings and closed retention straps, compact port boarding stirrup, twin TV3-117 turbine nacelles with spaced circular PZU dust-protection intakes and hollow open-bored flared exhausts, weathered olive/khaki-tan camouflage over light blue-grey belly with single rear-flank red star and '27' bort number, fixed tricycle landing gear with lowered main oleo mounts and stub axles, 5-blade main rotor, and 3-blade 120-degree-fanned port tail rotor on swept vertical fin; interactive stepped cockpit (open-windowed matte-black bezel frames over Soviet turquoise housings, coiled cords/cable looms, dirty-state SubViewport updates across pn8_vp/cn8_vp/oh8_vp, and calibrated crimson night lighting).",
+      "texture_provenance": "Camouflage tones, red star/bort markings, and exhaust soot distribution derived from Wikimedia Commons Public Domain reference (MAKS-2009 Mi-8MTV-5); weathered panel seams, flush rivets, bare-aluminum edge chipping, directional TV3-117 exhaust soot, belly grime, and Soviet grey-green quilted interior lining PBR maps synthesized via heli_weathered_tex.py with safe non-overlapping Cycles AO baked onto Mi8_MainHull and Mi8_TailBoom in Blender 4.2.23 LTS pipeline (MIT).",
       "blender_source": {
         "blend": "tools/blender/blend/mi8.blend",
         "script": "tools/blender/build_mi8.py",
+        "scripts": [
+          "tools/blender/build_mi8.py",
+          "tools/blender/heli_weathered_tex.py"
+        ],
         "blends": [
           "tools/blender/blend/mi8.blend"
         ]
@@ -168,6 +172,16 @@
       ],
       "pbr_maps": {
         "resolution": "2048x1024",
+        "detail_resolutions": {
+          "hull": "2048x1024",
+          "boom": "1024x1024",
+          "trim": "1024x1024",
+          "interior": "1024x1024",
+          "dark_steel_soot_rotor": "512x512",
+          "tire": "256x256"
+        },
+        "embedded_images": 27,
+        "raw_texels": 19070976,
         "channels": [
           "albedo",
           "normal",
@@ -183,11 +197,18 @@
       "category": "helicopter",
       "name": "Mil Mi-24V Hind",
       "reference_url": "https://commons.wikimedia.org/wiki/File:Mil_Mi-24.jpg",
-      "reference_notes": "Iconic heavy gunship-transport with stepped tandem bubble/flat-armored cockpits (distinctive rounded lower gunner canopy + raised pilot blister with flat front armor glass), prominent bulbous twin PZU dust-separator domes above the pilot canopy, asymmetric nose-chin YaKB-12.7 4-barrel rotary cannon turret on starboard cheek and Raduga/FLIR ball under port chin, two-tone green/olive camouflage over pale sky-blue underside, anhedral stub wings with 3 pylons per wing (wingtip launch rails + B-8V20 20-tube 80mm rocket pods), 5-blade articulated main rotor, swept tailfin with 3-blade tail rotor, and retractable tricycle landing gear.",
-      "texture_provenance": "Two-tone green/sky-blue camouflage and stencil markings derived from Wikimedia Commons CC BY-SA 3.0 reference (Mil Mi-24); riveted armor plates, exhaust soot, and matte military paint PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "reference_notes": "Heavy gunship-transport with sculpted beveled multi-chine armored fuselage, stepped tandem gunner & raised pilot canopies with Mi24ArmoredBow (closed top apex seam and low-profile dark charcoal-steel flush rivets) and ASP-17V sight, prominent bulbous twin PZU dust-separator domes above pilot canopy, asymmetric nose-chin YaKB-12.7 4-barrel rotary cannon turret and Raduga-Sh pod, weathered two-tone green/olive camouflage over pale sky-blue underside with red star and yellow '24' bort, anhedral stub wings with 3 pylons per wing (B-8V20 20-tube 80mm rocket pods + wingtip 9M114 Shturm ATGM rails), retractable tricycle landing gear, 5-blade main rotor, swept tailfin with 3-blade tail rotor, gunner tub, and rear troop cabin; Soviet emerald-turquoise (#2b7f7c) cockpit structure with physically stepped (+3..6 mm beveled) matte anodized-black (#181b1f) Cyrillic subpanels, lived-in clutter (chipped aluminum edges, scuffed treadplate, coiled cord, cable looms/P-clamps, clipped checklist), and calibrated crimson night dome/panel lighting.",
+      "texture_provenance": "Two-tone green/sky-blue camouflage, red star/bort '24', and Cyrillic cockpit stencil layout derived from Wikimedia Commons CC BY-SA 3.0 reference (Mil Mi-24); weathered exterior seams, flush rivets, edge chipping, directional turbine soot, and 4K/2K cockpit panel/turquoise-structural PBR+emission maps authored via mi24_textures.py with Cycles AO baked onto Mi24_Hull, Mi24_CockpitStruct, and Mi24_CockpitPanels in Blender 4.2.23 LTS pipeline (MIT).",
       "blender_source": {
         "blend": "tools/blender/blend/mi24.blend",
         "script": "tools/blender/build_mi24.py",
+        "scripts": [
+          "tools/blender/build_mi24.py",
+          "tools/blender/mi24_textures.py",
+          "tools/blender/mi24_bake.py",
+          "tools/blender/mi24_cockpit.py",
+          "tools/blender/mi24_exterior.py"
+        ],
         "blends": [
           "tools/blender/blend/mi24.blend"
         ]
@@ -196,15 +217,27 @@
         "native/models/mi24.glb"
       ],
       "pbr_maps": {
-        "resolution": "2048x1024",
+        "resolution": "4096x2048",
+        "detail_resolutions": {
+          "cockpit_panels_albedo": "4096x2048",
+          "cockpit_panels_nrm_orm_em": "2048x1024",
+          "cockpit_struct": "2048x1024",
+          "hull": "2048x1024",
+          "trim": "1024x1024",
+          "rotor": "512x512",
+          "tire": "256x256"
+        },
+        "embedded_images": 19,
+        "raw_texels": 31391744,
         "channels": [
           "albedo",
           "normal",
-          "orm"
+          "orm",
+          "emission"
         ]
       },
       "tri_counts": {
-        "native/models/mi24.glb": 18706
+        "native/models/mi24.glb": 107221
       }
     },
     {
@@ -212,11 +245,17 @@
       "category": "helicopter",
       "name": "Mil Mi-35M",
       "reference_url": "https://commons.wikimedia.org/wiki/File:Mi-35M_(1).jpg",
-      "reference_notes": "Modernized Hind-E with dark charcoal-grey low-visibility tactical finish, yellow bort '54' and 'ВВС РОССИИ' tailboom lettering, shortened cropped stub wings (2 pylons per wing, no wingtip rails), chin-mounted twin-barrel GSh-23L 23mm cannon, large cylindrical OPS-24N gyro-stabilized EO/FLIR turret under port nose, prominent EVU IR exhaust suppressors aft of twin engine nacelles, fixed non-retractable tricycle landing gear (angled main struts + twin nosewheel), and X-configured 4-blade tail rotor with red/white tip stripes.",
-      "texture_provenance": "Charcoal-grey finish, yellow bort markings, and stencil layout derived from Wikimedia Commons CC BY-SA 4.0 reference (Mi-35M); panel lines, rivets, and matte tactical coating PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "reference_notes": "Modernized Hind-E with sculpted beveled fuselage in weathered dark charcoal/slate Russian Aerospace Forces low-visibility tactical finish, red star, yellow bort '54' and 'RF-95591' tailboom markings, shortened cropped stub wings (2 pylons per wing, Ataka racks + B-8V20 rocket pods, no wingtip rails), chin-mounted NPPU-23 twin-barrel GSh-23L 23mm cannon turret, large cylindrical OPS-24N gyro-stabilized EO/FLIR ball, prominent rectangular EVU IR exhaust suppressors aft of twin engine nacelles, fixed non-retractable tricycle landing gear, 5-blade composite main rotor, X-configured 4-blade tail rotor, gunner tub, and rear troop cabin; dedicated modernized dark matte grey/charcoal (#1e2228) cockpit with physically stepped matte anodized-black (#111418, zero turquoise) subpanels, dual MFI-10-6M glass multi-function displays with tactile OSB softkeys & rotary knobs, backup standby gauges, lived-in clutter, and calibrated NVG-compatible emerald-green (#3ee07a) night lighting.",
+      "texture_provenance": "Charcoal tactical finish, yellow bort '54', 'RF-95591', and red star markings derived from Wikimedia Commons CC BY-SA 4.0 reference (Mi-35M); weathered panel seams, flush rivets, edge chipping, directional soot, and 4K/2K dark-charcoal/anodized-black glass-cockpit PBR+emission maps synthesized via heli_weathered_tex.py with safe Cycles AO baked onto mi35_exterior_hull, mi35_cockpit_struct, and mi35_cockpit_panels in Blender 4.2.23 LTS pipeline (MIT).",
       "blender_source": {
         "blend": "tools/blender/blend/mi35.blend",
         "script": "tools/blender/build_mi35.py",
+        "scripts": [
+          "tools/blender/build_mi35.py",
+          "tools/blender/heli_weathered_tex.py",
+          "tools/blender/mi35_cockpit.py",
+          "tools/blender/mi35_exterior.py"
+        ],
         "blends": [
           "tools/blender/blend/mi35.blend"
         ]
@@ -225,15 +264,27 @@
         "native/models/mi35.glb"
       ],
       "pbr_maps": {
-        "resolution": "2048x1024",
+        "resolution": "4096x2048",
+        "detail_resolutions": {
+          "cockpit_panels_albedo": "4096x2048",
+          "cockpit_panels_nrm_orm_em": "2048x1024",
+          "cockpit_struct": "2048x1024",
+          "hull": "2048x1024",
+          "trim": "1024x1024",
+          "rotor": "512x512",
+          "tire": "256x256"
+        },
+        "embedded_images": 19,
+        "raw_texels": 31391744,
         "channels": [
           "albedo",
           "normal",
-          "orm"
+          "orm",
+          "emission"
         ]
       },
       "tri_counts": {
-        "native/models/mi35.glb": 22022
+        "native/models/mi35.glb": 95306
       }
     },
     {

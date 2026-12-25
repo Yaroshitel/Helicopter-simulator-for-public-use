@@ -354,9 +354,10 @@ class Mi24PanelBase extends Gauges:
 					fsz = 7.4 * _sc()
 					tw = minf(r.size.x - 6.0 * _sc(), font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, int(fsz)).x + 10.0 * _sc())
 				var tx := r.get_center().x
-				draw_rect(Rect2(tx - tw * 0.5, r.position.y - 7.0 * _sc(), tw, 14.0 * _sc()), C_TEAL_DARK)
-				draw_rect(Rect2(tx - tw * 0.5, r.position.y - 7.0 * _sc(), tw, 14.0 * _sc()), C_TEAL_LIGHT, false, 1.0)
-				txt(title, Vector2(tx, r.position.y), fsz, C_STENCIL)
+				var ty := r.position.y + 8.0 * _sc()
+				draw_rect(Rect2(tx - tw * 0.5, ty - 6.5 * _sc(), tw, 13.0 * _sc()), C_TEAL_DARK)
+				draw_rect(Rect2(tx - tw * 0.5, ty - 6.5 * _sc(), tw, 13.0 * _sc()), C_TEAL_LIGHT, false, 1.0)
+				txt(title, Vector2(tx, ty), fsz, C_STENCIL)
 
 	func draw_screw_2d(p: Vector2, r: float) -> void:
 		draw_circle(p + Vector2(0.8, 1.0), r * 1.25, Color(0, 0, 0, 0.45))
@@ -557,8 +558,8 @@ class Mi24FrontPanel extends Mi24PanelBase:
 		var gstate := _gear_val()
 
 		# Sub-plates: left flight instruments (ПИЛОТАЖНЫЕ) and right engines/systems (ДВИГАТЕЛИ)
-		var r_flight := Rect2(P2(-0.332, 0.152), Vector2(0.382 * PS, 0.340 * PS))
-		var r_eng := Rect2(P2(0.056, 0.152), Vector2(0.276 * PS, 0.340 * PS))
+		var r_flight := Rect2(P2(-0.332, 0.152), Vector2(0.380 * PS, 0.340 * PS))
+		var r_eng := Rect2(P2(0.052, 0.152), Vector2(0.280 * PS, 0.340 * PS))
 		var r_ann := Rect2(P2(-0.318, 0.190), Vector2(0.636 * PS, 0.034 * PS))
 		draw_soviet_frame([
 			[r_ann, "", C_KRINKLE],
@@ -587,7 +588,7 @@ class Mi24FrontPanel extends Mi24PanelBase:
 		var step := total_w / float(anns.size())
 		var x_start := -total_w * 0.5 + step * 0.5
 		for i in anns.size():
-			soviet_ann(x_start + i * step, 0.173, step * 0.92, 0.024, anns[i][0], anns[i][1], el and bool(anns[i][2]), 8.5)
+			soviet_ann(x_start + i * step, 0.172, step * 0.92, 0.024, anns[i][0], anns[i][1], el and bool(anns[i][2]), 8.5)
 
 		# 12 recessed 3D gauges
 		for g in gauges_def:

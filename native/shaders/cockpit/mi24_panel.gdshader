@@ -106,8 +106,9 @@ void fragment() {
 	// White stencils/ticks/needles (low sat, high lit_mask) take full crimson-red backlight;
 	// saturated colored annunciators & red/green/amber dial arcs keep their true color!
 	vec3 tinted_lit = mix(col * eff_tint, col, clamp(sat * 0.78, 0.0, 0.85));
-	vec3 em_day = col * (emission_base * (0.06 + 1.05 * lit_mask));
-	vec3 em_night = tinted_lit * eff_energy * (0.015 + 1.28 * lit_mask);
+	float night_k = clamp(night_red_energy * 2.0, 0.0, 1.0);
+	vec3 em_day = col * (emission_base * (1.0 - night_k * 0.90) * (0.04 + 1.05 * lit_mask));
+	vec3 em_night = tinted_lit * eff_energy * (0.95 * lit_mask);
 
 	EMISSION = em_day + em_night;
 }
