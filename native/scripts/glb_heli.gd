@@ -2,6 +2,8 @@ class_name GlbHeli extends HeliBase
 ## Loads a Blender-exported .glb exterior model (res://models/<id>.glb), wires its named rotor/gear/glass nodes,
 ## and installs a museum-grade, physically shaded interactive 3D cockpit tailored to each real-life helicopter.
 
+const Mi24CockpitCls := preload("res://scripts/mi24_cockpit.gd")
+
 var spec: Dictionary
 var rTilt: Node3D
 var rSpin: Node3D
@@ -19,6 +21,7 @@ var pdraw: CockpitPanels.MainPanel
 var ped_vp: SubViewport
 var ped_draw: CockpitPanels.CivilPedestal
 var _ped_on := -1
+var mi24_ck: RefCounted = null
 var navL: Array = []; var strobeL: Array = []
 var ldg: SpotLight3D; var ldg_flood: SpotLight3D; var taxi_omni: OmniLight3D; var dome_light: OmniLight3D
 var ldg_lens: StandardMaterial3D
@@ -147,6 +150,9 @@ func _setup_lights(ext: Node3D = null) -> void:
 
 func _build_cockpit() -> void:
 	var id: String = spec.id
+	if id == "mi24":
+		mi24_ck = Mi24CockpitCls.build(self)
+		return
 	var seat: Vector3 = spec.cam_seat - Vector3(0, float(spec.model_y), 0)
 	var is_mil := id in ["mi24", "mi35", "ah64", "ah1"]
 	var is_rob := id in ["r22", "r66"]
@@ -976,7 +982,7 @@ func animate(dt: float, t: float) -> void:
 		trSpin.rotation.x = tra
 	if blur:
 		(blur.material_override as StandardMaterial3D).albedo_color.a = U.sstep(0.25, 0.90, rr) * 0.45
-	if fan_spin and S.elec:
+	if mi24_ck == null and fan_spin and S.elec:
 		fan_spin.rotation.z += dt * 18.0
 
 	# Retractable landing gear animation (Mi-24)
@@ -995,36 +1001,8 @@ func animate(dt: float, t: float) -> void:
 				n.rotation = br + Vector3(0, 0, sd * 1.38 * gear_state)
 				n.position = bp + Vector3(-sd * 0.48 * gear_state, 0.55 * gear_state, 0)
 
-	# Cockpit controls & switch jewel LEDs
-	if cyc: cyc.rotation = Vector3(-C.cy * 0.20, 0, -C.cx * 0.18)
-	if col: col.rotation.x = C.coll * 0.30 - 0.08
-	if grip: grip.rotation.z = (S.twist if F.IS_TURBINE else S.thr) * 1.1
-	if peds.size() == 2:
-		var base_z := -0.62
-		peds[0].position.z = base_z + C.ped * 0.06
-		peds[1].position.z = base_z - C.ped * 0.06
-	if keyB: keyB.rotation.z = -(S.key - 2) * 0.5
-	if mixK: mixK.position.z = 0.014 if S.mix else 0.044
-	if carbK: carbK.position.z = 0.014 + S.carb * 0.032
-	if fuelL: fuelL.rotation.z = 0.0 if S.fuelV else -PI / 2
-	if rbL: rbL.position.z = 0.034 if S.rbrake else 0.012
+	# Exterior lights
 	var el: bool = S.elec
-	for sw in sw_nodes:
-		var val = sw[1].call()
-		var cid: String = str(sw[3]) if sw.size() > 3 else ""
-		if typeof(val) == TYPE_INT:
-			var iv: int = int(val)
-			sw[0].rotation.x = 0.58 - float(iv) * 0.58
-			if sw.size() > 2 and sw[2] != null:
-				var e_lv := 2.2 if iv >= 2 else (1.0 if iv == 1 else 0.08)
-				(sw[2] as StandardMaterial3D).emission_energy_multiplier = e_lv if (el or S.batt) else 0.08
-		else:
-			var on: bool = bool(val)
-			sw[0].rotation.x = -0.58 if on else 0.58
-			if sw.size() > 2 and sw[2] != null:
-				(sw[2] as StandardMaterial3D).emission_energy_multiplier = 2.2 if (on and (el or S.batt or cid == "batt")) else 0.08
-
-	# Exterior & Cockpit lights
 	var ldg_on: bool = el and S.ldg
 	for l in navL: l.visible = el and S.nav
 	var b_on: bool = S.get("beacon", false) or S.get("strobe", false)
@@ -1034,16 +1012,51 @@ func animate(dt: float, t: float) -> void:
 	if ldg_flood: ldg_flood.light_energy = 16.0 if ldg_on else 0.0
 	if taxi_omni: taxi_omni.light_energy = 3.6 if ldg_on else 0.0
 	if ldg_lens: ldg_lens.emission_energy_multiplier = 9.0 if ldg_on else 0.15
-	var dome_on: bool = (el or S.batt) and S.get("dome", false)
-	if dome_light:
-		dome_light.light_energy = 0.85 if dome_on else 0.0
-	if dome_lens_mat:
-		dome_lens_mat.emission_energy_multiplier = 3.5 if dome_on else 0.20
-	var is_nvg := str(spec.id) in ["mi35", "ah64", "ah1"]
-	var is_sov := str(spec.id) == "mi24"
-	update_cockpit_lighting(el, dome_on, is_nvg, is_sov)
+
+	# Cockpit controls, switch jewel LEDs & interior lighting
+	if mi24_ck != null:
+		mi24_ck.animate(self, sim, dt)
+	else:
+		if cyc: cyc.rotation = Vector3(-C.cy * 0.20, 0, -C.cx * 0.18)
+		if col: col.rotation.x = C.coll * 0.30 - 0.08
+		if grip: grip.rotation.z = (S.twist if F.IS_TURBINE else S.thr) * 1.1
+		if peds.size() == 2:
+			var base_z := -0.62
+			peds[0].position.z = base_z + C.ped * 0.06
+			peds[1].position.z = base_z - C.ped * 0.06
+		if keyB: keyB.rotation.z = -(S.key - 2) * 0.5
+		if mixK: mixK.position.z = 0.014 if S.mix else 0.044
+		if carbK: carbK.position.z = 0.014 + S.carb * 0.032
+		if fuelL: fuelL.rotation.z = 0.0 if S.fuelV else -PI / 2
+		if rbL: rbL.position.z = 0.034 if S.rbrake else 0.012
+		for sw in sw_nodes:
+			var val = sw[1].call()
+			var cid: String = str(sw[3]) if sw.size() > 3 else ""
+			if typeof(val) == TYPE_INT:
+				var iv: int = int(val)
+				sw[0].rotation.x = 0.58 - float(iv) * 0.58
+				if sw.size() > 2 and sw[2] != null:
+					var e_lv := 2.2 if iv >= 2 else (1.0 if iv == 1 else 0.08)
+					(sw[2] as StandardMaterial3D).emission_energy_multiplier = e_lv if (el or S.batt) else 0.08
+			else:
+				var on: bool = bool(val)
+				sw[0].rotation.x = -0.58 if on else 0.58
+				if sw.size() > 2 and sw[2] != null:
+					(sw[2] as StandardMaterial3D).emission_energy_multiplier = 2.2 if (on and (el or S.batt or cid == "batt")) else 0.08
+
+		var dome_on: bool = (el or S.batt) and S.get("dome", false)
+		if dome_light:
+			dome_light.light_energy = 0.85 if dome_on else 0.0
+		if dome_lens_mat:
+			dome_lens_mat.emission_energy_multiplier = 3.5 if dome_on else 0.20
+		var is_nvg := str(spec.id) in ["mi35", "ah64", "ah1"]
+		var is_sov := str(spec.id) == "mi24"
+		update_cockpit_lighting(el, dome_on, is_nvg, is_sov)
 
 func redraw_panels() -> void:
+	if mi24_ck != null:
+		mi24_ck.redraw_panels(self, sim)
+		return
 	if panel_vp and pdraw:
 		panel_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		pdraw.queue_redraw()
