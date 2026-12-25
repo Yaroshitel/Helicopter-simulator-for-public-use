@@ -50,10 +50,79 @@ func setup(p_main: Node3D, p_sim: Sim, p_port: int = 5555) -> void:
 	port = p_port
 	var gh := U.ground_h(0.0, 0.0)
 	target_pos = Vector3(0.0, gh + 10.0, 0.0)
-	_last_act[2] = 0.0566 if sim.MI8 else 0.0794
+	var trim := _compute_hover_trim(target_pos)
+	_last_act[2] = float(trim.coll_norm)
 	_build_marker()
 	_build_hud()
 	_connect_udp()
+
+
+func _compute_hover_trim(t_pos: Vector3) -> Dictionary:
+	var r := 0.95 if sim.IS_SOVIET else (1.00 if sim.IS_TURBINE else 1.02)
+	var Om := r * sim.Om0
+	var R := sim.R
+	var AR := sim.AR
+	var rho := 1.225 * exp(-maxf(0.0, t_pos.y) / 9000.0)
+	var dr := rho / 1.225
+
+	var gh := U.ground_h(t_pos.x, t_pos.z)
+	var hA := (t_pos.y + sim.HUB.y) - gh
+	var ge := 1.0
+	if hA < R * 1.5:
+		var h_eff := maxf(hA, R * 0.3)
+		var ratio := R / (4.0 * h_eff)
+		ge = minf(1.35, 1.0 / (1.0 - ratio * ratio))
+
+	var ST: Array = sim.PHY.ST
+	var rho_ar_om2_r2 := rho * AR * Om * Om * R * R
+	var mg := sim.effective_mass() * 9.81
+	var CT := mg / (ge * U.sstep(float(ST[0]), float(ST[1]), r) * rho_ar_om2_r2)
+	var li := sqrt(1.15 * CT * 0.5)
+	var th := 3.0 * (2.0 * CT / (sim.SIG * sim.CLA) + 0.5 * li)
+	var coll := clampf((th - float(sim.PHY.TH0)) / float(sim.PHY.THR), 0.0, 1.0)
+	var Qr := (CT * li + sim.SIG * sim.CD0 * 0.125) * (rho_ar_om2_r2 * R)
+
+	var qb := sim.IR * 0.023 if sim.IS_TURBINE else 30.0 * (sim.QMAX / 4500.0)
+	var Qd := Qr + qb
+	for _k in 10:
+		var Ttr := sim.DIR * Qd / sim.TRP.z
+		var abs_ttr := absf(Ttr)
+		var Qtr := (abs_ttr * sqrt(abs_ttr / (2.0 * rho * float(sim.PHY.TRA))) / 0.75 + float(sim.PHY.TRP0) * r * r * r) / Om
+		Qd = Qr + Qtr + qb
+
+	var trim := {
+		coll = coll,
+		coll_norm = 2.0 * coll - 1.0,
+		ped = 0.0,
+		Om = Om,
+		li = li,
+		Qd = Qd,
+		T = mg,
+	}
+	if sim.IS_TURBINE:
+		var P_req := Qd * Om
+		var ep_each := P_req / float(sim.N_ENG)
+		var ng_norm := pow(ep_each / sim.P_ENG, 1.0 / 1.6)
+		var ng := 60.0 + 40.0 * ng_norm
+		var dem := pow((ng - 60.0) / 40.0, 1.6)
+		var gi := clampf(dem - 0.55 * coll, -0.5, 1.0)
+		trim["ng"] = ng
+		trim["gi"] = gi
+		trim["hydP"] = 65.0
+		trim["mgbP"] = 4.0
+		trim["hb"] = 1.0
+	else:
+		var q_s := sim.QMAX / 4500.0
+		var Qn := Qd + (30.0 + 320.0 * r * r) * q_s
+		var frac := Qn / sim.QMAX
+		var base_f := frac / minf(r * 2.5, 1.0)
+		var dr_term := minf(dr * 1.02, 1.0)
+		var thr_pow := (base_f + 0.05 * r) / dr_term
+		var thr := pow((thr_pow - 0.03) / 0.97, 1.0 / 1.5)
+		var gi := clampf(thr - (0.25 + 0.4 * coll), -1.0, 1.0)
+		trim["We"] = Om
+		trim["gi"] = gi
+	return trim
 
 
 func _connect_udp() -> void:
@@ -191,8 +260,8 @@ func spawn_hover_10m(with_perturbation: bool = true) -> void:
 	_marker.position = target_pos
 
 	# Start in clean mid-air hover equilibrium (matching rl/env.py)
-	var coll_trim := 0.5283 if sim.MI8 else 0.5397
-	var li_trim := 0.0533 if sim.MI8 else 0.0365
+	var trim := _compute_hover_trim(target_pos)
+	var coll_trim := float(trim.coll)
 	sim.p = target_pos + (Vector3(0.7, -0.3, -0.6) if with_perturbation else Vector3.ZERO)
 	sim.v = Vector3(0.25, 0.0, -0.2) if with_perturbation else Vector3.ZERO
 	if with_perturbation:
@@ -200,14 +269,27 @@ func spawn_hover_10m(with_perturbation: bool = true) -> void:
 	else:
 		sim.q = Quaternion.IDENTITY
 	sim.w = Vector3.ZERO
-	sim.li = li_trim
-	sim.lam = li_trim
-	sim.S.gi = 0.311 if sim.MI8 else 0.411
+	sim.Om = float(trim.Om)
+	sim.li = float(trim.li)
+	sim.lam = float(trim.li)
+	sim.Qd = float(trim.Qd)
+	sim.Qref = float(trim.Qd)
+	sim.T = float(trim.T)
+	sim.S.gi = float(trim.gi)
+	if sim.IS_TURBINE:
+		var ng := float(trim.ng)
+		for i in sim.N_ENG:
+			sim.S.eng[i].ng = ng
+		sim.S.hydP = float(trim.hydP)
+		sim.S.mgbP = float(trim.mgbP)
+		sim.S.hb = float(trim.hb)
+	else:
+		sim.We = float(trim.We)
 	sim.C.cx = 0.0; sim.C.cy = 0.0; sim.C.tx = 0.0; sim.C.ty = 0.0
-	sim.C.coll = coll_trim; sim.C.ped = 0.0
+	sim.C.coll = coll_trim; sim.C.ped = float(trim.ped)
 	sim.agl = sim.p.y - U.ground_h(sim.p.x, sim.p.z) - sim.PHY.agl0
 
-	_last_act = [0.0, 0.0, 2.0 * coll_trim - 1.0, 0.0]
+	_last_act = [0.0, 0.0, float(trim.coll_norm), float(trim.ped)]
 	_need_reset = true
 	_marker.visible = true
 	if main_ref and main_ref.ui:
@@ -263,6 +345,7 @@ func _send_state() -> void:
 		"seq": _seq,
 		"pilot": PILOTS[pilot_idx],
 		"reset": _need_reset,
+		"air": sim.AIR,
 		"mi8": sim.MI8,
 		"blind": blind_rates,
 		"p": [sim.p.x, sim.p.y, sim.p.z],

@@ -18,6 +18,7 @@ import threading
 import time
 
 from .bridge import PILOT_ORDER, run_bridge
+from .sim import AIRCRAFT_IDS
 
 
 def bind_free_udp_socket(host: str, preferred: int) -> tuple[socket.socket, int]:
@@ -63,7 +64,13 @@ def find_godot(explicit: str | None = None) -> Path:
 def main() -> None:
     p = argparse.ArgumentParser(description="Launch Godot 3D helicopter sim with live AI pilot.")
     p.add_argument("--pilot", choices=list(PILOT_ORDER), default="ppo_real")
-    p.add_argument("--mi8", action="store_true", help="Launch Mil Mi-8 instead of Robinson R44.")
+    p.add_argument(
+        "--air",
+        choices=list(AIRCRAFT_IDS),
+        default="r44",
+        help="Helicopter model to fly (default: r44).",
+    )
+    p.add_argument("--mi8", action="store_true", help="Launch Mil Mi-8 instead of Robinson R44 (alias for --air mi8).")
     p.add_argument("--lev", type=float, default=0.0, help="Initial lev_scale (0.0 = real unstable, 1.0 = Godot assist).")
     p.add_argument("--cam", type=int, default=2, choices=[0, 1, 2], help="Camera: 0=cockpit, 1=chase, 2=orbit.")
     p.add_argument("--wind", type=float, default=0.0, help="Wind speed in m/s.")
@@ -78,17 +85,24 @@ def main() -> None:
     if port != args.port:
         print(f"[Launcher] Port {args.port} busy; bound UDP port {port} instead.", flush=True)
 
+    air = "mi8" if args.mi8 else args.air
+
     # Start UDP AI bridge in a daemon thread and wait until models are loaded
     ready = threading.Event()
     bridge_thread = threading.Thread(
         target=run_bridge,
-        kwargs={"host": "127.0.0.1", "port": port, "quiet": False, "sock": sock, "ready_event": ready},
+        kwargs={
+            "host": "127.0.0.1",
+            "port": port,
+            "quiet": False,
+            "sock": sock,
+            "ready_event": ready,
+            "air": air,
+        },
         daemon=True,
     )
     bridge_thread.start()
     ready.wait(timeout=15.0)
-
-    air = "mi8" if args.mi8 else "r44"
     cmd = [
         str(godot_bin),
         "--path",

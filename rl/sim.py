@@ -1,8 +1,10 @@
 """Python port of the Godot helicopter flight physics engine (`native/scripts/sim.gd`).
 
-Supports both:
-- Robinson R44 (`mi8=False`): CCW rotor, Lycoming O-540 piston engine, belt/sprag clutch, governor.
-- Mil Mi-8 (`mi8=True`): CW rotor, twin TV3-117 free turbines, AI-9V APU, gearbox-driven hydraulics.
+Supports all 10 helicopters from `native/scripts/aircraft_db.gd`:
+- Piston (`r22`, `r44`): CCW rotor, Lycoming piston engine, belt/sprag clutch, governor.
+- Western Single Turbine (`r66`, `bell407`): free-turbine single engine, 100% Nr governor.
+- Western Twin Turbine (`h135`, `ah64`, `ah1`): twin free-turbine engines, 100% Nr governor.
+- Soviet Twin Turbine (`mi8`, `mi24`, `mi35`): twin Klimov TV3-117/VK-2500 turbines, 95% Nr governor.
 
 Coordinate system (identical to Godot / `sim.gd`):
 - Body axes: +X right, +Y up, +Z aft (nose points along -Z).
@@ -295,6 +297,633 @@ class TerrainHeightmap:
 
 
 # ---------------------------------------------------------------------------
+# Authoritative 10-Helicopter Database (`native/scripts/aircraft_db.gd`)
+# ---------------------------------------------------------------------------
+
+AIRCRAFT_IDS: tuple[str, ...] = (
+    "r22",
+    "r44",
+    "r66",
+    "bell407",
+    "h135",
+    "mi8",
+    "mi24",
+    "mi35",
+    "ah64",
+    "ah1",
+)
+
+AIRCRAFT_DB: dict[str, AttrDict] = {
+    "r22": AttrDict(
+        id="r22",
+        name="Robinson R22 Beta II",
+        short="R22",
+        system_type="piston",
+        blades=2,
+        phy=AttrDict(
+            Om0=55.5,
+            R=3.835,
+            SIG=0.031,
+            CD0=0.0095,
+            MASS=610.0,
+            Ix=1150.0,
+            Iy=1100.0,
+            Iz=380.0,
+            IR=220.0,
+            HUB=Vec3(0.0, 1.78, 0.0),
+            TRP=Vec3(-0.20, 0.45, 4.75),
+            TAIL=Vec3(0.0, 0.35, 4.4),
+            TH0=0.012,
+            THR=0.22,
+            ST=(0.6, 0.8),
+            DIR=1.0,
+            TRK=900.0,
+            TRB=0.12,
+            TRG=0.88,
+            TRC=28.0,
+            TRA=0.9,
+            TRP0=1500.0,
+            FD=(4.0, 4.5, 0.9),
+            FIN=1.1,
+            STB=1.0,
+            DMP=(60.0, 120.0, 40.0),
+            SAS=AttrDict(wn=(1.4, 1.7, 0.0), A=(0.18, 0.18, 0.0)),
+            KH=0.0,
+            b1r=0.0,
+            kc=(5e4, 5e3, 2e4, 2e3),
+            y0=0.92,
+            agl0=0.90,
+            vyLim=-3.4,
+            cyc=(0.18, 0.14),
+            pick=2.4,
+            lag=0.06,
+            cpts=(
+                (0.92, -0.90, -1.15, ""),
+                (-0.92, -0.90, -1.15, ""),
+                (0.92, -0.90, 0.95, ""),
+                (-0.92, -0.90, 0.95, ""),
+                (0.0, -0.25, 4.90, "t"),
+            ),
+            HQ=AttrDict(
+                rate=(0.74, 0.98, 0.95),
+                tau=(0.45, 0.38, 0.50),
+                lev=0.36,
+                tilt=0.048,
+                torq=0.26,
+            ),
+            qmax=2350.0,
+            ie=14.0,
+        ),
+    ),
+    "r44": AttrDict(
+        id="r44",
+        name="Robinson R44 Raven II",
+        short="R44",
+        system_type="piston",
+        blades=2,
+        phy=AttrDict(
+            Om0=42.7,
+            R=5.03,
+            SIG=0.032,
+            CD0=0.0095,
+            MASS=1100.0,
+            Ix=2600.0,
+            Iy=2500.0,
+            Iz=750.0,
+            IR=550.0,
+            HUB=Vec3(0.0, 1.97, 0.0),
+            TRP=Vec3(-0.26, 0.55, 6.38),
+            TAIL=Vec3(0.0, 0.45, 6.0),
+            TH0=0.012,
+            THR=0.22,
+            ST=(0.6, 0.8),
+            DIR=1.0,
+            TRK=1500.0,
+            TRB=0.12,
+            TRG=0.88,
+            TRC=45.0,
+            TRA=1.7,
+            TRP0=2500.0,
+            FD=(5.5, 6.0, 1.1),
+            FIN=1.6,
+            STB=1.5,
+            DMP=(100.0, 200.0, 60.0),
+            SAS=AttrDict(wn=(1.3, 1.6, 0.0), A=(0.2, 0.2, 0.0)),
+            KH=0.0,
+            b1r=0.0,
+            kc=(8e4, 8e3, 3e4, 3e3),
+            y0=1.13,
+            agl0=1.12,
+            vyLim=-3.6,
+            cyc=(0.17, 0.13),
+            pick=2.5,
+            lag=0.07,
+            cpts=(
+                (1.1, -1.1, -1.4, ""),
+                (-1.1, -1.1, -1.4, ""),
+                (1.1, -1.1, 1.15, ""),
+                (-1.1, -1.1, 1.15, ""),
+                (0.0, -0.33, 6.62, "t"),
+            ),
+            HQ=AttrDict(
+                rate=(0.62, 0.85, 0.85),
+                tau=(0.55, 0.45, 0.6),
+                lev=0.38,
+                tilt=0.045,
+                torq=0.25,
+            ),
+            qmax=4500.0,
+            ie=20.0,
+        ),
+    ),
+    "r66": AttrDict(
+        id="r66",
+        name="Robinson R66 Turbine",
+        short="R66",
+        system_type="west_single",
+        blades=2,
+        phy=AttrDict(
+            Om0=42.7,
+            R=5.03,
+            SIG=0.034,
+            CD0=0.0095,
+            MASS=1225.0,
+            Ix=3100.0,
+            Iy=2950.0,
+            Iz=890.0,
+            IR=620.0,
+            HUB=Vec3(0.0, 2.25, 0.0),
+            TRP=Vec3(-0.28, 0.62, 6.45),
+            TAIL=Vec3(0.0, 0.48, 6.05),
+            TH0=0.013,
+            THR=0.225,
+            ST=(0.6, 0.8),
+            DIR=1.0,
+            TRK=1750.0,
+            TRB=0.13,
+            TRG=0.87,
+            TRC=52.0,
+            TRA=1.8,
+            TRP0=2800.0,
+            FD=(6.0, 6.6, 1.2),
+            FIN=1.8,
+            STB=1.7,
+            DMP=(120.0, 240.0, 75.0),
+            SAS=AttrDict(wn=(1.3, 1.6, 0.8), A=(0.22, 0.22, 0.12)),
+            KH=0.0,
+            b1r=0.0,
+            kc=(9.5e4, 9.5e3, 3.5e4, 3.5e3),
+            y0=1.18,
+            agl0=1.16,
+            vyLim=-3.7,
+            cyc=(0.16, 0.13),
+            pick=2.6,
+            lag=0.07,
+            cpts=(
+                (1.15, -1.16, -1.45, ""),
+                (-1.15, -1.16, -1.45, ""),
+                (1.15, -1.16, 1.20, ""),
+                (-1.15, -1.16, 1.20, ""),
+                (0.0, -0.34, 6.68, "t"),
+            ),
+            HQ=AttrDict(
+                rate=(0.64, 0.86, 0.88),
+                tau=(0.52, 0.44, 0.58),
+                lev=0.38,
+                tilt=0.044,
+                torq=0.24,
+            ),
+            p_eng=225000.0,
+            n_eng=1,
+        ),
+    ),
+    "bell407": AttrDict(
+        id="bell407",
+        name="Bell 407GXi",
+        short="B407",
+        system_type="west_single",
+        blades=4,
+        phy=AttrDict(
+            Om0=43.25,
+            R=5.335,
+            SIG=0.064,
+            CD0=0.0095,
+            MASS=2250.0,
+            Ix=7800.0,
+            Iy=7400.0,
+            Iz=2200.0,
+            IR=1450.0,
+            HUB=Vec3(0.0, 2.25, 0.0),
+            TRP=Vec3(-0.30, 0.72, 6.75),
+            TAIL=Vec3(0.0, 0.55, 6.3),
+            TH0=0.014,
+            THR=0.23,
+            ST=(0.65, 0.82),
+            DIR=1.0,
+            TRK=3400.0,
+            TRB=0.14,
+            TRG=0.86,
+            TRC=110.0,
+            TRA=2.1,
+            TRP0=6200.0,
+            FD=(9.5, 11.0, 1.5),
+            FIN=3.2,
+            STB=2.8,
+            DMP=(380.0, 620.0, 220.0),
+            SAS=AttrDict(wn=(1.2, 1.5, 0.9), A=(0.22, 0.22, 0.15)),
+            KH=18000.0,
+            b1r=0.015,
+            kc=(2.2e5, 2.0e4, 8.0e4, 8.0e3),
+            y0=1.25,
+            agl0=1.24,
+            vyLim=-3.8,
+            cyc=(0.15, 0.12),
+            pick=2.8,
+            lag=0.075,
+            cpts=(
+                (1.15, -1.24, -1.75, ""),
+                (-1.15, -1.24, -1.75, ""),
+                (1.15, -1.24, 1.45, ""),
+                (-1.15, -1.24, 1.45, ""),
+                (0.0, -0.35, 6.90, "t"),
+            ),
+            HQ=AttrDict(
+                rate=(0.60, 0.82, 0.80),
+                tau=(0.58, 0.48, 0.62),
+                lev=0.36,
+                tilt=0.042,
+                torq=0.22,
+            ),
+            p_eng=620000.0,
+            n_eng=1,
+        ),
+    ),
+    "h135": AttrDict(
+        id="h135",
+        name="Airbus H135",
+        short="H135",
+        system_type="west_twin",
+        blades=4,
+        phy=AttrDict(
+            Om0=41.36,
+            R=5.20,
+            SIG=0.072,
+            CD0=0.0095,
+            MASS=2850.0,
+            Ix=11500.0,
+            Iy=10800.0,
+            Iz=3100.0,
+            IR=2100.0,
+            HUB=Vec3(0.0, 2.28, 0.0),
+            TRP=Vec3(0.0, 0.70, 6.20),
+            TAIL=Vec3(0.0, 0.65, 5.95),
+            TH0=0.015,
+            THR=0.265,
+            ST=(0.65, 0.82),
+            DIR=-1.0,
+            TRK=4600.0,
+            TRB=0.16,
+            TRG=0.84,
+            TRC=150.0,
+            TRA=1.6,
+            TRP0=8500.0,
+            FD=(11.5, 13.5, 1.8),
+            FIN=4.2,
+            STB=3.4,
+            DMP=(520.0, 820.0, 310.0),
+            SAS=AttrDict(wn=(1.2, 1.4, 1.0), A=(0.24, 0.24, 0.18)),
+            KH=32000.0,
+            b1r=0.02,
+            kc=(2.8e5, 2.6e4, 1.0e5, 1.0e4),
+            y0=1.25,
+            agl0=1.24,
+            vyLim=-3.8,
+            cyc=(0.14, 0.12),
+            pick=2.8,
+            lag=0.08,
+            cpts=(
+                (1.15, -1.24, -1.85, ""),
+                (-1.15, -1.24, -1.85, ""),
+                (1.15, -1.24, 1.65, ""),
+                (-1.15, -1.24, 1.65, ""),
+                (0.0, -0.35, 6.45, "t"),
+            ),
+            HQ=AttrDict(
+                rate=(0.58, 0.78, 0.78),
+                tau=(0.55, 0.46, 0.58),
+                lev=0.36,
+                tilt=0.040,
+                torq=0.20,
+            ),
+            p_eng=470000.0,
+            n_eng=2,
+        ),
+    ),
+    "mi8": AttrDict(
+        id="mi8",
+        name="Mil Mi-8MTV",
+        short="Mi-8",
+        system_type="soviet_twin",
+        blades=5,
+        phy=AttrDict(
+            Om0=21.16,
+            R=10.645,
+            SIG=0.078,
+            CD0=0.0095,
+            MASS=10500.0,
+            Ix=85000.0,
+            Iy=80000.0,
+            Iz=24000.0,
+            IR=26000.0,
+            HUB=Vec3(0.0, 2.55, 0.0),
+            TRP=Vec3(-0.42, 2.7, 10.62),
+            TAIL=Vec3(0.0, 0.9, 9.6),
+            TH0=0.017,
+            THR=0.245,
+            ST=(0.7, 0.85),
+            DIR=-1.0,
+            TRK=16000.0,
+            TRB=0.3,
+            TRG=0.7,
+            TRC=600.0,
+            TRA=12.0,
+            TRP0=40000.0,
+            FD=(40.0, 60.0, 4.0),
+            FIN=14.0,
+            STB=12.0,
+            DMP=(3000.0, 5000.0, 1500.0),
+            SAS=AttrDict(wn=(1.0, 1.1, 0.8), A=(0.2, 0.2, 0.15)),
+            KH=150000.0,
+            b1r=0.046,
+            kc=(1.2e6, 1e5, 4e5, 4e4),
+            y0=1.87,
+            agl0=1.9,
+            vyLim=-4.0,
+            cyc=(0.12, 0.10),
+            pick=3.2,
+            lag=0.12,
+            cpts=(
+                (0.0, -1.9, -3.6, "n"),
+                (2.25, -1.9, 0.65, "w"),
+                (-2.25, -1.9, 0.65, "w"),
+                (0.0, -0.95, 10.35, "t"),
+            ),
+            HQ=AttrDict(
+                rate=(0.38, 0.50, 0.42),
+                tau=(1.0, 0.8, 1.1),
+                lev=0.32,
+                tilt=0.035,
+                torq=0.22,
+            ),
+            p_eng=1640000.0,
+            n_eng=2,
+        ),
+    ),
+    "mi24": AttrDict(
+        id="mi24",
+        name="Mil Mi-24V Hind",
+        short="Mi-24",
+        system_type="soviet_twin",
+        blades=5,
+        phy=AttrDict(
+            Om0=25.13,
+            R=8.65,
+            SIG=0.095,
+            CD0=0.0098,
+            MASS=10800.0,
+            Ix=72000.0,
+            Iy=68000.0,
+            Iz=21000.0,
+            IR=18000.0,
+            HUB=Vec3(0.0, 2.38, 0.0),
+            TRP=Vec3(-0.38, 2.45, 9.95),
+            TAIL=Vec3(0.0, 0.9, 9.1),
+            TH0=0.018,
+            THR=0.295,
+            ST=(0.7, 0.85),
+            DIR=-1.0,
+            TRK=16500.0,
+            TRB=0.28,
+            TRG=0.72,
+            TRC=580.0,
+            TRA=11.5,
+            TRP0=42000.0,
+            FD=(26.0, 48.0, 2.8),
+            FIN=15.0,
+            STB=14.0,
+            DMP=(2800.0, 4600.0, 1400.0),
+            SAS=AttrDict(wn=(1.0, 1.2, 0.85), A=(0.22, 0.22, 0.16)),
+            KH=145000.0,
+            b1r=0.04,
+            kc=(1.2e6, 1.1e5, 4.2e5, 4.2e4),
+            y0=1.75,
+            agl0=1.75,
+            vyLim=-4.2,
+            cyc=(0.13, 0.11),
+            pick=3.0,
+            lag=0.10,
+            cpts=(
+                (0.0, -1.75, -4.4, "n"),
+                (1.65, -1.75, 0.45, "w"),
+                (-1.65, -1.75, 0.45, "w"),
+                (0.0, -0.75, 9.8, "t"),
+            ),
+            HQ=AttrDict(
+                rate=(0.46, 0.62, 0.52),
+                tau=(0.85, 0.68, 0.90),
+                lev=0.30,
+                tilt=0.038,
+                torq=0.22,
+            ),
+            p_eng=1650000.0,
+            n_eng=2,
+        ),
+    ),
+    "mi35": AttrDict(
+        id="mi35",
+        name="Mil Mi-35M",
+        short="Mi-35",
+        system_type="soviet_twin",
+        blades=5,
+        phy=AttrDict(
+            Om0=25.13,
+            R=8.65,
+            SIG=0.098,
+            CD0=0.0095,
+            MASS=11100.0,
+            Ix=74000.0,
+            Iy=70000.0,
+            Iz=22000.0,
+            IR=18500.0,
+            HUB=Vec3(0.0, 2.38, 0.0),
+            TRP=Vec3(-0.38, 2.45, 9.95),
+            TAIL=Vec3(0.0, 0.9, 9.1),
+            TH0=0.018,
+            THR=0.295,
+            ST=(0.7, 0.85),
+            DIR=-1.0,
+            TRK=18000.0,
+            TRB=0.28,
+            TRG=0.72,
+            TRC=600.0,
+            TRA=11.5,
+            TRP0=44000.0,
+            FD=(25.0, 46.0, 2.9),
+            FIN=15.0,
+            STB=14.0,
+            DMP=(2900.0, 4800.0, 1450.0),
+            SAS=AttrDict(wn=(1.05, 1.25, 0.9), A=(0.24, 0.24, 0.18)),
+            KH=155000.0,
+            b1r=0.04,
+            kc=(1.25e6, 1.1e5, 4.2e5, 4.2e4),
+            y0=1.75,
+            agl0=1.75,
+            vyLim=-4.3,
+            cyc=(0.13, 0.11),
+            pick=3.0,
+            lag=0.095,
+            cpts=(
+                (0.0, -1.75, -4.4, "n"),
+                (1.65, -1.75, 0.45, "w"),
+                (-1.65, -1.75, 0.45, "w"),
+                (0.0, -0.75, 9.8, "t"),
+            ),
+            HQ=AttrDict(
+                rate=(0.48, 0.65, 0.56),
+                tau=(0.80, 0.65, 0.85),
+                lev=0.30,
+                tilt=0.039,
+                torq=0.21,
+            ),
+            p_eng=1800000.0,
+            n_eng=2,
+        ),
+    ),
+    "ah64": AttrDict(
+        id="ah64",
+        name="Boeing AH-64D Apache",
+        short="AH-64",
+        system_type="west_twin",
+        blades=4,
+        phy=AttrDict(
+            Om0=30.26,
+            R=7.315,
+            SIG=0.092,
+            CD0=0.0095,
+            MASS=8400.0,
+            Ix=44000.0,
+            Iy=42000.0,
+            Iz=14000.0,
+            IR=11000.0,
+            HUB=Vec3(0.0, 2.17, 0.0),
+            TRP=Vec3(-0.34, 1.63, 8.46),
+            TAIL=Vec3(0.0, 0.55, 8.1),
+            TH0=0.016,
+            THR=0.300,
+            ST=(0.68, 0.84),
+            DIR=1.0,
+            TRK=13500.0,
+            TRB=0.24,
+            TRG=0.76,
+            TRC=420.0,
+            TRA=6.2,
+            TRP0=30000.0,
+            FD=(21.0, 36.0, 2.4),
+            FIN=11.5,
+            STB=11.0,
+            DMP=(1800.0, 3000.0, 950.0),
+            SAS=AttrDict(wn=(1.15, 1.35, 1.0), A=(0.25, 0.25, 0.20)),
+            KH=110000.0,
+            b1r=0.032,
+            kc=(9.5e5, 8.5e4, 3.2e5, 3.2e4),
+            y0=1.55,
+            agl0=1.54,
+            vyLim=-4.5,
+            cyc=(0.14, 0.12),
+            pick=2.8,
+            lag=0.085,
+            cpts=(
+                (1.25, -1.54, -1.65, "w"),
+                (-1.25, -1.54, -1.65, "w"),
+                (0.0, -1.50, 8.25, "n"),
+                (0.0, -0.70, 8.80, "t"),
+            ),
+            HQ=AttrDict(
+                rate=(0.56, 0.76, 0.68),
+                tau=(0.65, 0.52, 0.70),
+                lev=0.30,
+                tilt=0.042,
+                torq=0.20,
+            ),
+            p_eng=1410000.0,
+            n_eng=2,
+        ),
+    ),
+    "ah1": AttrDict(
+        id="ah1",
+        name="Bell AH-1W SuperCobra",
+        short="AH-1W",
+        system_type="west_twin",
+        blades=2,
+        phy=AttrDict(
+            Om0=32.57,
+            R=7.315,
+            SIG=0.072,
+            CD0=0.0095,
+            MASS=6100.0,
+            Ix=29000.0,
+            Iy=28000.0,
+            Iz=7200.0,
+            IR=7800.0,
+            HUB=Vec3(0.0, 2.25, 0.0),
+            TRP=Vec3(0.32, 2.15, 8.35),
+            TAIL=Vec3(0.0, 0.85, 7.9),
+            TH0=0.015,
+            THR=0.24,
+            ST=(0.66, 0.82),
+            DIR=1.0,
+            TRK=10500.0,
+            TRB=0.20,
+            TRG=0.80,
+            TRC=310.0,
+            TRA=6.9,
+            TRP0=22000.0,
+            FD=(13.5, 24.0, 1.7),
+            FIN=8.5,
+            STB=7.8,
+            DMP=(1100.0, 2100.0, 620.0),
+            SAS=AttrDict(wn=(1.2, 1.4, 1.0), A=(0.24, 0.24, 0.18)),
+            KH=0.0,
+            b1r=0.0,
+            kc=(6.5e5, 6.0e4, 2.4e5, 2.4e4),
+            y0=1.35,
+            agl0=1.34,
+            vyLim=-4.2,
+            cyc=(0.15, 0.13),
+            pick=2.6,
+            lag=0.078,
+            cpts=(
+                (1.12, -1.34, -2.05, ""),
+                (-1.12, -1.34, -2.05, ""),
+                (1.12, -1.34, 1.75, ""),
+                (-1.12, -1.34, 1.75, ""),
+                (0.0, -0.55, 8.55, "t"),
+            ),
+            HQ=AttrDict(
+                rate=(0.62, 0.86, 0.76),
+                tau=(0.56, 0.45, 0.62),
+                lev=0.30,
+                tilt=0.044,
+                torq=0.22,
+            ),
+            p_eng=1260000.0,
+            n_eng=2,
+        ),
+    ),
+}
+
+
+# ---------------------------------------------------------------------------
 # Main Helicopter Physics Engine (1:1 port of `native/scripts/sim.gd`)
 # ---------------------------------------------------------------------------
 
@@ -304,8 +933,10 @@ class Sim:
 
     Parameters
     ----------
-    mi8:
-        `False` for Robinson R44 (default), `True` for Mil Mi-8.
+    air:
+        Aircraft ID (`r22`, `r44`, `r66`, `bell407`, `h135`, `mi8`, `mi24`,
+        `mi35`, `ah64`, `ah1`) or backwards-compatible bool (`False` -> `r44`,
+        `True` -> `mi8`).
     lev_scale:
         Multiplier on `HQ["lev"]` self-leveling (`1.0` = exact `sim.gd` parity,
         `0.0` = true unstable helicopter hover with no artificial self-leveling).
@@ -314,20 +945,42 @@ class Sim:
         Defaults to `None` (flat ground `h = 0.0`) for maximum RL training throughput.
     on_crash:
         Optional callback `fn(msg: str)` invoked once on the first crash event.
+    mi8:
+        Backwards-compatible keyword alias (`mi8=True` -> `"mi8"`, `mi8=False` -> `"r44"`).
     """
 
     CLA: float = 5.7
     QMAX: float = 4500.0
     IE: float = 20.0
+    P_ENG: float = 1450000.0
+    N_ENG: int = 2
 
     def __init__(
         self,
-        mi8: bool = False,
+        air: str | bool = "r44",
         lev_scale: float = 1.0,
         terrain: Optional[TerrainHeightmap | str | Path] = None,
         on_crash: Optional[Callable[[str], None]] = None,
+        *,
+        mi8: Optional[bool] = None,
     ) -> None:
-        self.MI8: bool = bool(mi8)
+        if mi8 is not None:
+            air_id = "mi8" if mi8 else "r44"
+        elif isinstance(air, bool):
+            air_id = "mi8" if air else "r44"
+        else:
+            air_id = str(air)
+
+        spec = AIRCRAFT_DB.get(air_id, AIRCRAFT_DB["r44"])
+        self.SPEC: AttrDict = spec
+        self.AIR: str = spec["id"]
+        stype: str = spec["system_type"]
+        self.IS_TURBINE: bool = stype != "piston"
+        self.IS_SOVIET: bool = stype == "soviet_twin"
+        self.IS_TWIN: bool = stype in ("soviet_twin", "west_twin")
+        self.MI8: bool = self.IS_TURBINE
+        self.BLADES: int = int(spec.get("blades", 4))
+
         self.lev_scale: float = float(lev_scale)
         self.on_crash = on_crash
 
@@ -338,113 +991,13 @@ class Sim:
         else:
             self.terrain = TerrainHeightmap(terrain)
 
-        if self.MI8:
-            self.PHY = AttrDict(
-                Om0=21.16,
-                R=10.645,
-                SIG=0.078,
-                CD0=0.0095,
-                MASS=10500.0,
-                Ix=85000.0,
-                Iy=80000.0,
-                Iz=24000.0,
-                IR=26000.0,
-                HUB=Vec3(0.0, 2.55, 0.0),
-                TRP=Vec3(-0.42, 2.7, 10.62),
-                TAIL=Vec3(0.0, 0.9, 9.6),
-                TH0=0.017,
-                THR=0.245,
-                ST=(0.7, 0.85),
-                DIR=-1.0,
-                TRK=16000.0,
-                TRB=0.3,
-                TRG=0.7,
-                TRC=600.0,
-                TRA=12.0,
-                TRP0=40000.0,
-                FD=(40.0, 60.0, 4.0),
-                FIN=14.0,
-                STB=12.0,
-                DMP=(3000.0, 5000.0, 1500.0),
-                SAS=AttrDict(wn=(1.0, 1.1, 0.8), A=(0.2, 0.2, 0.15)),
-                KH=150000.0,
-                b1r=0.046,
-                kc=(1.2e6, 1e5, 4e5, 4e4),
-                y0=1.87,
-                agl0=1.9,
-                vyLim=-4.0,
-                cyc=(0.12, 0.10),
-                pick=3.2,
-                lag=0.12,
-                cpts=(
-                    (0.0, -1.9, -3.6, "n"),
-                    (2.25, -1.9, 0.65, "w"),
-                    (-2.25, -1.9, 0.65, "w"),
-                    (0.0, -0.95, 10.35, "t"),
-                ),
-                HQ=AttrDict(
-                    rate=(0.38, 0.50, 0.42),
-                    tau=(1.0, 0.8, 1.1),
-                    lev=0.32,
-                    tilt=0.035,
-                    torq=0.22,
-                ),
-            )
-        else:
-            self.PHY = AttrDict(
-                Om0=42.7,
-                R=5.03,
-                SIG=0.032,
-                CD0=0.0095,
-                MASS=1100.0,
-                Ix=2600.0,
-                Iy=2500.0,
-                Iz=750.0,
-                IR=550.0,
-                HUB=Vec3(0.0, 1.97, 0.0),
-                TRP=Vec3(-0.26, 0.55, 6.38),
-                TAIL=Vec3(0.0, 0.45, 6.0),
-                TH0=0.012,
-                THR=0.22,
-                ST=(0.6, 0.8),
-                DIR=1.0,
-                TRK=1500.0,
-                TRB=0.12,
-                TRG=0.88,
-                TRC=45.0,
-                TRA=1.7,
-                TRP0=2500.0,
-                FD=(5.5, 6.0, 1.1),
-                FIN=1.6,
-                STB=1.5,
-                DMP=(100.0, 200.0, 60.0),
-                SAS=AttrDict(wn=(1.3, 1.6, 0.0), A=(0.2, 0.2, 0.0)),
-                KH=0.0,
-                b1r=0.0,
-                kc=(8e4, 8e3, 3e4, 3e3),
-                y0=1.13,
-                agl0=1.12,
-                vyLim=-3.6,
-                cyc=(0.17, 0.13),
-                pick=2.5,
-                lag=0.07,
-                cpts=(
-                    (1.1, -1.1, -1.4, ""),
-                    (-1.1, -1.1, -1.4, ""),
-                    (1.1, -1.1, 1.15, ""),
-                    (-1.1, -1.1, 1.15, ""),
-                    (0.0, -0.33, 6.62, "t"),
-                ),
-                HQ=AttrDict(
-                    rate=(0.62, 0.85, 0.85),
-                    tau=(0.55, 0.45, 0.6),
-                    lev=0.38,
-                    tilt=0.045,
-                    torq=0.25,
-                ),
-            )
-
+        self.PHY = spec["phy"]
         P = self.PHY
+        self.QMAX = float(P.get("qmax", 4500.0))
+        self.IE = float(P.get("ie", 20.0))
+        self.P_ENG = float(P.get("p_eng", 1450000.0))
+        self.N_ENG = int(P.get("n_eng", 2))
+
         self.Om0: float = P["Om0"]
         self.R: float = P["R"]
         self.SIG: float = P["SIG"]
@@ -460,6 +1013,9 @@ class Sim:
         self.TRP: Vec3 = P["TRP"]
         self.TAIL: Vec3 = P["TAIL"]
         self.HQ: AttrDict = P["HQ"]
+
+        self.payload_mass: float = 0.0
+        self.fail: AttrDict = AttrDict(eng_out=False, tr_out=False, vrs_bias=0.0)
 
         # Contact points: list of AttrDict(r=Vec3, t=str, anc=Optional[tuple[float, float, float]])
         self.CPTS: list[AttrDict] = [
@@ -545,6 +1101,9 @@ class Sim:
         self.Ttr = 0.0
         self.Qref = 0.0
 
+        self.payload_mass = 0.0
+        self.fail.update(eng_out=False, tr_out=False, vrs_bias=0.0)
+
         self.sas.update(
             p=0.0,
             r=0.0,
@@ -566,6 +1125,7 @@ class Sim:
             strobe=False,
             nav=False,
             ldg=False,
+            dome=False,
             clutch=False,
             clutchE=0.0,
             key=0,
@@ -598,6 +1158,7 @@ class Sim:
             hobbs=1234.5,
         )
         if self.MI8:
+            has_wheels = any(cp["t"] == "w" for cp in self.CPTS)
             self.S.update(
                 eng=[
                     AttrDict(
@@ -629,7 +1190,7 @@ class Sim:
                 genR=False,
                 hyd=False,
                 sel=0,
-                pbrake=True,
+                pbrake=has_wheels,
                 beacon=False,
                 fuel=1800.0,
                 hydP=0.0,
@@ -648,30 +1209,70 @@ class Sim:
         """Hot-start on the pad with rotor at flight RPM (exact match to `Sim.quick()`)."""
         self.reset()
         if self.MI8:
+            n_e = self.N_ENG
+            r_tgt = 0.95 if self.IS_SOVIET else 1.00
+            Om_t = r_tgt * self.Om0
+            th0 = float(self.PHY["TH0"])
+            li0 = 0.03
+            ct0 = 0.0
+            sig_cla_2 = 0.5 * self.SIG * self.CLA
+            for _ in range(6):
+                ct0 = sig_cla_2 * (th0 / 3.0 - li0 * 0.5)
+                ct_pos = ct0 if ct0 > 0.0 else 0.0
+                denom = _fabs(li0)
+                if denom < 0.015:
+                    denom = 0.015
+                li0 += (1.15 * ct_pos / (2.0 * denom) - li0) * 0.5
+            R = self.R
+            Qr0 = (
+                (ct0 if ct0 > 0.0 else 0.0) * li0 + self.SIG * self.CD0 / 8.0
+            ) * 1.225 * self.AR * Om_t * Om_t * R * R * R
+            Qb0 = self.IR * 0.023
+            Qd0 = Qr0 + Qb0
+            trk_lim = 2.5 * float(self.PHY["TRK"]) * r_tgt * r_tgt
+            tra = float(self.PHY["TRA"])
+            trp0 = float(self.PHY["TRP0"])
+            trp_z = self.TRP.z
+            for _ in range(3):
+                Ttr0 = clampf(self.DIR * Qd0 / trp_z, -trk_lim, trk_lim)
+                abs_ttr0 = _fabs(Ttr0)
+                Qtr0 = (
+                    abs_ttr0 * _sqrt(abs_ttr0 / (2.0 * 1.225 * tra)) / 0.75
+                    + trp0 * r_tgt * r_tgt * r_tgt
+                ) / Om_t
+                Qd0 = Qr0 + Qtr0 + Qb0
+            P_flat = Qd0 * Om_t
+            dem_idle = clampf(P_flat / (self.P_ENG * float(self.N_ENG)), 0.0, 1.0)
+            ng_idle = clampf(60.0 + 40.0 * (dem_idle ** (1.0 / 1.6)), 66.0, 82.0)
             self.S.update(
                 batt=True,
+                elec=True,
                 genL=True,
-                genR=True,
+                genR=(n_e > 1),
                 hyd=True,
+                hydP=65.0,
                 nav=True,
                 beacon=True,
+                strobe=True,
                 svc=True,
                 pL=True,
                 pR=True,
-                fcock=[True, True],
-                cond=[2, 2],
+                fcock=[True, n_e > 1],
+                cond=[2, 2 if n_e > 1 else 0],
                 rbrake=False,
                 pbrake=False,
                 twist=1.0,
-                gi=0.25,
+                gi=dem_idle,
             )
-            for E in self.S["eng"]:
-                E.update(ng=80.0, running=True, egt=650.0, oil=3.5)
-            self.Om = 0.95 * self.Om0
+            for i in range(n_e):
+                self.S["eng"][i].update(ng=ng_idle, running=True, egt=650.0, oil=3.5)
+            self.Om = Om_t
+            self.We = self.Om
             self.C["ped"] = 0.0
             return
         self.S.update(
             batt=True,
+            elec=True,
             alt=True,
             avion=True,
             gov=True,
@@ -692,6 +1293,9 @@ class Sim:
         self.Om = 1.02 * self.Om0
         self.We = self.Om
         self.C["ped"] = 0.0
+
+    def effective_mass(self) -> float:
+        return self.MASS + self.payload_mass
 
     def crash(self, msg: str) -> None:
         if self.is_crashed:
@@ -891,15 +1495,35 @@ class Sim:
         self.lam = lam
         CT = sig_cla_2 * (th_term - lam * 0.5)
 
-        # Vortex Ring State (VRS)
+        # Vortex Ring State (VRS) & Autorotation
+        if self.MI8:
+            eng = S["eng"]
+            eng_alive = bool(
+                eng[0]["running"] or (self.N_ENG > 1 and eng[1]["running"])
+            )
+        else:
+            eng_alive = bool(S["running"] and S["clutchE"] >= 0.5)
+        fail = self.fail
+        eng_out = bool(fail.get("eng_out", False))
+        tr_out = bool(fail.get("tr_out", False))
+        autorot = (eng_out or (not eng_alive)) and r > 0.35
+
         ct_pos = CT if CT > 1e-4 else 1e-4
         lh = _sqrt(ct_pos * 0.5)
         dsc = -lc / lh
-        if r > 0.5 and mu < 0.08:
+        if r > 0.5 and mu < 0.08 and (not autorot):
             vrs_term = 1.0 - _fabs(dsc - 0.95) / 0.6
             vrs = vrs_term * (1.0 - mu / 0.08) if vrs_term > 0.0 else 0.0
         else:
             vrs = 0.0
+        vrs_bias = float(fail.get("vrs_bias", 0.0))
+        excess_coll = coll - 0.58 if coll > 0.58 else 0.0
+        vrs_trap = vrs_bias > 0.0 and r > 0.5 and mu < 0.065 and vby < -1.0
+        if vrs_trap:
+            mu_fade = 1.0 - min(1.0, mu / 0.065)
+            vrs = clampf(
+                vrs + vrs_bias * mu_fade + excess_coll * 1.4 * mu_fade, 0.0, 1.0
+            )
         self.vrs = vrs
 
         # Ground effect (IGE)
@@ -921,8 +1545,20 @@ class Sim:
                 ge = 1.0 + (ge_raw - 1.0) * fade
 
         ST = PHY["ST"]
+        eff_m = self.effective_mass()
+        vrs_loss = (
+            clampf(0.45 * vrs + excess_coll * 1.15 * vrs, 0.0, 0.72)
+            if vrs_trap
+            else 0.4 * vrs
+        )
+        stall_k = sstep(0.45, 0.72, r) if autorot else sstep(ST[0], ST[1], r)
         rho_ar_om2_r2 = rho * AR * Om * Om * R * R
-        T = CT * (1.0 - 0.4 * vrs) * ge * sstep(ST[0], ST[1], r) * rho_ar_om2_r2
+        T = CT * (1.0 - vrs_loss) * ge * stall_k * rho_ar_om2_r2
+        if vrs_trap and coll > 0.60:
+            mu_fade = 1.0 - min(1.0, mu / 0.065)
+            trap_cap = eff_m * 9.81 * clampf(0.86 - 0.35 * excess_coll, 0.48, 0.86)
+            if trap_cap < T:
+                T = T + (trap_cap - T) * mu_fade
         self.T = T
         Qr = (
             (CT if CT > 0.0 else 0.0) * lam
@@ -930,7 +1566,11 @@ class Sim:
         ) * (rho_ar_om2_r2 * R)
 
         # Tail rotor thrust & power (uses previous step's Qd, matching sim.gd)
-        if Om > 1.0:
+        if tr_out:
+            Ttr = 0.0
+            svz = 0.0
+            Qtr = 0.0
+        elif Om > 1.0:
             trk_r2 = PHY["TRK"] * r * r
             tr_lim = 2.5 * trk_r2
             ttr_raw = (
@@ -962,7 +1602,7 @@ class Sim:
         fz = nz * T - h5 * FD[2] * vbz * _fabs(vbz)
 
         # Rotor control authority
-        lf = clampf(T / (MASS * 9.81), 0.0, 1.2)
+        lf = clampf(T / (eff_m * 9.81), 0.0, 1.2)
         au = (
             sstep(0.45, 0.9, r)
             * (0.25 + 0.75 * (1.0 if lf > 1.0 else lf))
@@ -979,7 +1619,7 @@ class Sim:
         # Commanded angular rates
         wxc = -RT[0] * (scy + svy) - lvx
         wzc = -RT[1] * (scx + svx) - lvz
-        wyc = -RT[2] * (shape(ped) + svz)
+        wyc = 0.0 if tr_out else (-RT[2] * (shape(ped) + svz))
         if self.touch:
             wyc *= 0.5
 
@@ -991,7 +1631,14 @@ class Sim:
         if k_qref > 1.0:
             k_qref = 1.0
         self.Qref += (Qd - self.Qref) * k_qref
-        my = Iy * (wyc - wy) / TA[2] * au - DIR * HQ["torq"] * (Qd - self.Qref)
+        if tr_out:
+            my = -DIR * HQ["torq"] * (Qd * 0.85)
+        else:
+            my = Iy * (wyc - wy) / TA[2] * au - DIR * HQ["torq"] * (Qd - self.Qref)
+        if vrs > 0.0:
+            vrs_arm = vrs * eff_m * (0.07 * R)
+            mx += _sin(py * 2.1) * vrs_arm
+            mz += _cos(py * 1.7) * vrs_arm
 
         # Vertical fin & horizontal stabilizer
         tail = self.TAIL
@@ -1058,7 +1705,7 @@ class Sim:
                     vpbx, _, vpbz = _quat_rot(iqx, iqy, iqz, iqw, vpx, vpy, vpz)
                     fl = K3 * 4.0 if ct_type == "w" else K3 * 0.08
                     fcx_b = clampf(-fl * vpbx, -lim, lim)
-                    fcz_b = clampf(-2000.0 * vpbz, -0.03 * fn, 0.03 * fn)
+                    fcz_b = clampf(-0.5 * K3 * vpbz, -0.03 * fn, 0.03 * fn)
                     fcx, _, fcz = _quat_rot(qx, qy, qz, qw, fcx_b, 0.0, fcz_b)
                     fcy = fn
                 else:
@@ -1097,22 +1744,22 @@ class Sim:
                 c["anc"] = None
         self.touch = touch
 
-        # Dynamic rollover & R44 mast bumping
+        # Dynamic rollover & 2-blade teetering mast bumping
         if touch:
             if _fabs(ez) > 0.55 or ex < -0.5 or ex > 0.6:
                 self.crash("Dynamic rollover — blades struck the ground")
         if (
-            (not self.MI8)
+            self.BLADES == 2
             and agl > 2.0
-            and T < 0.15 * MASS * 9.81
+            and T < 0.15 * eff_m * 9.81
             and r > 0.8
             and _fabs(wz) > 0.7
         ):
             self.crash("Mast bumping (low-G + roll)")
 
         # Semi-implicit Euler integration
-        Fwy -= MASS * 9.81
-        dt_m = dt / MASS
+        Fwy -= eff_m * 9.81
+        dt_m = dt / eff_m
         vx += Fwx * dt_m
         vy += Fwy * dt_m
         vz += Fwz * dt_m
@@ -1146,11 +1793,18 @@ class Sim:
         # Low-RPM warning flag
         if self.MI8:
             eng = S["eng"]
+            low_lim = 0.88 if self.IS_SOVIET else 0.94
             S["low"] = bool(
-                S["elec"] and r < 0.88 and (eng[0]["running"] or eng[1]["running"])
+                S["elec"]
+                and r < low_lim
+                and (eng[0]["running"] or eng[1]["running"] or ((not touch) and r > 0.25))
             )
         else:
-            S["low"] = bool(S["elec"] and r < 0.97 and coll > 0.03)
+            S["low"] = bool(
+                S["elec"]
+                and r < 0.97
+                and (coll > 0.03 or (eng_out and (not touch) and r > 0.25))
+            )
 
     # ------------------------------------------------------------------
     # R44 drive: Lycoming O-540, belt clutch, sprag clutch, governor
@@ -1198,16 +1852,28 @@ class Sim:
                 ice = max(0.0, ice - dt * 0.03)
             S["ice"] = ice
 
+        eng_out = bool(self.fail.get("eng_out", False))
         fuelOK = bool(S["fuelV"] and S["mix"] and S["fuelM"] > 0.0)
+        if eng_out:
+            running = False
         if running and (not fuelOK or mags == 0.0 or re < 0.05 or ice > 0.55):
             running = False
-        if (not running) and fuelOK and mags > 0.0 and re > 0.08 and thr < 0.6:
+        if (
+            (not eng_out)
+            and (not running)
+            and fuelOK
+            and mags > 0.0
+            and re > 0.08
+            and thr < 0.6
+        ):
             running = True
         S["running"] = running
 
-        starter = bool(key == 4 and elec)
+        starter = bool(key == 4 and elec and (not eng_out))
         S["starter"] = starter
-        Qs = max(0.0, 800.0 * (1.0 - re / 0.14)) if starter else 0.0
+        q_s = self.QMAX / 4500.0
+        ir_s = IR / 550.0
+        Qs = max(0.0, 800.0 * q_s * (1.0 - re / 0.14)) if starter else 0.0
 
         if running:
             dr_term = dr * 1.02
@@ -1230,12 +1896,16 @@ class Sim:
             self.QMAX * frac
             + Qs
             - (
-                (30.0 + 320.0 * re * re + (0.0 if running else 220.0))
+                (30.0 + 320.0 * re * re + (0.0 if running else 220.0)) * q_s
                 if We > 0.01
                 else 0.0
             )
         )
-        Ql = Ql0 + ((30.0 + (1200.0 if S["rbrake"] else 0.0)) if Om > 0.01 else 0.0)
+        Ql = Ql0 + (
+            (30.0 * q_s + (1200.0 * ir_s if S["rbrake"] else 0.0))
+            if Om > 0.01
+            else 0.0
+        )
 
         tgt = 1.0 if S["clutch"] else 0.0
         cm = False
@@ -1260,13 +1930,13 @@ class Sim:
                 self.Qd = Ql + IR * aC
         else:
             e2 = clutchE * clutchE
-            q_cap_eng = Qn * 0.9 + (We - 0.35 * Om0) * 60.0
+            q_cap_eng = Qn * 0.9 + (We - 0.35 * Om0) * 60.0 * q_s
             if q_cap_eng < 0.0:
                 q_cap_eng = 0.0
-            q_hi = e2 * 1500.0
+            q_hi = e2 * 1500.0 * q_s
             if q_cap_eng < q_hi:
                 q_hi = q_cap_eng
-            Qd = clampf(e2 * 3000.0 * (We - Om), 0.0, q_hi)
+            Qd = clampf(e2 * 3000.0 * q_s * (We - Om), 0.0, q_hi)
             self.Qd = Qd
             We += (Qn - Qd) / IE * dt
             Om += (Qd - Ql) / IR * dt
@@ -1374,22 +2044,33 @@ class Sim:
             2.2 if A["on"] else ((A["n"] / 100.0 * 1.4) if A["start"] else 0.0)
         )
 
-        # Governor: pitch-gas correlator + integral trim holds rotor at 95%
+        # Governor: pitch-gas correlator + integral trim holds rotor at 95% (Soviet) or 100% (Western turbine)
         cond = S["cond"]
-        if cond[0] == 2 or cond[1] == 2:
-            S["gi"] = clampf(S["gi"] + (0.95 - r) * 1.2 * dt, -0.5, 1.0)
-        dem = clampf(S["gi"] + (0.95 - r) * 8.0 + 0.55 * C["coll"], 0.0, 1.0) * S["twist"]
-        gNg = max(66.0, 60.0 + 40.0 * (dem**0.625))
+        n_eng = self.N_ENG
+        tgt_r = 0.95 if self.IS_SOVIET else 1.00
+        r_err = tgt_r - r
+        pre_dem = S["gi"] + r_err * 8.0 + 0.55 * C["coll"]
+        any_flight = cond[0] == 2 or (n_eng > 1 and cond[1] == 2)
+        if any_flight:
+            if not ((pre_dem <= 0.0 and r_err < 0.0) or (pre_dem >= 1.0 and r_err > 0.0)):
+                S["gi"] = clampf(S["gi"] + r_err * 1.2 * dt, -0.5, 1.0)
+        dem = clampf(S["gi"] + r_err * 8.0 + 0.55 * C["coll"], 0.0, 1.0) * S["twist"]
+        idle_ng = 62.0 if any_flight else 66.0
+        gNg = max(idle_ng, 60.0 + 40.0 * (dem**0.625))
 
         P = 0.0
         fcock = S["fcock"]
         has_boost = bool(S["pL"] or S["pR"] or S["fuel"] > 0.0)
-        for i in range(2):
+        eng_out = bool(self.fail.get("eng_out", False))
+        for i in range(n_eng):
             E = S["eng"][i]
-            fOK = bool(fuelP and fcock[i] and has_boost and cond[i] > 0)
+            fOK = bool((not eng_out) and fuelP and fcock[i] and has_boost and cond[i] > 0)
+            if eng_out:
+                E["running"] = False
+                E["start"] = False
             if E["start"]:
                 E["st"] += dt
-                if A["air"] > 1.2:
+                if A["air"] > 1.2 or (not self.IS_SOVIET):
                     E["ng"] += dt * (
                         (1.5 if E["ng"] < 40.0 else 2.2)
                         if E["running"]
@@ -1412,9 +2093,9 @@ class Sim:
             if not E["running"] and not E["start"]:
                 E["ng"] = max(0.0, E["ng"] - dt * (5.0 if E["ng"] > 20.0 else 2.5))
 
-            if E["running"]:
+            if E["running"] and (not eng_out):
                 ng_norm = (E["ng"] - 60.0) / 40.0
-                ep = 1.45e6 * (ng_norm**1.6) if ng_norm > 0.0 else 0.0
+                ep = self.P_ENG * (ng_norm**1.6) if ng_norm > 0.0 else 0.0
             else:
                 ep = 0.0
             E["p"] = ep
@@ -1439,13 +2120,25 @@ class Sim:
             )
 
         if P > 0.0:
-            nrun = int(E0["running"]) + int(E1["running"])
-            S["fuel"] = max(0.0, S["fuel"] - (nrun * 70.0 + P * 2.5e-4) / 3600.0 * dt)
+            nrun = int(E0["running"]) + (int(E1["running"]) if n_eng > 1 else 0)
+            S["fuel"] = max(0.0, S["fuel"] - (nrun * 40.0 + P * 2.5e-4) / 3600.0 * dt)
 
         om_eff = self.Om if self.Om > 0.25 * self.Om0 else 0.25 * self.Om0
-        Qe = min(P / om_eff, 2.4e5)
-        Qb = (600.0 + (6e4 if S["rbrake"] else 0.0)) if self.Om > 0.01 else 0.0
+        max_q = (self.P_ENG * float(n_eng)) / max(self.Om0 * 0.5, 1.0) * 1.15
+        q_lim = max(max_q, 2.4e5 if self.AIR == "mi8" else max_q)
+        Qe = min(P / om_eff, q_lim)
+        freewheel = (
+            eng_out
+            or ((not E0["running"]) and (n_eng < 2 or (not E1["running"])))
+        ) and (not self.touch)
+        drag_k = 0.005 if freewheel else 0.023
+        Qb = (
+            (self.IR * drag_k + (self.IR * 2.3 if S["rbrake"] else 0.0))
+            if self.Om > 0.01
+            else 0.0
+        )
         self.Om = max(0.0, self.Om + (Qe - Ql - Qb) / self.IR * dt)
+        self.We = self.Om
 
         S["hydP"] = (
             ap(S["hydP"], 65.0 * sstep(0.2, 0.55, r), 2.0, dt)

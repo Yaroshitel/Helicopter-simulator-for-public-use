@@ -2,7 +2,8 @@
 
 Usage (from repository root):
     rl\\.venv\\Scripts\\python.exe -m rl.train
-    rl\\.venv\\Scripts\\python.exe -m rl.train --stage1-steps 400000 --stage2-steps 400000
+    rl\\.venv\\Scripts\\python.exe -m rl.train --air mi8
+    rl\\.venv\\Scripts\\python.exe -m rl.train --air all --stage1-steps 350000 --stage2-steps 400000
     rl\\.venv\\Scripts\\python.exe -m rl.train --stage2-wind 4.0
 """
 
@@ -24,6 +25,7 @@ from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv, VecNorm
 import torch
 
 from .env import HeliHoverEnv
+from .sim import AIRCRAFT_IDS
 
 
 # ==============================================================================
@@ -33,9 +35,9 @@ PPO_CONFIG: dict[str, Any] = {
     # --- Curriculum & Environment ---
     "n_envs": 8,                  # Parallel helicopters flying at once
     "stage1_steps": 350_000,      # Stage 1 practice steps on lev=1.0 (assisted)
-    "stage2_steps": 400_000,      # Stage 2 fine-tune steps on lev=0.0 (real R44)
+    "stage2_steps": 400_000,      # Stage 2 fine-tune steps on lev=0.0 (real unassisted)
     "stage2_wind_max": 0.0,       # Max random horizontal wind (m/s) in Stage 2 (0.0 = calm)
-    "eval_freq": 25_000,          # Run a 10-episode test flight every N env steps
+    "eval_freq": 25_000,          # Run a test flight every N env steps
     "seed": 42,
 
     # --- Neural Network Brain ---
@@ -58,6 +60,24 @@ PPO_CONFIG: dict[str, Any] = {
 RL_DIR = Path(__file__).resolve().parent
 MODELS_DIR = RL_DIR / "models"
 RUNS_DIR = RL_DIR / "runs"
+
+
+def model_prefix(aircraft: str, variant: str) -> Path:
+    """Return organized checkpoint prefix `rl/models/<air>/ppo_<air>_<variant>`."""
+    aid = aircraft.lower()
+    return MODELS_DIR / aid / f"ppo_{aid}_{variant}"
+
+
+def find_model_zip(aircraft: str, variant: str) -> Path:
+    """Locate a saved PPO `.zip` in `rl/models/<air>/` with flat-directory fallback."""
+    aid = aircraft.lower()
+    nested = MODELS_DIR / aid / f"ppo_{aid}_{variant}.zip"
+    if nested.exists():
+        return nested
+    flat = MODELS_DIR / f"ppo_{aid}_{variant}.zip"
+    if flat.exists():
+        return flat
+    return nested
 
 
 class RandomWindWrapper(gym.Wrapper):
@@ -88,10 +108,13 @@ def make_env_fn(
     seed: int,
     rank: int,
     wind_max: float = 0.0,
-    mi8: bool = False,
+    aircraft: str = "r44",
+    mi8: bool | None = None,
 ) -> Callable[[], gym.Env]:
+    air_arg: str | bool = ("mi8" if mi8 else "r44") if mi8 is not None else aircraft
+
     def _init() -> gym.Env:
-        env: gym.Env = HeliHoverEnv(mi8=mi8, lev_scale=lev_scale)
+        env: gym.Env = HeliHoverEnv(aircraft=air_arg, lev_scale=lev_scale)
         if wind_max > 0.0:
             env = RandomWindWrapper(env, wind_max=wind_max)
         env = Monitor(env)
@@ -107,8 +130,12 @@ def build_vec_env(
     seed: int,
     wind_max: float = 0.0,
     use_subproc: bool = True,
+    aircraft: str = "r44",
 ) -> DummyVecEnv | SubprocVecEnv:
-    fns = [make_env_fn(lev_scale, seed, i, wind_max=wind_max) for i in range(n_envs)]
+    fns = [
+        make_env_fn(lev_scale, seed, i, wind_max=wind_max, aircraft=aircraft)
+        for i in range(n_envs)
+    ]
     if use_subproc and n_envs > 1:
         return SubprocVecEnv(fns)
     return DummyVecEnv(fns)
@@ -121,9 +148,10 @@ def evaluate_sb3_model(
     episodes: int = 10,
     base_seed: int = 100,
     wind: tuple[float, float, float] = (0.0, 0.0, 0.0),
+    aircraft: str = "r44",
 ) -> dict[str, float]:
     """Deterministic evaluation on true unnormalized HeliHoverEnv."""
-    env = HeliHoverEnv(lev_scale=lev_scale, wind=wind)
+    env = HeliHoverEnv(aircraft=aircraft, lev_scale=lev_scale, wind=wind)
     survivals, rewards, rmses, peak_tilts, jitters = [], [], [], [], []
     survived_full = 0
 
@@ -178,6 +206,7 @@ class HoverEvalCallback(BaseCallback):
         stage_name: str,
         step_offset: int = 0,
         episodes: int = 8,
+        aircraft: str = "r44",
     ) -> None:
         super().__init__()
         self.vec_norm = vec_norm
@@ -187,6 +216,7 @@ class HoverEvalCallback(BaseCallback):
         self.stage_name = stage_name
         self.step_offset = step_offset
         self.episodes = episodes
+        self.aircraft = aircraft
         self.best_reward = -1e9
         self.history: list[dict[str, Any]] = []
         self._last_eval_step = -eval_freq
@@ -198,6 +228,7 @@ class HoverEvalCallback(BaseCallback):
             self.vec_norm,
             lev_scale=self.lev_scale,
             episodes=self.episodes,
+            aircraft=self.aircraft,
         )
         elapsed = time.perf_counter() - self._t0
         record = {
@@ -251,7 +282,13 @@ class HoverEvalCallback(BaseCallback):
             self._run_eval()
 
 
-def train_curriculum(cfg: dict[str, Any], use_subproc: bool = True, stage_only: int | None = None) -> dict[str, Any]:
+def train_curriculum(
+    cfg: dict[str, Any],
+    use_subproc: bool = True,
+    stage_only: int | None = None,
+    aircraft: str = "r44",
+    save_history: bool = True,
+) -> dict[str, Any]:
     """Run 2-stage PPO curriculum: Stage 1 (lev=1.0) -> Stage 2 (lev=0.0)."""
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
     RUNS_DIR.mkdir(parents=True, exist_ok=True)
@@ -259,15 +296,18 @@ def train_curriculum(cfg: dict[str, Any], use_subproc: bool = True, stage_only: 
     # Keep CPU thread contention low when running multiple parallel env processes
     torch.set_num_threads(2)
 
+    air = aircraft.lower()
+    air_upper = air.upper()
     all_history: list[dict[str, Any]] = []
-    stage1_prefix = MODELS_DIR / "ppo_r44_assist"
-    stage2_prefix = MODELS_DIR / "ppo_r44_real"
+    stage1_prefix = model_prefix(air, "assist")
+    stage2_prefix = model_prefix(air, "real")
+    stage1_prefix.parent.mkdir(parents=True, exist_ok=True)
     tb_log_dir = str(RUNS_DIR / "tb")
 
-    # ---- STAGE 1: Assisted R44 (lev_scale = 1.0) ----
+    # ---- STAGE 1: Assisted (lev_scale = 1.0) ----
     if stage_only in (None, 1):
         print(
-            f"\n=== Stage 1: Training PPO on R44 (lev_scale=1.0) "
+            f"\n=== Stage 1: Training PPO on {air_upper} (lev_scale=1.0) "
             f"for {cfg['stage1_steps']:,} steps ({cfg['n_envs']} envs) ===",
             flush=True,
         )
@@ -277,6 +317,7 @@ def train_curriculum(cfg: dict[str, Any], use_subproc: bool = True, stage_only: 
             seed=cfg["seed"],
             wind_max=0.0,
             use_subproc=use_subproc,
+            aircraft=air,
         )
         env1 = VecNormalize(raw_env1, norm_obs=True, norm_reward=True, clip_obs=10.0)
 
@@ -305,21 +346,22 @@ def train_curriculum(cfg: dict[str, Any], use_subproc: bool = True, stage_only: 
             lev_scale=1.0,
             eval_freq=cfg["eval_freq"],
             save_prefix=stage1_prefix,
-            stage_name="S1 lev=1.0",
+            stage_name=f"{air_upper} S1 lev=1.0",
             step_offset=0,
+            aircraft=air,
         )
         model1.learn(
             total_timesteps=cfg["stage1_steps"],
             callback=cb1,
-            tb_log_name="ppo_r44_stage1_assist",
+            tb_log_name=f"ppo_{air}_stage1_assist",
         )
         all_history.extend(cb1.history)
         env1.close()
 
-    # ---- STAGE 2: Real Unstable R44 (lev_scale = 0.0, curriculum fine-tune) ----
+    # ---- STAGE 2: Real Unstable (lev_scale = 0.0, curriculum fine-tune) ----
     if stage_only in (None, 2):
         print(
-            f"\n=== Stage 2: Fine-tuning PPO on real unstable R44 (lev_scale=0.0, "
+            f"\n=== Stage 2: Fine-tuning PPO on real unstable {air_upper} (lev_scale=0.0, "
             f"wind_max={cfg['stage2_wind_max']} m/s) for {cfg['stage2_steps']:,} steps ===",
             flush=True,
         )
@@ -329,6 +371,7 @@ def train_curriculum(cfg: dict[str, Any], use_subproc: bool = True, stage_only: 
             seed=cfg["seed"] + 1000,
             wind_max=cfg["stage2_wind_max"],
             use_subproc=use_subproc,
+            aircraft=air,
         )
         stage1_vecnorm_path = Path(str(stage1_prefix) + "_vecnorm.pkl")
         if stage1_vecnorm_path.exists():
@@ -345,7 +388,10 @@ def train_curriculum(cfg: dict[str, Any], use_subproc: bool = True, stage_only: 
                 env=env2,
                 device="cpu",
                 tensorboard_log=tb_log_dir,
-                custom_objects={"learning_rate": cfg["learning_rate"] * 0.7},
+                custom_objects={
+                    "learning_rate": cfg["learning_rate"] * 0.7,
+                    "ent_coef": cfg["ent_coef"],
+                },
             )
         else:
             model2 = PPO(
@@ -373,35 +419,47 @@ def train_curriculum(cfg: dict[str, Any], use_subproc: bool = True, stage_only: 
             lev_scale=0.0,
             eval_freq=cfg["eval_freq"],
             save_prefix=stage2_prefix,
-            stage_name="S2 lev=0.0",
+            stage_name=f"{air_upper} S2 lev=0.0",
             step_offset=cfg["stage1_steps"] if stage_only is None else 0,
+            aircraft=air,
         )
         model2.learn(
             total_timesteps=cfg["stage2_steps"],
             callback=cb2,
-            tb_log_name="ppo_r44_stage2_real",
+            tb_log_name=f"ppo_{air}_stage2_real",
         )
         all_history.extend(cb2.history)
         env2.close()
 
-    summary = {"config": cfg, "history": all_history}
-    hist_path = RUNS_DIR / "ppo_r44_history.json"
-    hist_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print(f"\nSaved training history -> {hist_path}")
+    summary = {"aircraft": air, "config": cfg, "history": all_history}
+    if save_history:
+        hist_path = RUNS_DIR / f"ppo_{air}_history.json"
+        hist_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        print(f"\nSaved training history -> {hist_path}")
     return summary
 
 
 def main() -> None:
     p = argparse.ArgumentParser(description="Train 2-stage PPO helicopter hover pilot.")
+    p.add_argument(
+        "--air",
+        choices=[*AIRCRAFT_IDS, "all"],
+        default="r44",
+        help="Helicopter ID to train (or 'all' for all 10 helicopters).",
+    )
+    p.add_argument("--mi8", action="store_true", help="Alias for --air mi8.")
     p.add_argument("--stage1-steps", type=int, default=PPO_CONFIG["stage1_steps"])
     p.add_argument("--stage2-steps", type=int, default=PPO_CONFIG["stage2_steps"])
     p.add_argument("--stage2-wind", type=float, default=PPO_CONFIG["stage2_wind_max"])
     p.add_argument("--eval-freq", type=int, default=PPO_CONFIG["eval_freq"])
     p.add_argument("--n-envs", type=int, default=PPO_CONFIG["n_envs"])
+    p.add_argument("--seed", type=int, default=PPO_CONFIG["seed"])
     p.add_argument("--lr", type=float, default=PPO_CONFIG["learning_rate"])
+    p.add_argument("--ent-coef", type=float, default=PPO_CONFIG["ent_coef"])
     p.add_argument("--gamma", type=float, default=PPO_CONFIG["gamma"])
     p.add_argument("--clip", type=float, default=PPO_CONFIG["clip_range"])
     p.add_argument("--stage-only", type=int, choices=[1, 2], default=None)
+    p.add_argument("--no-history", action="store_true", help="Disable writing rl/runs/ppo_{air}_history.json.")
     p.add_argument("--dummy-vec", action="store_true", help="Use DummyVecEnv instead of SubprocVecEnv.")
     args = p.parse_args()
 
@@ -412,11 +470,22 @@ def main() -> None:
         stage2_wind_max=args.stage2_wind,
         eval_freq=args.eval_freq,
         n_envs=args.n_envs,
+        seed=args.seed,
         learning_rate=args.lr,
+        ent_coef=args.ent_coef,
         gamma=args.gamma,
         clip_range=args.clip,
     )
-    train_curriculum(cfg, use_subproc=not args.dummy_vec, stage_only=args.stage_only)
+    air_choice = "mi8" if args.mi8 else args.air
+    targets = list(AIRCRAFT_IDS) if air_choice == "all" else [air_choice]
+    for aid in targets:
+        train_curriculum(
+            cfg,
+            use_subproc=not args.dummy_vec,
+            stage_only=args.stage_only,
+            aircraft=aid,
+            save_history=not args.no_history,
+        )
 
 
 if __name__ == "__main__":

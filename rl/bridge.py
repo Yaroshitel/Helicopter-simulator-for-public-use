@@ -23,8 +23,10 @@ from typing import Any
 import numpy as np
 
 from .baselines import NaivePilot, PIDPilot, Pilot
+from .env import compute_hover_trim
 from .eval_pilot import PPOPilot
-from .sim import _euler_yxz_raw, _quat_rot, clampf, wrap_a
+from .sim import AIRCRAFT_DB, Sim, _euler_yxz_raw, _quat_rot, clampf, wrap_a
+from .train import find_model_zip
 
 RL_DIR = Path(__file__).resolve().parent
 MODELS_DIR = RL_DIR / "models"
@@ -97,39 +99,73 @@ def build_obs_from_packet(pkt: dict[str, Any]) -> tuple[np.ndarray, float, float
 
 
 class PilotRegistry:
-    """Loads and serves all available pilots (PPO checkpoints + classical baselines)."""
+    """Loads and serves all available pilots (per-aircraft PPO checkpoints + classical baselines)."""
 
-    def __init__(self) -> None:
-        self.pilots: dict[str, Pilot] = {}
-        self.labels: dict[str, str] = {}
+    def __init__(self, air: str = "r44") -> None:
+        self.default_air: str = air if air in AIRCRAFT_DB else "r44"
+        self._by_air: dict[str, dict[str, Pilot]] = {}
+        self._labels_by_air: dict[str, dict[str, str]] = {}
+        self._sims: dict[str, Sim] = {}
 
-        ppo_real = MODELS_DIR / "ppo_r44_real.zip"
+        self.ensure_air(self.default_air)
+        self.pilots: dict[str, Pilot] = self._by_air[self.default_air]
+        self.labels: dict[str, str] = self._labels_by_air[self.default_air]
+
+    def ensure_air(self, air: str) -> str:
+        aid = air if air in AIRCRAFT_DB else "r44"
+        if aid in self._by_air:
+            return aid
+
+        pilots: dict[str, Pilot] = {}
+        labels: dict[str, str] = {}
+
+        ppo_real = find_model_zip(aid, "real")
         if ppo_real.exists():
-            self.pilots["ppo_real"] = PPOPilot(ppo_real, name="PPO (S2 real)")
-            self.labels["ppo_real"] = "PPO (S2 real)"
+            pilots["ppo_real"] = PPOPilot(ppo_real, name="PPO (S2 real)", aircraft=aid)
+            labels["ppo_real"] = "PPO (S2 real)"
 
-        ppo_assist = MODELS_DIR / "ppo_r44_assist.zip"
+        ppo_assist = find_model_zip(aid, "assist")
         if ppo_assist.exists():
-            self.pilots["ppo_assist"] = PPOPilot(ppo_assist, name="PPO (S1 assist)")
-            self.labels["ppo_assist"] = "PPO (S1 assist)"
+            pilots["ppo_assist"] = PPOPilot(ppo_assist, name="PPO (S1 assist)", aircraft=aid)
+            labels["ppo_assist"] = "PPO (S1 assist)"
 
-        ppo_blind = MODELS_DIR / "ppo_r44_blind.zip"
+        ppo_blind = find_model_zip(aid, "blind")
         if ppo_blind.exists():
-            self.pilots["ppo_blind"] = PPOPilot(ppo_blind, name="PPO (Blind-Trained)")
-            self.labels["ppo_blind"] = "PPO (Blind-Trained)"
+            pilots["ppo_blind"] = PPOPilot(ppo_blind, name="PPO (Blind-Trained)", aircraft=aid)
+            labels["ppo_blind"] = "PPO (Blind-Trained)"
 
-        self.pilots["pid"] = PIDPilot()
-        self.labels["pid"] = "PID (Classical)"
+        pilots["pid"] = PIDPilot()
+        labels["pid"] = "PID (Classical)"
 
-        self.pilots["naive"] = NaivePilot()
-        self.labels["naive"] = "Naive (P-only)"
+        pilots["naive"] = NaivePilot()
+        labels["naive"] = "Naive (P-only)"
 
-    def get(self, key: str) -> tuple[str, Pilot]:
-        if key in self.pilots:
-            return key, self.pilots[key]
+        self._by_air[aid] = pilots
+        self._labels_by_air[aid] = labels
+        return aid
+
+    def trim_coll_norm(
+        self, air: str, target_pos: tuple[float, float, float] = (0.0, 10.0, 0.0)
+    ) -> float:
+        aid = self.ensure_air(air)
+        sim = self._sims.get(aid)
+        if sim is None:
+            sim = Sim(aid)
+            self._sims[aid] = sim
+        return float(compute_hover_trim(sim, target_pos)["coll_norm"])
+
+    def get_label(self, key: str, air: str | None = None) -> str:
+        aid = self.ensure_air(air or self.default_air)
+        return self._labels_by_air[aid].get(key, key)
+
+    def get(self, key: str, air: str | None = None) -> tuple[str, Pilot]:
+        aid = self.ensure_air(air or self.default_air)
+        pilots = self._by_air[aid]
+        if key in pilots:
+            return key, pilots[key]
         for fallback in PILOT_ORDER:
-            if fallback in self.pilots:
-                return fallback, self.pilots[fallback]
+            if fallback in pilots:
+                return fallback, pilots[fallback]
         raise RuntimeError("No pilots loaded!")
 
 
@@ -139,8 +175,9 @@ def run_bridge(
     quiet: bool = False,
     sock: socket.socket | None = None,
     ready_event: Any = None,
+    air: str = "r44",
 ) -> None:
-    registry = PilotRegistry()
+    registry = PilotRegistry(air=air)
     if sock is None:
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.bind((host, port))
@@ -152,11 +189,12 @@ def run_bridge(
 
     if not quiet:
         avail = ", ".join(f"{k} ({registry.labels[k]})" for k in PILOT_ORDER if k in registry.pilots)
-        print(f"[AI Bridge] Listening on udp://{host}:{port}", flush=True)
+        print(f"[AI Bridge] Listening on udp://{host}:{port} (default air={registry.default_air})", flush=True)
         print(f"[AI Bridge] Loaded pilots: {avail}", flush=True)
         print("[AI Bridge] Waiting for Godot... (Press Ctrl+C to stop)", flush=True)
 
     last_pilot_key = ""
+    last_air = ""
     last_log_t = 0.0
     pkt_count = 0
 
@@ -172,16 +210,21 @@ def run_bridge(
             except Exception:
                 continue
 
+            pkt_air = str(pkt.get("air", "mi8" if pkt.get("mi8", False) else registry.default_air))
             req_key = str(pkt.get("pilot", "ppo_real"))
-            key, pilot = registry.get(req_key)
+            key, pilot = registry.get(req_key, air=pkt_air)
+            label = registry.get_label(key, air=pkt_air)
 
-            # Reset pilot integrator when switching pilots or starting a hover
-            if pkt.get("reset", False) or key != last_pilot_key:
-                trim_coll = 0.0566 if pkt.get("mi8", False) else 0.0794
+            # Reset pilot integrator when switching pilots/aircraft or starting a hover
+            if pkt.get("reset", False) or key != last_pilot_key or pkt_air != last_air:
+                tgt = pkt.get("target", [0.0, 10.0, 0.0])
+                target_pos = (float(tgt[0]), float(tgt[1]), float(tgt[2]))
+                trim_coll = registry.trim_coll_norm(pkt_air, target_pos)
                 pilot.reset(trim_coll_norm=trim_coll)
-                if not quiet and key != last_pilot_key:
-                    print(f"[AI Bridge] Active pilot -> {registry.labels[key]}", flush=True)
+                if not quiet and (key != last_pilot_key or pkt_air != last_air):
+                    print(f"[AI Bridge] Active pilot ({pkt_air}) -> {label}", flush=True)
                 last_pilot_key = key
+                last_air = pkt_air
 
             obs, pos_err, tilt_deg = build_obs_from_packet(pkt)
             act = np.clip(pilot.act(obs), -1.0, 1.0)
@@ -192,7 +235,7 @@ def run_bridge(
                 "act": [round(cx, 5), round(cy, 5), round(coll_norm, 5), round(ped, 5)],
                 "coll": round(coll, 5),
                 "pilot_key": key,
-                "pilot_label": registry.labels[key],
+                "pilot_label": label,
                 "pos_err": round(pos_err, 3),
                 "tilt_deg": round(tilt_deg, 2),
                 "seq": int(pkt.get("seq", 0)),
@@ -204,7 +247,7 @@ def run_bridge(
             if not quiet and (now - last_log_t) >= 2.0:
                 last_log_t = now
                 print(
-                    f"[AI Bridge] {registry.labels[key]:<15} | err={pos_err:>5.2f}m "
+                    f"[AI Bridge] {label:<15} ({pkt_air}) | err={pos_err:>5.2f}m "
                     f"| tilt={tilt_deg:>4.1f}° | coll={coll:.2f} | pkts={pkt_count}",
                     flush=True,
                 )
@@ -219,9 +262,10 @@ def main() -> None:
     p = argparse.ArgumentParser(description="UDP AI pilot server for Godot 3D simulator.")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=5555)
+    p.add_argument("--air", choices=list(AIRCRAFT_DB.keys()), default="r44")
     p.add_argument("--quiet", action="store_true")
     args = p.parse_args()
-    run_bridge(host=args.host, port=args.port, quiet=args.quiet)
+    run_bridge(host=args.host, port=args.port, quiet=args.quiet, air=args.air)
 
 
 if __name__ == "__main__":

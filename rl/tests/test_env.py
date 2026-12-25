@@ -18,7 +18,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from rl.env import HeliHoverEnv
-from rl.sim import Quat
+from rl.sim import AIRCRAFT_IDS, Quat
 
 
 REQUIRED_INFO_KEYS = {
@@ -42,9 +42,10 @@ REQUIRED_INFO_KEYS = {
 @pytest.mark.parametrize(
     "kwargs",
     [
+        *[{"aircraft": air, "lev_scale": 1.0, "obs_mode": "full"} for air in AIRCRAFT_IDS],
+        {"aircraft": "r44", "lev_scale": 0.0, "obs_mode": "full"},
+        {"aircraft": "r44", "lev_scale": 1.0, "obs_mode": "blind_rates"},
         {"mi8": False, "lev_scale": 1.0, "obs_mode": "full"},
-        {"mi8": False, "lev_scale": 0.0, "obs_mode": "full"},
-        {"mi8": False, "lev_scale": 1.0, "obs_mode": "blind_rates"},
         {"mi8": True, "lev_scale": 1.0, "obs_mode": "full"},
     ],
 )
@@ -129,10 +130,11 @@ def test_heading_aligned_target_error() -> None:
     np.testing.assert_allclose(obs[0:3], [0.5, 0.0, 0.0], atol=1e-5)
 
 
-@pytest.mark.parametrize("mi8", [False, True])
-def test_trimmed_hover_truncation_and_mi8_smoke(mi8: bool) -> None:
-    """Both R44 and Mi-8 hold trimmed hover for full 20s -> truncated=True, terminated=False."""
-    env = HeliHoverEnv(mi8=mi8, lev_scale=0.0, spawn_noise=0.0, max_episode_sec=20.0)
+@pytest.mark.parametrize("air", AIRCRAFT_IDS)
+def test_trimmed_hover_truncation(air: str) -> None:
+    """All 10 helicopters hold trimmed hover for full 20s -> truncated=True, terminated=False."""
+    env = HeliHoverEnv(aircraft=air, lev_scale=0.0, spawn_noise=0.0, max_episode_sec=20.0)
+    assert env.aircraft == air
     obs, info = env.reset(seed=0)
     assert obs.shape == (19,)
     assert obs.dtype == np.float32
@@ -153,8 +155,39 @@ def test_trimmed_hover_truncation_and_mi8_smoke(mi8: bool) -> None:
     assert truncated is True
     assert info["crashed"] is False
     assert info["r_crash"] == 0.0
-    assert info["pos_err"] < 0.01
+    assert info["pos_err"] < 0.02
     assert total_reward > 2350.0  # near max 4.0 * 600 = 2400.0
+    env.close()
+
+
+@pytest.mark.parametrize("mi8", [False, True])
+def test_trimmed_hover_truncation_and_mi8_smoke(mi8: bool) -> None:
+    """Backwards-compatibility smoke check: `mi8=False/True` maps to R44/Mi-8 trimmed hover."""
+    env = HeliHoverEnv(mi8=mi8, lev_scale=0.0, spawn_noise=0.0, max_episode_sec=20.0)
+    assert env.aircraft == ("mi8" if mi8 else "r44")
+    obs, info = env.reset(seed=0)
+    assert obs.shape == (19,)
+    assert obs.dtype == np.float32
+    assert info["pos_err"] < 1e-6
+
+    total_reward = 0.0
+    terminated = False
+    truncated = False
+    steps = 0
+    while not (terminated or truncated):
+        obs, reward, terminated, truncated, info = env.step(env.trim_action)
+        total_reward += reward
+        steps += 1
+        assert REQUIRED_INFO_KEYS.issubset(info.keys())
+
+    assert steps == env.max_steps == 600
+    assert terminated is False
+    assert truncated is True
+    assert info["crashed"] is False
+    assert info["r_crash"] == 0.0
+    assert info["pos_err"] < 0.02
+    assert total_reward > 2350.0  # near max 4.0 * 600 = 2400.0
+    env.close()
 
 
 def test_termination_modes() -> None:

@@ -1,4 +1,4 @@
-"""Gymnasium hover environment wrapping the R44 / Mi-8 flight physics mirror (`rl/sim.py`).
+"""Gymnasium hover environment wrapping the 10-helicopter flight physics mirror (`rl/sim.py`).
 
 Control interface (30 Hz default = 8 physics substeps at 240 Hz):
 - Action: `Box([-1, 1]^4, float32)` -> `[cx, cy, coll_norm, ped]`
@@ -53,10 +53,9 @@ def compute_hover_trim(
     airborne without an initial plunge or yaw kick.
     """
     P = sim.PHY
-    mi8 = sim.MI8
     tx, ty, tz = float(target_pos[0]), float(target_pos[1]), float(target_pos[2])
 
-    r = 0.95 if mi8 else 1.02
+    r = 0.95 if sim.IS_SOVIET else (1.00 if sim.IS_TURBINE else 1.02)
     Om = r * sim.Om0
     R = sim.R
     AR = sim.AR
@@ -74,7 +73,7 @@ def compute_hover_trim(
 
     ST = P["ST"]
     rho_ar_om2_r2 = rho * AR * Om * Om * R * R
-    mg = sim.MASS * 9.81
+    mg = sim.effective_mass() * 9.81
     CT = mg / (ge * sstep(ST[0], ST[1], r) * rho_ar_om2_r2)
     li = _sqrt(1.15 * CT * 0.5)
     th = 3.0 * (2.0 * CT / (sim.SIG * sim.CLA) + 0.5 * li)
@@ -82,7 +81,8 @@ def compute_hover_trim(
     Qr = (CT * li + sim.SIG * sim.CD0 * 0.125) * (rho_ar_om2_r2 * R)
 
     # Fixed-point solve for coupled tail rotor torque Qtr(Qd)
-    Qd = Qr
+    qb = sim.IR * 0.023 if sim.IS_TURBINE else 30.0 * (sim.QMAX / 4500.0)
+    Qd = Qr + qb
     for _ in range(10):
         Ttr = sim.DIR * Qd / sim.TRP.z
         abs_ttr = abs(Ttr)
@@ -90,7 +90,7 @@ def compute_hover_trim(
             abs_ttr * _sqrt(abs_ttr / (2.0 * rho * P["TRA"])) / 0.75
             + P["TRP0"] * r * r * r
         ) / Om
-        Qd = Qr + Qtr + (600.0 if mi8 else 30.0)
+        Qd = Qr + Qtr + qb
 
     trim: dict[str, float] = {
         "coll": coll,
@@ -103,16 +103,17 @@ def compute_hover_trim(
         "T": mg,
     }
 
-    if mi8:
+    if sim.IS_TURBINE:
         P_req = Qd * Om
-        ep_each = P_req * 0.5
-        ng_norm = (ep_each / 1.45e6) ** (1.0 / 1.6)
+        ep_each = P_req / float(sim.N_ENG)
+        ng_norm = (ep_each / sim.P_ENG) ** (1.0 / 1.6)
         ng = 60.0 + 40.0 * ng_norm
         dem = ((ng - 60.0) / 40.0) ** 1.6
         gi = clampf(dem - 0.55 * coll, -0.5, 1.0)
         trim.update(ng=ng, gi=gi, hydP=65.0, mgbP=4.0, hb=1.0)
     else:
-        Qn = Qd + (30.0 + 320.0 * r * r)
+        q_s = sim.QMAX / 4500.0
+        Qn = Qd + (30.0 + 320.0 * r * r) * q_s
         frac = Qn / sim.QMAX
         base_f = frac / min(r * 2.5, 1.0)
         dr_term = min(dr * 1.02, 1.0)
@@ -125,7 +126,7 @@ def compute_hover_trim(
 
 
 class HeliHoverEnv(gym.Env):
-    """Mid-air helicopter hover environment for R44 (`mi8=False`) and Mi-8 (`mi8=True`)."""
+    """Mid-air helicopter hover environment supporting all 10 helicopters."""
 
     metadata = {"render_modes": []}
 
@@ -164,7 +165,7 @@ class HeliHoverEnv(gym.Env):
 
     def __init__(
         self,
-        mi8: bool = False,
+        aircraft: str | bool = "r44",
         lev_scale: float = 1.0,
         substeps: int = 8,
         max_episode_sec: float = 20.0,
@@ -173,6 +174,8 @@ class HeliHoverEnv(gym.Env):
         spawn_noise: float = 1.0,
         obs_mode: str = "full",
         terrain: Optional[TerrainHeightmap | str | Path] = None,
+        *,
+        mi8: Optional[bool] = None,
     ) -> None:
         super().__init__()
 
@@ -187,7 +190,6 @@ class HeliHoverEnv(gym.Env):
         if spawn_noise < 0.0:
             raise ValueError(f"spawn_noise must be >= 0, got {spawn_noise}")
 
-        self.mi8: bool = bool(mi8)
         self.lev_scale: float = float(lev_scale)
         self.substeps: int = int(substeps)
         self.step_dt: float = self.substeps * self.DT_PHYS
@@ -208,7 +210,10 @@ class HeliHoverEnv(gym.Env):
         self.spawn_noise: float = float(spawn_noise)
         self.obs_mode: str = obs_mode
 
-        self.sim = Sim(mi8=self.mi8, lev_scale=self.lev_scale, terrain=terrain)
+        air_arg = ("mi8" if mi8 else "r44") if mi8 is not None else aircraft
+        self.sim = Sim(air_arg, lev_scale=self.lev_scale, terrain=terrain)
+        self.aircraft: str = self.sim.AIR
+        self.mi8: bool = self.sim.MI8
         self.trim: dict[str, float] = compute_hover_trim(self.sim, self.target_pos)
         self.trim_action: np.ndarray = np.array(
             [0.0, 0.0, self.trim["coll_norm"], self.trim["ped"]], dtype=np.float32
@@ -245,10 +250,10 @@ class HeliHoverEnv(gym.Env):
         sim.T = trim["T"]
         sim.S["gi"] = trim["gi"]
 
-        if sim.MI8:
+        if sim.IS_TURBINE:
             ng = trim["ng"]
-            for E in sim.S["eng"]:
-                E["ng"] = ng
+            for i in range(sim.N_ENG):
+                sim.S["eng"][i]["ng"] = ng
             sim.S["hydP"] = trim["hydP"]
             sim.S["mgbP"] = trim["mgbP"]
             sim.S["hb"] = trim["hb"]

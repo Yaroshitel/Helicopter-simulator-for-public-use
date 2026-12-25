@@ -14,7 +14,17 @@ REPO_ROOT = RL_DIR.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from rl.sim import Quat, Sim, TerrainHeightmap, Vec3, euler_yxz, shape, sstep, wrap_a
+from rl.sim import (
+    AIRCRAFT_IDS,
+    Quat,
+    Sim,
+    TerrainHeightmap,
+    Vec3,
+    euler_yxz,
+    shape,
+    sstep,
+    wrap_a,
+)
 
 DT = 1.0 / 240.0
 HEIGHT_BIN = REPO_ROOT / "native" / "baked" / "height.bin"
@@ -288,6 +298,96 @@ def test_crash_r44_mast_bumping_only_on_r44():
     assert mi8.is_crashed is False
 
 
+@pytest.mark.parametrize("air", AIRCRAFT_IDS)
+def test_mast_bumping_only_on_2blade_teetering(air: str):
+    """Low-G mast bumping triggers on 2-blade teetering rotors (r22/r44/r66/ah1),
+    and does not trigger on 4/5-blade articulated/rigid rotors (bell407/h135/mi8/mi24/mi35/ah64).
+    """
+    s = Sim(air)
+    s.quick()
+    s.p.set(0.0, 20.0, 0.0)
+    s.v.set(0.0, 0.0, 0.0)
+    s.w.set(0.0, 0.0, 1.0)
+    s.C.coll = 0.0
+    s.step(DT)
+    if air in ("r22", "r44", "r66", "ah1"):
+        assert s.BLADES == 2
+        assert s.is_crashed is True
+        assert "Mast bumping" in s.crash_msg
+    else:
+        assert s.BLADES >= 4
+        assert s.is_crashed is False
+
+
+def test_piston_q_s_and_ir_s_scaling():
+    """Verify R1 piston q_s=QMAX/4500 and ir_s=IR/550 scaling on R22 vs R44."""
+    r22 = Sim("r22")
+    r44 = Sim("r44")
+    assert r22.QMAX == pytest.approx(2350.0)
+    assert r44.QMAX == pytest.approx(4500.0)
+
+    # 1. Starter torque scales with q_s = QMAX / 4500
+    for s in (r22, r44):
+        s.S.batt = True
+        s.S.key = 4
+        s.S.clutch = False
+        s.S.rbrake = False
+        s.step(DT)
+    # At We=0, starter Qs = 800 * q_s, friction=0 (since We==0 at start of step), Qd=0
+    assert r22.We == pytest.approx(800.0 * (2350.0 / 4500.0) / r22.IE * DT, rel=1e-6)
+    assert r44.We == pytest.approx(800.0 * 1.0 / r44.IE * DT, rel=1e-6)
+
+    # 2. Rotor brake deceleration scales with q_s and ir_s = IR / 550
+    r22_b = Sim("r22")
+    r44_b = Sim("r44")
+    for s in (r22_b, r44_b):
+        s.Om = 0.5 * s.Om0
+        s.We = 0.0
+        s.S.rbrake = True
+        s.S.clutch = False
+        om_before = s.Om
+        s.step(DT)
+        q_s = s.QMAX / 4500.0
+        ir_s = s.IR / 550.0
+        # At coll=0, Om=0.5*Om0 on pad: Ql = Qr + Qtr + 30*q_s + 1200*ir_s
+        # Compare against brake off to isolate exact brake term 1200 * ir_s / IR * DT
+        s_nb = Sim(s.AIR)
+        s_nb.Om = 0.5 * s_nb.Om0
+        s_nb.We = 0.0
+        s_nb.S.rbrake = False
+        s_nb.S.clutch = False
+        s_nb.step(DT)
+        d_om = s_nb.Om - s.Om
+        assert d_om == pytest.approx(1200.0 * ir_s / s.IR * DT, rel=1e-6)
+        assert om_before > s.Om
+
+
+@pytest.mark.parametrize("air", AIRCRAFT_IDS)
+def test_low_rpm_warning_thresholds(air: str):
+    """Verify R1 S.low RPM warning thresholds: 0.88 Soviet vs 0.94 Western turbine vs 0.97 piston."""
+    s = Sim(air)
+    s.quick()
+    s.C.coll = 0.2
+    if s.IS_SOVIET:
+        lim = 0.88
+    elif s.IS_TURBINE:
+        lim = 0.94
+    else:
+        lim = 0.97
+
+    # Just above threshold -> S.low stays False
+    s.Om = (lim + 0.015) * s.Om0
+    s.We = s.Om
+    s.step(DT)
+    assert s.S.low is False, f"{air}: expected S.low=False above {lim}"
+
+    # Below threshold -> S.low triggers True
+    s.Om = (lim - 0.025) * s.Om0
+    s.We = s.Om
+    s.step(DT)
+    assert s.S.low is True, f"{air}: expected S.low=True below {lim}"
+
+
 def test_vrs_and_low_rpm_warnings():
     s = Sim(mi8=False)
     s.quick()
@@ -359,7 +459,7 @@ def test_wind_and_sas():
     s_sas.C.coll = 0.45
     s_sas.S.sas = True
     run_sim(s_sas, 1.0)  # allow SAS sc/sp timers to lock attitude reference
-    assert s_sas.sas.sc <= 0.0
+    assert s_sas.sas.sc <= 1e-12
     s_sas.w.set(0.3, 0.0, 0.0)
     run_sim(s_sas, 0.5)
     assert abs(s_sas.sas.d) > 0.01
@@ -403,16 +503,178 @@ def test_heightmap_loading_and_interpolation():
 
 
 # ---------------------------------------------------------------------------
-# 6. Numeric Trajectory Parity Against Godot 4.4.1 (`native/scripts/sim.gd`)
+# 6. 10-Helicopter Fleet Stability, Liftoff, and Godot 4.4.1 Numeric Parity
 # ---------------------------------------------------------------------------
+
+GODOT_SNAPSHOTS: dict[str, dict[str, object]] = {
+    "r22": {
+        "p": (2.25645565986633, 32.0057220458984, -1.48300731182098),
+        "v": (1.24712097644806, 3.98348069190979, -0.513708114624023),
+        "q": (0.0127113545313478, 0.0333935543894768, -0.00159402133431286, 0.999360144138336),
+        "w": (0.0318200178444386, 0.0612857565283775, 0.0400674529373646),
+        "Om": 56.3448397504347,
+        "T": 5901.5586512184,
+    },
+    "r44": {
+        "p": (1.90544319152832, 28.9137935638428, -1.13256299495697),
+        "v": (1.05247390270233, 3.66965818405151, -0.370140671730042),
+        "q": (0.00958653911948204, -0.0240322966128588, -0.000875323254149407, 0.999664843082428),
+        "w": (0.0273388493806124, 0.0462834537029266, 0.0350069180130959),
+        "Om": 43.6454700573979,
+        "T": 10919.0071101926,
+    },
+    "r66": {
+        "p": (1.92583096027374, 20.0131759643555, -1.18835806846619),
+        "v": (1.06289541721344, 2.39113068580627, -0.401722460985184),
+        "q": (0.0103458184748888, -0.00606592977419496, -0.00119552528485656, 0.999927401542664),
+        "w": (0.0279721487313509, 0.0436174087226391, 0.0354616716504097),
+        "Om": 42.1925794513896,
+        "T": 11658.3997576832,
+    },
+    "bell407": {
+        "p": (1.84260869026184, 37.8078193664551, -1.03142499923706),
+        "v": (1.02582490444183, 5.36895036697388, -0.343688428401947),
+        "q": (0.00899888481944799, -0.0325407348573208, -0.00176971906330436, 0.999428391456604),
+        "w": (0.0266187898814678, 0.0392304882407188, 0.0336993969976902),
+        "Om": 42.6479786856522,
+        "T": 21636.742409541,
+    },
+    "h135": {
+        "p": (1.53738296031952, 20.4386596679688, -1.26688826084137),
+        "v": (0.862777829170227, 2.12717294692993, -0.508281707763672),
+        "q": (0.00693210633471608, -0.0157007966190577, -0.00091403181431815, 0.999852299690247),
+        "w": (0.0265663675963879, -0.0230505671352148, 0.0316031090915203),
+        "Om": 41.1936756147605,
+        "T": 26937.2937813427,
+    },
+    "mi8": {
+        "p": (0.690843880176544, 38.1370048522949, -1.76004934310913),
+        "v": (0.473614782094955, 4.09751749038696, -0.698504090309143),
+        "q": (0.00116969970986247, 0.222077205777168, -0.00394676718860865, 0.975020408630371),
+        "w": (0.0172453429549932, -0.0135419825091958, 0.0193908084183931),
+        "Om": 19.9567521054169,
+        "T": 100496.276425316,
+    },
+    "mi24": {
+        "p": (0.81553703546524, 17.2488059997559, -1.55886602401733),
+        "v": (0.5493483543396, 0.524248003959656, -0.664503335952759),
+        "q": (0.00223127449862659, 0.149525493383408, -0.00424714712426066, 0.988746225833893),
+        "w": (0.0212969612330198, -0.0147288050502539, 0.0245526470243931),
+        "Om": 23.6867978406881,
+        "T": 100322.22731028,
+    },
+    "mi35": {
+        "p": (0.888391852378845, 17.3994617462158, -1.53630042076111),
+        "v": (0.588418185710907, 0.456427991390228, -0.646652817726135),
+        "q": (0.00277941767126322, 0.120692059397697, -0.00413012970238924, 0.992677509784698),
+        "w": (0.0223497785627842, -0.0153187410905957, 0.0259151328355074),
+        "Om": 23.737373039094,
+        "T": 102906.902072683,
+    },
+    "ah64": {
+        "p": (1.58354556560516, 20.5447616577148, 0.261444389820099),
+        "v": (0.923895955085754, 1.56610810756683, -0.073223777115345),
+        "q": (0.00753971422091126, -0.0768936052918434, -0.00325561780482531, 0.997005581855774),
+        "w": (0.0254289340227842, 0.0314151793718338, 0.0313876606523991),
+        "Om": 29.9003069793913,
+        "T": 78224.1516936482,
+    },
+    "ah1": {
+        "p": (1.75454926490784, 29.9825801849365, -0.987957537174225),
+        "v": (1.01009523868561, 2.8500988483429, -0.344454526901245),
+        "q": (0.00875460915267468, -0.0340182483196259, -0.00316510838456452, 0.999377965927124),
+        "w": (0.0281638149172068, 0.0333747193217278, 0.0354834869503975),
+        "Om": 32.5590811596351,
+        "T": 57023.3093774741,
+    },
+}
+
+
+@pytest.mark.parametrize("air", AIRCRAFT_IDS)
+def test_quick_start_idle_stability(air: str):
+    """Quick-start settles cleanly at 95%/100%/102% target RPM without +5% overspeed spike or crash."""
+    s = Sim(air)
+    s.quick()
+    r_tgt = 0.95 if s.IS_SOVIET else (1.00 if s.IS_TURBINE else 1.02)
+
+    max_r = 0.0
+    min_r = 2.0
+    for _ in range(int(10.0 * 240)):
+        s.step(DT)
+        r = s.Om / s.Om0
+        if r > max_r:
+            max_r = r
+        if r < min_r:
+            min_r = r
+
+    assert not s.is_crashed, f"{air} crashed on idle pad: {s.crash_msg}"
+    assert s.touch is True
+    assert max_r < r_tgt + 0.015, f"{air} idle overspeed spike: max_r={max_r:.4f} vs tgt={r_tgt}"
+    assert min_r > r_tgt - 0.025, f"{air} idle droop: min_r={min_r:.4f} vs tgt={r_tgt}"
+    assert s.Om / s.Om0 == pytest.approx(r_tgt, abs=0.005)
+    assert all(math.isfinite(val) for val in (*s.p, *s.v, *s.q, *s.w, s.Om, s.T))
+
+
+@pytest.mark.parametrize("air", AIRCRAFT_IDS)
+def test_collective_liftoff(air: str):
+    """All 10 helicopters lift off cleanly (agl >= 0.3) with finite state and no crashes."""
+    s = Sim(air)
+    s.quick()
+    run_sim(s, 1.0)
+
+    def lift(_t: float) -> None:
+        s.C.coll = min(0.68, max(0.0, s.C.coll + 0.25 / 240.0))
+        s.C.ped = -0.22 * s.DIR
+
+    run_sim(s, 6.0, lift)
+    assert not s.is_crashed, f"{air} crashed during liftoff: {s.crash_msg}"
+    assert s.agl >= 0.3, f"{air} did not lift off (agl={s.agl:.3f})"
+    assert all(math.isfinite(val) for val in (*s.p, *s.v, *s.q, *s.w, s.Om, s.T))
+    r_tgt = 0.95 if s.IS_SOVIET else (1.00 if s.IS_TURBINE else 1.02)
+    assert r_tgt - 0.06 < s.Om / s.Om0 < r_tgt + 0.04
 
 
 @pytest.mark.skipif(not HEIGHT_BIN.exists(), reason="native/baked/height.bin not found")
-def test_numeric_parity_against_godot_snapshots():
-    """Compares 3D maneuver trajectories (wind + SAS + cyclic + collective) against
-    golden snapshots captured directly from Godot v4.4.1 running `native/scripts/sim.gd`.
-    Residual ~1e-6 to 2e-5 reflects Godot float32 Vector3/Quaternion vs Python float64.
+@pytest.mark.parametrize("air", AIRCRAFT_IDS)
+def test_numeric_parity_against_godot_snapshots(air: str):
+    """Compares 3D maneuver trajectories (idle + liftoff + wind + SAS + cyclic/pedal/collective)
+    across all 10 helicopters against golden snapshots captured from Godot v4.4.1 (`sim.gd`).
     """
+    hm = TerrainHeightmap(HEIGHT_BIN)
+    s = Sim(air, terrain=hm)
+    s.quick()
+    run_sim(s, 2.0)
+
+    dir_sign = s.DIR
+
+    def lift(_t: float) -> None:
+        s.C.coll = min(0.68, max(0.0, s.C.coll + 0.25 / 240.0))
+        s.C.ped = -0.22 * dir_sign
+
+    run_sim(s, 6.0, lift)
+    s.wind.set(4.2, 0.0, -2.8)
+    s.S.sas = True
+
+    def man(t: float) -> None:
+        s.C.coll = 0.60
+        s.C.cx = 0.22 * math.sin(t * 1.3)
+        s.C.cy = 0.26 * math.cos(t * 0.9)
+        s.C.ped = -0.20 * dir_sign + 0.08 * math.sin(t)
+
+    run_sim(s, 4.0, man)
+
+    snap = GODOT_SNAPSHOTS[air]
+    assert s.p.as_tuple() == pytest.approx(snap["p"], rel=1e-4, abs=1e-4)
+    assert s.v.as_tuple() == pytest.approx(snap["v"], rel=1e-4, abs=1e-4)
+    assert tuple(s.q) == pytest.approx(snap["q"], abs=1e-4)
+    assert s.w.as_tuple() == pytest.approx(snap["w"], abs=1e-4)
+    assert s.Om == pytest.approx(snap["Om"], rel=1e-5)
+    assert s.T == pytest.approx(snap["T"], rel=1e-5)
+
+
+@pytest.mark.skipif(not HEIGHT_BIN.exists(), reason="native/baked/height.bin not found")
+def test_legacy_r44_mi8_godot_snapshots():
+    """Preserves original R44 & post-R1 Mi-8 3D maneuver parity checks."""
     hm = TerrainHeightmap(HEIGHT_BIN)
 
     # R44 quick + lift + 3D maneuver with wind & SAS
@@ -438,21 +700,22 @@ def test_numeric_parity_against_godot_snapshots():
     run_sim(r, 4.0, r_man)
 
     assert r.p.as_tuple() == pytest.approx(
-        (2.0830948353, 9.8412904739, -1.5041915178), rel=1e-4, abs=1e-4
+        (2.08308362960815, 9.84129047393799, -1.50419735908508), rel=1e-4, abs=1e-4
     )
     assert r.v.as_tuple() == pytest.approx(
-        (1.1772686243, -0.4969808459, -0.5398677588), rel=1e-4, abs=1e-4
+        (1.17726826667786, -0.496980726718903, -0.539867699146271), rel=1e-4, abs=1e-4
     )
     assert tuple(r.q) == pytest.approx(
-        (0.0118187778, 0.0441128127, -0.0022980480, 0.9989540577), abs=1e-4
+        (0.011818777769804, 0.0441128425300121, -0.00229804799892008, 0.998954057693481),
+        abs=1e-4,
     )
     assert r.w.as_tuple() == pytest.approx(
-        (0.0330113247, 0.0540763140, 0.0413052253), abs=1e-4
+        (0.0330113247036934, 0.0540763139724731, 0.0413052253425121), abs=1e-4
     )
-    assert r.Om == pytest.approx(43.4012976565, rel=1e-5)
-    assert r.T == pytest.approx(10380.0663761988, rel=1e-5)
+    assert r.Om == pytest.approx(43.4012976579185, rel=1e-5)
+    assert r.T == pytest.approx(10380.0664550397, rel=1e-5)
 
-    # Mi-8 quick + lift + 3D maneuver with wind & SAS
+    # Mi-8 quick + lift + 3D maneuver with wind & SAS (post-R1 snapshot)
     m = Sim(mi8=True, terrain=hm)
     m.quick()
     run_sim(m, 1.0)
@@ -474,14 +737,18 @@ def test_numeric_parity_against_godot_snapshots():
     run_sim(m, 4.0, m_man)
 
     assert m.p.as_tuple() == pytest.approx(
-        (-1.5503610373, 20.8504905701, -0.3704153299), rel=1e-4, abs=1e-4
+        (-1.51034092903137, 22.4250087738037, -0.388163387775421), rel=1e-4, abs=1e-4
     )
     assert m.v.as_tuple() == pytest.approx(
-        (-0.8723082542, 0.8772790432, -0.0502371155), rel=1e-4, abs=1e-4
+        (-0.86505913734436, 0.861504733562469, -0.067232146859169), rel=1e-4, abs=1e-4
     )
     assert tuple(m.q) == pytest.approx(
-        (0.0016146395, 0.1869094968, 0.0087697757, 0.9823367596), abs=1e-4
+        (0.00147658726200461, 0.172016814351082, 0.00881883315742016, 0.985053479671478),
+        abs=1e-4,
     )
-    assert m.Om == pytest.approx(20.0465469344, rel=1e-5)
-    assert m.T == pytest.approx(97096.5309931593, rel=1e-5)
+    assert m.w.as_tuple() == pytest.approx(
+        (0.0158539451658726, -0.0150643587112427, -0.0142733016982675), abs=1e-4
+    )
+    assert m.Om == pytest.approx(20.042975462443, rel=1e-5)
+    assert m.T == pytest.approx(97135.3937175865, rel=1e-5)
 
