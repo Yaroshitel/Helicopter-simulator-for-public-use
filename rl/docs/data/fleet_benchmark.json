@@ -1,0 +1,2443 @@
+{
+  "episodes_per_cell": 10,
+  "base_seed": 100,
+  "aircraft": [
+    "r22",
+    "r44",
+    "r66",
+    "bell407",
+    "h135",
+    "mi8",
+    "mi24",
+    "mi35",
+    "ah64",
+    "ah1"
+  ],
+  "all_gates_passed": true,
+  "gates": {
+    "r22": {
+      "assist": {
+        "passed": true,
+        "survival_ok": true,
+        "vs_handsoff_survival_ok": true,
+        "vs_random_survival_ok": true,
+        "rmse_ok": true,
+        "reward_ok": true
+      },
+      "real": {
+        "passed": true,
+        "survival_ok": true,
+        "vs_handsoff_survival_ok": true,
+        "vs_random_survival_ok": true,
+        "rmse_ok": true,
+        "reward_ok": true
+      },
+      "all_passed": true
+    },
+    "r44": {
+      "assist": {
+        "passed": true,
+        "survival_ok": true,
+        "vs_handsoff_survival_ok": true,
+        "vs_random_survival_ok": true,
+        "rmse_ok": true,
+        "reward_ok": true
+      },
+      "real": {
+        "passed": true,
+        "survival_ok": true,
+        "vs_handsoff_survival_ok": true,
+        "vs_random_survival_ok": true,
+        "rmse_ok": true,
+        "reward_ok": true
+      },
+      "all_passed": true
+    },
+    "r66": {
+      "assist": {
+        "passed": true,
+        "survival_ok": true,
+        "vs_handsoff_survival_ok": true,
+        "vs_random_survival_ok": true,
+        "rmse_ok": true,
+        "reward_ok": true
+      },
+      "real": {
+        "passed": true,
+        "survival_ok": true,
+        "vs_handsoff_survival_ok": true,
+        "vs_random_survival_ok": true,
+        "rmse_ok": true,
+        "reward_ok": true
+      },
+      "all_passed": true
+    },
+    "bell407": {
+      "assist": {
+        "passed": true,
+        "survival_ok": true,
+        "vs_handsoff_survival_ok": true,
+        "vs_random_survival_ok": true,
+        "rmse_ok": true,
+        "reward_ok": true
+      },
+      "real": {
+        "passed": true,
+        "survival_ok": true,
+        "vs_handsoff_survival_ok": true,
+        "vs_random_survival_ok": true,
+        "rmse_ok": true,
+        "reward_ok": true
+      },
+      "all_passed": true
+    },
+    "h135": {
+      "assist": {
+        "passed": true,
+        "survival_ok": true,
+        "vs_handsoff_survival_ok": true,
+        "vs_random_survival_ok": true,
+        "rmse_ok": true,
+        "reward_ok": true
+      },
+      "real": {
+        "passed": true,
+        "survival_ok": true,
+        "vs_handsoff_survival_ok": true,
+        "vs_random_survival_ok": true,
+        "rmse_ok": true,
+        "reward_ok": true
+      },
+      "all_passed": true
+    },
+    "mi8": {
+      "assist": {
+        "passed": true,
+        "survival_ok": true,
+        "vs_handsoff_survival_ok": true,
+        "vs_random_survival_ok": true,
+        "rmse_ok": true,
+        "reward_ok": true
+      },
+      "real": {
+        "passed": true,
+        "survival_ok": true,
+        "vs_handsoff_survival_ok": true,
+        "vs_random_survival_ok": true,
+        "rmse_ok": true,
+        "reward_ok": true
+      },
+      "all_passed": true
+    },
+    "mi24": {
+      "assist": {
+        "passed": true,
+        "survival_ok": true,
+        "vs_handsoff_survival_ok": true,
+        "vs_random_survival_ok": true,
+        "rmse_ok": true,
+        "reward_ok": true
+      },
+      "real": {
+        "passed": true,
+        "survival_ok": true,
+        "vs_handsoff_survival_ok": true,
+        "vs_random_survival_ok": true,
+        "rmse_ok": true,
+        "reward_ok": true
+      },
+      "all_passed": true
+    },
+    "mi35": {
+      "assist": {
+        "passed": true,
+        "survival_ok": true,
+        "vs_handsoff_survival_ok": true,
+        "vs_random_survival_ok": true,
+        "rmse_ok": true,
+        "reward_ok": true
+      },
+      "real": {
+        "passed": true,
+        "survival_ok": true,
+        "vs_handsoff_survival_ok": true,
+        "vs_random_survival_ok": true,
+        "rmse_ok": true,
+        "reward_ok": true
+      },
+      "all_passed": true
+    },
+    "ah64": {
+      "assist": {
+        "passed": true,
+        "survival_ok": true,
+        "vs_handsoff_survival_ok": true,
+        "vs_random_survival_ok": true,
+        "rmse_ok": true,
+        "reward_ok": true
+      },
+      "real": {
+        "passed": true,
+        "survival_ok": true,
+        "vs_handsoff_survival_ok": true,
+        "vs_random_survival_ok": true,
+        "rmse_ok": true,
+        "reward_ok": true
+      },
+      "all_passed": true
+    },
+    "ah1": {
+      "assist": {
+        "passed": true,
+        "survival_ok": true,
+        "vs_handsoff_survival_ok": true,
+        "vs_random_survival_ok": true,
+        "rmse_ok": true,
+        "reward_ok": true
+      },
+      "real": {
+        "passed": true,
+        "survival_ok": true,
+        "vs_handsoff_survival_ok": true,
+        "vs_random_survival_ok": true,
+        "rmse_ok": true,
+        "reward_ok": true
+      },
+      "all_passed": true
+    }
+  },
+  "physics_scaling": [
+    {
+      "id": "r22",
+      "name": "Robinson R22 Beta II",
+      "short": "R22",
+      "system_type": "piston",
+      "blades": 2,
+      "mass_kg": 610.0,
+      "radius_m": 3.835,
+      "disk_loading_kg_m2": 13.2,
+      "ix_over_mr2": 0.1282,
+      "iy_over_mr2": 0.1226,
+      "iz_over_mr2": 0.0424,
+      "ir_over_mr2": 0.0245,
+      "trim_coll_10m": 0.5371,
+      "trim_coll_norm_10m": 0.0741,
+      "coll_oge_pre": 0.5365,
+      "coll_oge_post": 0.5365,
+      "coll_hems_pre": 0.6474,
+      "coll_hems_post": 0.6474,
+      "p_hov_kw": 74.6,
+      "p_hems_kw": 94.1,
+      "p_avail_pre_kw": 128.0,
+      "p_avail_post_kw": 115.7,
+      "power_margin_pre": 1.358,
+      "power_margin_post": 1.229,
+      "idle_target_pct": 102.0,
+      "idle_pre_peak_pct": 102.0,
+      "idle_pre_min_pct": 100.08,
+      "idle_post_peak_pct": 102.0,
+      "idle_post_min_pct": 100.46,
+      "idle_post_end_pct": 101.89
+    },
+    {
+      "id": "r44",
+      "name": "Robinson R44 Raven II",
+      "short": "R44",
+      "system_type": "piston",
+      "blades": 2,
+      "mass_kg": 1100.0,
+      "radius_m": 5.03,
+      "disk_loading_kg_m2": 13.84,
+      "ix_over_mr2": 0.0934,
+      "iy_over_mr2": 0.0898,
+      "iz_over_mr2": 0.0269,
+      "ir_over_mr2": 0.0198,
+      "trim_coll_10m": 0.5397,
+      "trim_coll_norm_10m": 0.0794,
+      "coll_oge_pre": 0.5392,
+      "coll_oge_post": 0.5392,
+      "coll_hems_pre": 0.6502,
+      "coll_hems_post": 0.6502,
+      "p_hov_kw": 136.1,
+      "p_hems_kw": 171.9,
+      "p_avail_pre_kw": 170.4,
+      "p_avail_post_kw": 170.4,
+      "power_margin_pre": 0.991,
+      "power_margin_post": 0.991,
+      "idle_target_pct": 102.0,
+      "idle_pre_peak_pct": 102.0,
+      "idle_pre_min_pct": 100.14,
+      "idle_post_peak_pct": 102.0,
+      "idle_post_min_pct": 100.14,
+      "idle_post_end_pct": 101.87
+    },
+    {
+      "id": "r66",
+      "name": "Robinson R66 Turbine",
+      "short": "R66",
+      "system_type": "west_single",
+      "blades": 2,
+      "mass_kg": 1225.0,
+      "radius_m": 5.03,
+      "disk_loading_kg_m2": 15.41,
+      "ix_over_mr2": 0.1,
+      "iy_over_mr2": 0.0952,
+      "iz_over_mr2": 0.0287,
+      "ir_over_mr2": 0.02,
+      "trim_coll_10m": 0.5724,
+      "trim_coll_norm_10m": 0.1448,
+      "coll_oge_pre": 0.5718,
+      "coll_oge_post": 0.5718,
+      "coll_hems_pre": 0.6899,
+      "coll_hems_post": 0.6899,
+      "p_hov_kw": 151.8,
+      "p_hems_kw": 194.0,
+      "p_avail_pre_kw": 225.0,
+      "p_avail_post_kw": 225.0,
+      "power_margin_pre": 1.16,
+      "power_margin_post": 1.16,
+      "idle_target_pct": 100.0,
+      "idle_pre_peak_pct": 101.68,
+      "idle_pre_min_pct": 99.47,
+      "idle_post_peak_pct": 100.04,
+      "idle_post_min_pct": 99.97,
+      "idle_post_end_pct": 100.0
+    },
+    {
+      "id": "bell407",
+      "name": "Bell 407GXi",
+      "short": "B407",
+      "system_type": "west_single",
+      "blades": 4,
+      "mass_kg": 2250.0,
+      "radius_m": 5.335,
+      "disk_loading_kg_m2": 25.16,
+      "ix_over_mr2": 0.1218,
+      "iy_over_mr2": 0.1156,
+      "iz_over_mr2": 0.0344,
+      "ir_over_mr2": 0.0226,
+      "trim_coll_10m": 0.5145,
+      "trim_coll_norm_10m": 0.029,
+      "coll_oge_pre": 0.514,
+      "coll_oge_post": 0.514,
+      "coll_hems_pre": 0.6135,
+      "coll_hems_post": 0.6135,
+      "p_hov_kw": 374.5,
+      "p_hems_kw": 476.8,
+      "p_avail_pre_kw": 620.0,
+      "p_avail_post_kw": 620.0,
+      "power_margin_pre": 1.3,
+      "power_margin_post": 1.3,
+      "idle_target_pct": 100.0,
+      "idle_pre_peak_pct": 102.01,
+      "idle_pre_min_pct": 99.39,
+      "idle_post_peak_pct": 100.11,
+      "idle_post_min_pct": 99.97,
+      "idle_post_end_pct": 100.0
+    },
+    {
+      "id": "h135",
+      "name": "Airbus H135",
+      "short": "H135",
+      "system_type": "west_twin",
+      "blades": 4,
+      "mass_kg": 2850.0,
+      "radius_m": 5.2,
+      "disk_loading_kg_m2": 33.55,
+      "ix_over_mr2": 0.1492,
+      "iy_over_mr2": 0.1401,
+      "iz_over_mr2": 0.0402,
+      "ir_over_mr2": 0.0273,
+      "trim_coll_10m": 0.5915,
+      "trim_coll_norm_10m": 0.183,
+      "coll_oge_pre": 0.6664,
+      "coll_oge_post": 0.591,
+      "coll_hems_pre": 0.795,
+      "coll_hems_post": 0.705,
+      "p_hov_kw": 505.4,
+      "p_hems_kw": 668.5,
+      "p_avail_pre_kw": 940.0,
+      "p_avail_post_kw": 940.0,
+      "power_margin_pre": 1.406,
+      "power_margin_post": 1.406,
+      "idle_target_pct": 100.0,
+      "idle_pre_peak_pct": 104.45,
+      "idle_pre_min_pct": 97.87,
+      "idle_post_peak_pct": 100.01,
+      "idle_post_min_pct": 100.0,
+      "idle_post_end_pct": 100.0
+    },
+    {
+      "id": "mi8",
+      "name": "Mil Mi-8MTV",
+      "short": "Mi-8",
+      "system_type": "soviet_twin",
+      "blades": 5,
+      "mass_kg": 10500.0,
+      "radius_m": 10.645,
+      "disk_loading_kg_m2": 29.49,
+      "ix_over_mr2": 0.0714,
+      "iy_over_mr2": 0.0672,
+      "iz_over_mr2": 0.0202,
+      "ir_over_mr2": 0.0219,
+      "trim_coll_10m": 0.5283,
+      "trim_coll_norm_10m": 0.0566,
+      "coll_oge_pre": 0.5482,
+      "coll_oge_post": 0.5482,
+      "coll_hems_pre": 0.6542,
+      "coll_hems_post": 0.6542,
+      "p_hov_kw": 1839.1,
+      "p_hems_kw": 2391.1,
+      "p_avail_pre_kw": 2900.0,
+      "p_avail_post_kw": 3280.0,
+      "power_margin_pre": 1.213,
+      "power_margin_post": 1.372,
+      "idle_target_pct": 95.0,
+      "idle_pre_peak_pct": 97.63,
+      "idle_pre_min_pct": 94.14,
+      "idle_post_peak_pct": 95.0,
+      "idle_post_min_pct": 95.0,
+      "idle_post_end_pct": 95.0
+    },
+    {
+      "id": "mi24",
+      "name": "Mil Mi-24V Hind",
+      "short": "Mi-24",
+      "system_type": "soviet_twin",
+      "blades": 5,
+      "mass_kg": 10800.0,
+      "radius_m": 8.65,
+      "disk_loading_kg_m2": 45.95,
+      "ix_over_mr2": 0.0891,
+      "iy_over_mr2": 0.0841,
+      "iz_over_mr2": 0.026,
+      "ir_over_mr2": 0.0223,
+      "trim_coll_10m": 0.6064,
+      "trim_coll_norm_10m": 0.2127,
+      "coll_oge_pre": 0.733,
+      "coll_oge_post": 0.6212,
+      "coll_hems_pre": 0.8728,
+      "coll_hems_post": 0.7396,
+      "p_hov_kw": 2089.2,
+      "p_hems_kw": 2788.3,
+      "p_avail_pre_kw": 3300.0,
+      "p_avail_post_kw": 3300.0,
+      "power_margin_pre": 1.184,
+      "power_margin_post": 1.184,
+      "idle_target_pct": 95.0,
+      "idle_pre_peak_pct": 100.17,
+      "idle_pre_min_pct": 92.43,
+      "idle_post_peak_pct": 95.0,
+      "idle_post_min_pct": 95.0,
+      "idle_post_end_pct": 95.0
+    },
+    {
+      "id": "mi35",
+      "name": "Mil Mi-35M",
+      "short": "Mi-35",
+      "system_type": "soviet_twin",
+      "blades": 5,
+      "mass_kg": 11100.0,
+      "radius_m": 8.65,
+      "disk_loading_kg_m2": 47.22,
+      "ix_over_mr2": 0.0891,
+      "iy_over_mr2": 0.0843,
+      "iz_over_mr2": 0.0265,
+      "ir_over_mr2": 0.0223,
+      "trim_coll_10m": 0.6101,
+      "trim_coll_norm_10m": 0.2201,
+      "coll_oge_pre": 0.723,
+      "coll_oge_post": 0.6249,
+      "coll_hems_pre": 0.8603,
+      "coll_hems_post": 0.7437,
+      "p_hov_kw": 2167.6,
+      "p_hems_kw": 2898.8,
+      "p_avail_pre_kw": 3600.0,
+      "p_avail_post_kw": 3600.0,
+      "power_margin_pre": 1.242,
+      "power_margin_post": 1.242,
+      "idle_target_pct": 95.0,
+      "idle_pre_peak_pct": 100.91,
+      "idle_pre_min_pct": 91.85,
+      "idle_post_peak_pct": 95.0,
+      "idle_post_min_pct": 95.0,
+      "idle_post_end_pct": 95.0
+    },
+    {
+      "id": "ah64",
+      "name": "Boeing AH-64D Apache",
+      "short": "AH-64",
+      "system_type": "west_twin",
+      "blades": 4,
+      "mass_kg": 8400.0,
+      "radius_m": 7.315,
+      "disk_loading_kg_m2": 49.97,
+      "ix_over_mr2": 0.0979,
+      "iy_over_mr2": 0.0934,
+      "iz_over_mr2": 0.0311,
+      "ir_over_mr2": 0.0245,
+      "trim_coll_10m": 0.6013,
+      "trim_coll_norm_10m": 0.2027,
+      "coll_oge_pre": 0.7357,
+      "coll_oge_post": 0.6008,
+      "coll_hems_pre": 0.8748,
+      "coll_hems_post": 0.7145,
+      "p_hov_kw": 1720.0,
+      "p_hems_kw": 2298.7,
+      "p_avail_pre_kw": 2820.0,
+      "p_avail_post_kw": 2820.0,
+      "power_margin_pre": 1.227,
+      "power_margin_post": 1.227,
+      "idle_target_pct": 100.0,
+      "idle_pre_peak_pct": 105.06,
+      "idle_pre_min_pct": 97.4,
+      "idle_post_peak_pct": 100.0,
+      "idle_post_min_pct": 100.0,
+      "idle_post_end_pct": 100.0
+    },
+    {
+      "id": "ah1",
+      "name": "Bell AH-1W SuperCobra",
+      "short": "AH-1W",
+      "system_type": "west_twin",
+      "blades": 2,
+      "mass_kg": 6100.0,
+      "radius_m": 7.315,
+      "disk_loading_kg_m2": 36.29,
+      "ix_over_mr2": 0.0888,
+      "iy_over_mr2": 0.0858,
+      "iz_over_mr2": 0.0221,
+      "ir_over_mr2": 0.0239,
+      "trim_coll_10m": 0.589,
+      "trim_coll_norm_10m": 0.178,
+      "coll_oge_pre": 0.5885,
+      "coll_oge_post": 0.5885,
+      "coll_hems_pre": 0.7018,
+      "coll_hems_post": 0.7018,
+      "p_hov_kw": 1125.9,
+      "p_hems_kw": 1461.8,
+      "p_avail_pre_kw": 2520.0,
+      "p_avail_post_kw": 2520.0,
+      "power_margin_pre": 1.724,
+      "power_margin_post": 1.724,
+      "idle_target_pct": 100.0,
+      "idle_pre_peak_pct": 105.1,
+      "idle_pre_min_pct": 97.48,
+      "idle_post_peak_pct": 100.01,
+      "idle_post_min_pct": 100.0,
+      "idle_post_end_pct": 100.0
+    }
+  ],
+  "assist": {
+    "r22": {
+      "random": {
+        "name": "Random",
+        "survival_s": 8.89,
+        "reward": 339.1,
+        "rmse_m": 9.92,
+        "peak_tilt_deg": 10.0,
+        "jitter": 1.564,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (6/10)"
+      },
+      "handsoff": {
+        "name": "Hands-Off",
+        "survival_s": 13.24,
+        "reward": 752.6,
+        "rmse_m": 13.39,
+        "peak_tilt_deg": 5.4,
+        "jitter": 0.0,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (10/10)"
+      },
+      "naive": {
+        "name": "Naive (P-only)",
+        "survival_s": 10.33,
+        "reward": 555.9,
+        "rmse_m": 8.91,
+        "peak_tilt_deg": 64.2,
+        "jitter": 0.017,
+        "success_rate": 0.0,
+        "top_outcome": "Tail rotor / tail bumper strike (4/10)"
+      },
+      "pid": {
+        "name": "PID",
+        "survival_s": 20.0,
+        "reward": 2031.7,
+        "rmse_m": 1.49,
+        "peak_tilt_deg": 6.0,
+        "jitter": 0.005,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_assist": {
+        "name": "PPO (S1 assist)",
+        "survival_s": 20.0,
+        "reward": 2346.6,
+        "rmse_m": 0.43,
+        "peak_tilt_deg": 5.1,
+        "jitter": 0.007,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_real": {
+        "name": "PPO (S2 real)",
+        "survival_s": 20.0,
+        "reward": 2359.1,
+        "rmse_m": 0.31,
+        "peak_tilt_deg": 5.8,
+        "jitter": 0.286,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      }
+    },
+    "r44": {
+      "random": {
+        "name": "Random",
+        "survival_s": 8.79,
+        "reward": 334.8,
+        "rmse_m": 10.53,
+        "peak_tilt_deg": 8.1,
+        "jitter": 1.563,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (6/10)"
+      },
+      "handsoff": {
+        "name": "Hands-Off",
+        "survival_s": 13.77,
+        "reward": 801.8,
+        "rmse_m": 13.27,
+        "peak_tilt_deg": 5.4,
+        "jitter": 0.0,
+        "success_rate": 0.1,
+        "top_outcome": "Out of bounds (9/10)"
+      },
+      "naive": {
+        "name": "Naive (P-only)",
+        "survival_s": 10.5,
+        "reward": 578.1,
+        "rmse_m": 8.91,
+        "peak_tilt_deg": 59.4,
+        "jitter": 0.016,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (4/10)"
+      },
+      "pid": {
+        "name": "PID",
+        "survival_s": 20.0,
+        "reward": 1952.7,
+        "rmse_m": 1.81,
+        "peak_tilt_deg": 6.7,
+        "jitter": 0.005,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_assist": {
+        "name": "PPO (S1 assist)",
+        "survival_s": 20.0,
+        "reward": 2346.8,
+        "rmse_m": 0.43,
+        "peak_tilt_deg": 5.2,
+        "jitter": 0.127,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_real": {
+        "name": "PPO (S2 real)",
+        "survival_s": 20.0,
+        "reward": 2351.9,
+        "rmse_m": 0.28,
+        "peak_tilt_deg": 6.1,
+        "jitter": 0.346,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      }
+    },
+    "r66": {
+      "random": {
+        "name": "Random",
+        "survival_s": 5.78,
+        "reward": 241.7,
+        "rmse_m": 6.73,
+        "peak_tilt_deg": 7.2,
+        "jitter": 1.553,
+        "success_rate": 0.0,
+        "top_outcome": "Ground strike (9/10)"
+      },
+      "handsoff": {
+        "name": "Hands-Off",
+        "survival_s": 13.73,
+        "reward": 798.1,
+        "rmse_m": 13.33,
+        "peak_tilt_deg": 5.4,
+        "jitter": 0.0,
+        "success_rate": 0.1,
+        "top_outcome": "Out of bounds (9/10)"
+      },
+      "naive": {
+        "name": "Naive (P-only)",
+        "survival_s": 10.81,
+        "reward": 586.4,
+        "rmse_m": 9.27,
+        "peak_tilt_deg": 60.4,
+        "jitter": 0.016,
+        "success_rate": 0.0,
+        "top_outcome": "Tail rotor / tail bumper strike (4/10)"
+      },
+      "pid": {
+        "name": "PID",
+        "survival_s": 20.0,
+        "reward": 1969.2,
+        "rmse_m": 1.74,
+        "peak_tilt_deg": 6.5,
+        "jitter": 0.005,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_assist": {
+        "name": "PPO (S1 assist)",
+        "survival_s": 20.0,
+        "reward": 2357.6,
+        "rmse_m": 0.3,
+        "peak_tilt_deg": 5.5,
+        "jitter": 0.334,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_real": {
+        "name": "PPO (S2 real)",
+        "survival_s": 20.0,
+        "reward": 2373.5,
+        "rmse_m": 0.29,
+        "peak_tilt_deg": 6.2,
+        "jitter": 0.099,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      }
+    },
+    "bell407": {
+      "random": {
+        "name": "Random",
+        "survival_s": 10.89,
+        "reward": 444.0,
+        "rmse_m": 11.83,
+        "peak_tilt_deg": 8.3,
+        "jitter": 1.557,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (10/10)"
+      },
+      "handsoff": {
+        "name": "Hands-Off",
+        "survival_s": 13.35,
+        "reward": 774.2,
+        "rmse_m": 13.16,
+        "peak_tilt_deg": 5.5,
+        "jitter": 0.0,
+        "success_rate": 0.1,
+        "top_outcome": "Out of bounds (9/10)"
+      },
+      "naive": {
+        "name": "Naive (P-only)",
+        "survival_s": 10.37,
+        "reward": 570.9,
+        "rmse_m": 9.01,
+        "peak_tilt_deg": 56.8,
+        "jitter": 0.016,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (5/10)"
+      },
+      "pid": {
+        "name": "PID",
+        "survival_s": 20.0,
+        "reward": 1899.0,
+        "rmse_m": 2.04,
+        "peak_tilt_deg": 7.4,
+        "jitter": 0.006,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_assist": {
+        "name": "PPO (S1 assist)",
+        "survival_s": 20.0,
+        "reward": 2360.5,
+        "rmse_m": 0.37,
+        "peak_tilt_deg": 5.2,
+        "jitter": 0.077,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_real": {
+        "name": "PPO (S2 real)",
+        "survival_s": 20.0,
+        "reward": 2365.4,
+        "rmse_m": 0.27,
+        "peak_tilt_deg": 6.1,
+        "jitter": 0.241,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      }
+    },
+    "h135": {
+      "random": {
+        "name": "Random",
+        "survival_s": 4.17,
+        "reward": 173.0,
+        "rmse_m": 4.6,
+        "peak_tilt_deg": 6.7,
+        "jitter": 1.561,
+        "success_rate": 0.0,
+        "top_outcome": "Ground strike (9/10)"
+      },
+      "handsoff": {
+        "name": "Hands-Off",
+        "survival_s": 13.33,
+        "reward": 771.9,
+        "rmse_m": 13.22,
+        "peak_tilt_deg": 5.5,
+        "jitter": 0.0,
+        "success_rate": 0.1,
+        "top_outcome": "Out of bounds (9/10)"
+      },
+      "naive": {
+        "name": "Naive (P-only)",
+        "survival_s": 10.62,
+        "reward": 581.9,
+        "rmse_m": 9.16,
+        "peak_tilt_deg": 56.8,
+        "jitter": 0.015,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (4/10)"
+      },
+      "pid": {
+        "name": "PID",
+        "survival_s": 20.0,
+        "reward": 1898.7,
+        "rmse_m": 2.05,
+        "peak_tilt_deg": 7.3,
+        "jitter": 0.006,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_assist": {
+        "name": "PPO (S1 assist)",
+        "survival_s": 20.0,
+        "reward": 2351.3,
+        "rmse_m": 0.41,
+        "peak_tilt_deg": 5.2,
+        "jitter": 0.013,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_real": {
+        "name": "PPO (S2 real)",
+        "survival_s": 20.0,
+        "reward": 2351.9,
+        "rmse_m": 0.29,
+        "peak_tilt_deg": 5.5,
+        "jitter": 0.371,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      }
+    },
+    "mi8": {
+      "random": {
+        "name": "Random",
+        "survival_s": 10.61,
+        "reward": 436.5,
+        "rmse_m": 11.46,
+        "peak_tilt_deg": 6.7,
+        "jitter": 1.565,
+        "success_rate": 0.1,
+        "top_outcome": "Out of bounds (7/10)"
+      },
+      "handsoff": {
+        "name": "Hands-Off",
+        "survival_s": 13.3,
+        "reward": 825.5,
+        "rmse_m": 12.17,
+        "peak_tilt_deg": 5.7,
+        "jitter": 0.0,
+        "success_rate": 0.2,
+        "top_outcome": "Out of bounds (8/10)"
+      },
+      "naive": {
+        "name": "Naive (P-only)",
+        "survival_s": 10.14,
+        "reward": 587.1,
+        "rmse_m": 8.24,
+        "peak_tilt_deg": 36.8,
+        "jitter": 0.014,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (8/10)"
+      },
+      "pid": {
+        "name": "PID",
+        "survival_s": 20.0,
+        "reward": 1582.4,
+        "rmse_m": 4.12,
+        "peak_tilt_deg": 9.2,
+        "jitter": 0.009,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_assist": {
+        "name": "PPO (S1 assist)",
+        "survival_s": 20.0,
+        "reward": 2344.7,
+        "rmse_m": 0.42,
+        "peak_tilt_deg": 5.2,
+        "jitter": 0.279,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_real": {
+        "name": "PPO (S2 real)",
+        "survival_s": 20.0,
+        "reward": 2356.2,
+        "rmse_m": 0.34,
+        "peak_tilt_deg": 5.5,
+        "jitter": 0.238,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      }
+    },
+    "mi24": {
+      "random": {
+        "name": "Random",
+        "survival_s": 3.81,
+        "reward": 148.2,
+        "rmse_m": 4.41,
+        "peak_tilt_deg": 6.6,
+        "jitter": 1.566,
+        "success_rate": 0.0,
+        "top_outcome": "Ground strike (6/10)"
+      },
+      "handsoff": {
+        "name": "Hands-Off",
+        "survival_s": 12.6,
+        "reward": 743.3,
+        "rmse_m": 12.37,
+        "peak_tilt_deg": 5.6,
+        "jitter": 0.0,
+        "success_rate": 0.1,
+        "top_outcome": "Out of bounds (9/10)"
+      },
+      "naive": {
+        "name": "Naive (P-only)",
+        "survival_s": 9.85,
+        "reward": 559.7,
+        "rmse_m": 8.37,
+        "peak_tilt_deg": 43.8,
+        "jitter": 0.014,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (7/10)"
+      },
+      "pid": {
+        "name": "PID",
+        "survival_s": 20.0,
+        "reward": 1646.7,
+        "rmse_m": 3.51,
+        "peak_tilt_deg": 9.7,
+        "jitter": 0.008,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_assist": {
+        "name": "PPO (S1 assist)",
+        "survival_s": 20.0,
+        "reward": 2342.0,
+        "rmse_m": 0.43,
+        "peak_tilt_deg": 5.2,
+        "jitter": 0.283,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_real": {
+        "name": "PPO (S2 real)",
+        "survival_s": 20.0,
+        "reward": 2361.5,
+        "rmse_m": 0.32,
+        "peak_tilt_deg": 5.3,
+        "jitter": 0.22,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      }
+    },
+    "mi35": {
+      "random": {
+        "name": "Random",
+        "survival_s": 3.49,
+        "reward": 124.1,
+        "rmse_m": 4.52,
+        "peak_tilt_deg": 7.0,
+        "jitter": 1.556,
+        "success_rate": 0.0,
+        "top_outcome": "Ground strike (7/10)"
+      },
+      "handsoff": {
+        "name": "Hands-Off",
+        "survival_s": 12.52,
+        "reward": 732.4,
+        "rmse_m": 12.48,
+        "peak_tilt_deg": 5.6,
+        "jitter": 0.0,
+        "success_rate": 0.1,
+        "top_outcome": "Out of bounds (9/10)"
+      },
+      "naive": {
+        "name": "Naive (P-only)",
+        "survival_s": 9.74,
+        "reward": 554.0,
+        "rmse_m": 8.26,
+        "peak_tilt_deg": 44.6,
+        "jitter": 0.014,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (7/10)"
+      },
+      "pid": {
+        "name": "PID",
+        "survival_s": 20.0,
+        "reward": 1675.9,
+        "rmse_m": 3.3,
+        "peak_tilt_deg": 9.7,
+        "jitter": 0.008,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_assist": {
+        "name": "PPO (S1 assist)",
+        "survival_s": 20.0,
+        "reward": 2335.7,
+        "rmse_m": 0.49,
+        "peak_tilt_deg": 5.2,
+        "jitter": 0.228,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_real": {
+        "name": "PPO (S2 real)",
+        "survival_s": 20.0,
+        "reward": 2353.9,
+        "rmse_m": 0.3,
+        "peak_tilt_deg": 5.5,
+        "jitter": 0.363,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      }
+    },
+    "ah64": {
+      "random": {
+        "name": "Random",
+        "survival_s": 4.42,
+        "reward": 154.6,
+        "rmse_m": 5.75,
+        "peak_tilt_deg": 7.5,
+        "jitter": 1.553,
+        "success_rate": 0.0,
+        "top_outcome": "Ground strike (4/10)"
+      },
+      "handsoff": {
+        "name": "Hands-Off",
+        "survival_s": 12.36,
+        "reward": 710.4,
+        "rmse_m": 12.84,
+        "peak_tilt_deg": 5.5,
+        "jitter": 0.0,
+        "success_rate": 0.1,
+        "top_outcome": "Out of bounds (9/10)"
+      },
+      "naive": {
+        "name": "Naive (P-only)",
+        "survival_s": 9.62,
+        "reward": 540.9,
+        "rmse_m": 8.24,
+        "peak_tilt_deg": 48.5,
+        "jitter": 0.015,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (5/10)"
+      },
+      "pid": {
+        "name": "PID",
+        "survival_s": 20.0,
+        "reward": 1782.5,
+        "rmse_m": 2.62,
+        "peak_tilt_deg": 9.1,
+        "jitter": 0.007,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_assist": {
+        "name": "PPO (S1 assist)",
+        "survival_s": 20.0,
+        "reward": 2351.5,
+        "rmse_m": 0.39,
+        "peak_tilt_deg": 5.2,
+        "jitter": 0.262,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_real": {
+        "name": "PPO (S2 real)",
+        "survival_s": 20.0,
+        "reward": 2365.5,
+        "rmse_m": 0.3,
+        "peak_tilt_deg": 5.7,
+        "jitter": 0.157,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      }
+    },
+    "ah1": {
+      "random": {
+        "name": "Random",
+        "survival_s": 4.52,
+        "reward": 164.0,
+        "rmse_m": 5.7,
+        "peak_tilt_deg": 7.7,
+        "jitter": 1.546,
+        "success_rate": 0.0,
+        "top_outcome": "Ground strike (9/10)"
+      },
+      "handsoff": {
+        "name": "Hands-Off",
+        "survival_s": 12.27,
+        "reward": 700.2,
+        "rmse_m": 13.03,
+        "peak_tilt_deg": 5.5,
+        "jitter": 0.0,
+        "success_rate": 0.1,
+        "top_outcome": "Out of bounds (9/10)"
+      },
+      "naive": {
+        "name": "Naive (P-only)",
+        "survival_s": 9.56,
+        "reward": 530.7,
+        "rmse_m": 8.46,
+        "peak_tilt_deg": 54.9,
+        "jitter": 0.016,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (4/10)"
+      },
+      "pid": {
+        "name": "PID",
+        "survival_s": 20.0,
+        "reward": 1860.7,
+        "rmse_m": 2.18,
+        "peak_tilt_deg": 8.4,
+        "jitter": 0.006,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_assist": {
+        "name": "PPO (S1 assist)",
+        "survival_s": 20.0,
+        "reward": 2339.7,
+        "rmse_m": 0.43,
+        "peak_tilt_deg": 5.2,
+        "jitter": 0.163,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_real": {
+        "name": "PPO (S2 real)",
+        "survival_s": 20.0,
+        "reward": 2360.0,
+        "rmse_m": 0.29,
+        "peak_tilt_deg": 5.7,
+        "jitter": 0.311,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      }
+    }
+  },
+  "real": {
+    "r22": {
+      "random": {
+        "name": "Random",
+        "survival_s": 7.48,
+        "reward": 281.6,
+        "rmse_m": 10.74,
+        "peak_tilt_deg": 14.3,
+        "jitter": 1.553,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (10/10)"
+      },
+      "handsoff": {
+        "name": "Hands-Off",
+        "survival_s": 7.85,
+        "reward": 406.0,
+        "rmse_m": 11.5,
+        "peak_tilt_deg": 5.7,
+        "jitter": 0.0,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (10/10)"
+      },
+      "naive": {
+        "name": "Naive (P-only)",
+        "survival_s": 7.23,
+        "reward": 391.5,
+        "rmse_m": 6.83,
+        "peak_tilt_deg": 62.9,
+        "jitter": 0.017,
+        "success_rate": 0.0,
+        "top_outcome": "Hard landing (4/10)"
+      },
+      "pid": {
+        "name": "PID",
+        "survival_s": 20.0,
+        "reward": 1629.7,
+        "rmse_m": 3.28,
+        "peak_tilt_deg": 13.6,
+        "jitter": 0.01,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_assist": {
+        "name": "PPO (S1 assist)",
+        "survival_s": 20.0,
+        "reward": 2346.8,
+        "rmse_m": 0.43,
+        "peak_tilt_deg": 5.1,
+        "jitter": 0.008,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_real": {
+        "name": "PPO (S2 real)",
+        "survival_s": 20.0,
+        "reward": 2359.0,
+        "rmse_m": 0.31,
+        "peak_tilt_deg": 5.8,
+        "jitter": 0.286,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      }
+    },
+    "r44": {
+      "random": {
+        "name": "Random",
+        "survival_s": 8.19,
+        "reward": 327.0,
+        "rmse_m": 10.13,
+        "peak_tilt_deg": 15.0,
+        "jitter": 1.557,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (10/10)"
+      },
+      "handsoff": {
+        "name": "Hands-Off",
+        "survival_s": 7.98,
+        "reward": 415.4,
+        "rmse_m": 11.49,
+        "peak_tilt_deg": 5.8,
+        "jitter": 0.0,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (10/10)"
+      },
+      "naive": {
+        "name": "Naive (P-only)",
+        "survival_s": 7.34,
+        "reward": 402.0,
+        "rmse_m": 6.55,
+        "peak_tilt_deg": 55.5,
+        "jitter": 0.017,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (5/10)"
+      },
+      "pid": {
+        "name": "PID",
+        "survival_s": 20.0,
+        "reward": 1499.8,
+        "rmse_m": 4.46,
+        "peak_tilt_deg": 14.3,
+        "jitter": 0.011,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_assist": {
+        "name": "PPO (S1 assist)",
+        "survival_s": 20.0,
+        "reward": 2346.8,
+        "rmse_m": 0.43,
+        "peak_tilt_deg": 5.2,
+        "jitter": 0.129,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_real": {
+        "name": "PPO (S2 real)",
+        "survival_s": 20.0,
+        "reward": 2351.9,
+        "rmse_m": 0.28,
+        "peak_tilt_deg": 6.2,
+        "jitter": 0.346,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      }
+    },
+    "r66": {
+      "random": {
+        "name": "Random",
+        "survival_s": 5.19,
+        "reward": 176.6,
+        "rmse_m": 8.11,
+        "peak_tilt_deg": 13.4,
+        "jitter": 1.546,
+        "success_rate": 0.0,
+        "top_outcome": "Ground strike (7/10)"
+      },
+      "handsoff": {
+        "name": "Hands-Off",
+        "survival_s": 7.94,
+        "reward": 412.3,
+        "rmse_m": 11.5,
+        "peak_tilt_deg": 5.8,
+        "jitter": 0.0,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (10/10)"
+      },
+      "naive": {
+        "name": "Naive (P-only)",
+        "survival_s": 7.31,
+        "reward": 400.0,
+        "rmse_m": 6.52,
+        "peak_tilt_deg": 56.3,
+        "jitter": 0.016,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (5/10)"
+      },
+      "pid": {
+        "name": "PID",
+        "survival_s": 20.0,
+        "reward": 1519.8,
+        "rmse_m": 4.26,
+        "peak_tilt_deg": 14.3,
+        "jitter": 0.01,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_assist": {
+        "name": "PPO (S1 assist)",
+        "survival_s": 20.0,
+        "reward": 2357.8,
+        "rmse_m": 0.3,
+        "peak_tilt_deg": 5.5,
+        "jitter": 0.33,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_real": {
+        "name": "PPO (S2 real)",
+        "survival_s": 20.0,
+        "reward": 2373.2,
+        "rmse_m": 0.29,
+        "peak_tilt_deg": 6.4,
+        "jitter": 0.1,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      }
+    },
+    "bell407": {
+      "random": {
+        "name": "Random",
+        "survival_s": 6.67,
+        "reward": 242.0,
+        "rmse_m": 10.44,
+        "peak_tilt_deg": 16.0,
+        "jitter": 1.573,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (10/10)"
+      },
+      "handsoff": {
+        "name": "Hands-Off",
+        "survival_s": 8.04,
+        "reward": 418.9,
+        "rmse_m": 11.51,
+        "peak_tilt_deg": 5.8,
+        "jitter": 0.0,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (10/10)"
+      },
+      "naive": {
+        "name": "Naive (P-only)",
+        "survival_s": 7.39,
+        "reward": 405.4,
+        "rmse_m": 6.53,
+        "peak_tilt_deg": 54.4,
+        "jitter": 0.017,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (5/10)"
+      },
+      "pid": {
+        "name": "PID",
+        "survival_s": 20.0,
+        "reward": 1467.2,
+        "rmse_m": 4.79,
+        "peak_tilt_deg": 14.4,
+        "jitter": 0.011,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_assist": {
+        "name": "PPO (S1 assist)",
+        "survival_s": 20.0,
+        "reward": 2360.5,
+        "rmse_m": 0.37,
+        "peak_tilt_deg": 5.2,
+        "jitter": 0.075,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_real": {
+        "name": "PPO (S2 real)",
+        "survival_s": 20.0,
+        "reward": 2365.2,
+        "rmse_m": 0.27,
+        "peak_tilt_deg": 6.2,
+        "jitter": 0.241,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      }
+    },
+    "h135": {
+      "random": {
+        "name": "Random",
+        "survival_s": 4.07,
+        "reward": 146.3,
+        "rmse_m": 5.34,
+        "peak_tilt_deg": 9.1,
+        "jitter": 1.552,
+        "success_rate": 0.0,
+        "top_outcome": "Hard landing (4/10)"
+      },
+      "handsoff": {
+        "name": "Hands-Off",
+        "survival_s": 7.98,
+        "reward": 415.2,
+        "rmse_m": 11.49,
+        "peak_tilt_deg": 5.8,
+        "jitter": 0.0,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (10/10)"
+      },
+      "naive": {
+        "name": "Naive (P-only)",
+        "survival_s": 7.42,
+        "reward": 406.8,
+        "rmse_m": 6.51,
+        "peak_tilt_deg": 53.1,
+        "jitter": 0.016,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (5/10)"
+      },
+      "pid": {
+        "name": "PID",
+        "survival_s": 20.0,
+        "reward": 1466.1,
+        "rmse_m": 4.85,
+        "peak_tilt_deg": 14.2,
+        "jitter": 0.011,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_assist": {
+        "name": "PPO (S1 assist)",
+        "survival_s": 20.0,
+        "reward": 2351.1,
+        "rmse_m": 0.41,
+        "peak_tilt_deg": 5.2,
+        "jitter": 0.012,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_real": {
+        "name": "PPO (S2 real)",
+        "survival_s": 20.0,
+        "reward": 2351.8,
+        "rmse_m": 0.29,
+        "peak_tilt_deg": 5.6,
+        "jitter": 0.371,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      }
+    },
+    "mi8": {
+      "random": {
+        "name": "Random",
+        "survival_s": 8.17,
+        "reward": 314.1,
+        "rmse_m": 10.82,
+        "peak_tilt_deg": 10.3,
+        "jitter": 1.562,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (10/10)"
+      },
+      "handsoff": {
+        "name": "Hands-Off",
+        "survival_s": 9.11,
+        "reward": 538.4,
+        "rmse_m": 10.71,
+        "peak_tilt_deg": 6.3,
+        "jitter": 0.0,
+        "success_rate": 0.1,
+        "top_outcome": "Out of bounds (9/10)"
+      },
+      "naive": {
+        "name": "Naive (P-only)",
+        "survival_s": 8.38,
+        "reward": 456.2,
+        "rmse_m": 6.74,
+        "peak_tilt_deg": 59.4,
+        "jitter": 0.016,
+        "success_rate": 0.0,
+        "top_outcome": "Hard landing (6/10)"
+      },
+      "pid": {
+        "name": "PID",
+        "survival_s": 19.83,
+        "reward": 1226.1,
+        "rmse_m": 9.03,
+        "peak_tilt_deg": 15.5,
+        "jitter": 0.012,
+        "success_rate": 0.9,
+        "top_outcome": "Survived 20s (9/10)"
+      },
+      "ppo_assist": {
+        "name": "PPO (S1 assist)",
+        "survival_s": 20.0,
+        "reward": 2344.0,
+        "rmse_m": 0.43,
+        "peak_tilt_deg": 5.3,
+        "jitter": 0.279,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_real": {
+        "name": "PPO (S2 real)",
+        "survival_s": 20.0,
+        "reward": 2355.9,
+        "rmse_m": 0.34,
+        "peak_tilt_deg": 5.6,
+        "jitter": 0.236,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      }
+    },
+    "mi24": {
+      "random": {
+        "name": "Random",
+        "survival_s": 3.51,
+        "reward": 120.8,
+        "rmse_m": 4.84,
+        "peak_tilt_deg": 7.7,
+        "jitter": 1.55,
+        "success_rate": 0.0,
+        "top_outcome": "Ground strike (9/10)"
+      },
+      "handsoff": {
+        "name": "Hands-Off",
+        "survival_s": 9.01,
+        "reward": 497.6,
+        "rmse_m": 11.53,
+        "peak_tilt_deg": 6.1,
+        "jitter": 0.0,
+        "success_rate": 0.1,
+        "top_outcome": "Out of bounds (9/10)"
+      },
+      "naive": {
+        "name": "Naive (P-only)",
+        "survival_s": 7.93,
+        "reward": 433.6,
+        "rmse_m": 6.6,
+        "peak_tilt_deg": 62.1,
+        "jitter": 0.016,
+        "success_rate": 0.0,
+        "top_outcome": "Hard landing (4/10)"
+      },
+      "pid": {
+        "name": "PID",
+        "survival_s": 20.0,
+        "reward": 1308.6,
+        "rmse_m": 6.99,
+        "peak_tilt_deg": 15.6,
+        "jitter": 0.012,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_assist": {
+        "name": "PPO (S1 assist)",
+        "survival_s": 20.0,
+        "reward": 2341.4,
+        "rmse_m": 0.43,
+        "peak_tilt_deg": 5.2,
+        "jitter": 0.284,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_real": {
+        "name": "PPO (S2 real)",
+        "survival_s": 20.0,
+        "reward": 2361.2,
+        "rmse_m": 0.33,
+        "peak_tilt_deg": 5.4,
+        "jitter": 0.221,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      }
+    },
+    "mi35": {
+      "random": {
+        "name": "Random",
+        "survival_s": 3.47,
+        "reward": 129.1,
+        "rmse_m": 4.29,
+        "peak_tilt_deg": 7.5,
+        "jitter": 1.557,
+        "success_rate": 0.0,
+        "top_outcome": "Ground strike (9/10)"
+      },
+      "handsoff": {
+        "name": "Hands-Off",
+        "survival_s": 8.75,
+        "reward": 467.9,
+        "rmse_m": 11.61,
+        "peak_tilt_deg": 6.1,
+        "jitter": 0.0,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (10/10)"
+      },
+      "naive": {
+        "name": "Naive (P-only)",
+        "survival_s": 7.83,
+        "reward": 428.3,
+        "rmse_m": 6.59,
+        "peak_tilt_deg": 62.0,
+        "jitter": 0.016,
+        "success_rate": 0.0,
+        "top_outcome": "Hard landing (4/10)"
+      },
+      "pid": {
+        "name": "PID",
+        "survival_s": 20.0,
+        "reward": 1329.2,
+        "rmse_m": 6.54,
+        "peak_tilt_deg": 15.5,
+        "jitter": 0.012,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_assist": {
+        "name": "PPO (S1 assist)",
+        "survival_s": 20.0,
+        "reward": 2335.3,
+        "rmse_m": 0.5,
+        "peak_tilt_deg": 5.2,
+        "jitter": 0.224,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_real": {
+        "name": "PPO (S2 real)",
+        "survival_s": 20.0,
+        "reward": 2353.9,
+        "rmse_m": 0.3,
+        "peak_tilt_deg": 5.6,
+        "jitter": 0.362,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      }
+    },
+    "ah64": {
+      "random": {
+        "name": "Random",
+        "survival_s": 4.09,
+        "reward": 146.4,
+        "rmse_m": 5.57,
+        "peak_tilt_deg": 9.5,
+        "jitter": 1.562,
+        "success_rate": 0.0,
+        "top_outcome": "Ground strike (9/10)"
+      },
+      "handsoff": {
+        "name": "Hands-Off",
+        "survival_s": 8.17,
+        "reward": 428.5,
+        "rmse_m": 11.52,
+        "peak_tilt_deg": 5.9,
+        "jitter": 0.0,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (10/10)"
+      },
+      "naive": {
+        "name": "Naive (P-only)",
+        "survival_s": 7.46,
+        "reward": 410.8,
+        "rmse_m": 6.35,
+        "peak_tilt_deg": 55.4,
+        "jitter": 0.016,
+        "success_rate": 0.0,
+        "top_outcome": "Hard landing (5/10)"
+      },
+      "pid": {
+        "name": "PID",
+        "survival_s": 20.0,
+        "reward": 1421.8,
+        "rmse_m": 5.28,
+        "peak_tilt_deg": 14.8,
+        "jitter": 0.011,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_assist": {
+        "name": "PPO (S1 assist)",
+        "survival_s": 20.0,
+        "reward": 2351.2,
+        "rmse_m": 0.39,
+        "peak_tilt_deg": 5.2,
+        "jitter": 0.262,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_real": {
+        "name": "PPO (S2 real)",
+        "survival_s": 20.0,
+        "reward": 2365.3,
+        "rmse_m": 0.3,
+        "peak_tilt_deg": 5.7,
+        "jitter": 0.157,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      }
+    },
+    "ah1": {
+      "random": {
+        "name": "Random",
+        "survival_s": 4.88,
+        "reward": 159.9,
+        "rmse_m": 7.43,
+        "peak_tilt_deg": 11.6,
+        "jitter": 1.565,
+        "success_rate": 0.0,
+        "top_outcome": "Ground strike (6/10)"
+      },
+      "handsoff": {
+        "name": "Hands-Off",
+        "survival_s": 7.99,
+        "reward": 416.2,
+        "rmse_m": 11.5,
+        "peak_tilt_deg": 5.8,
+        "jitter": 0.0,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (10/10)"
+      },
+      "naive": {
+        "name": "Naive (P-only)",
+        "survival_s": 7.31,
+        "reward": 401.0,
+        "rmse_m": 6.49,
+        "peak_tilt_deg": 55.4,
+        "jitter": 0.017,
+        "success_rate": 0.0,
+        "top_outcome": "Out of bounds (5/10)"
+      },
+      "pid": {
+        "name": "PID",
+        "survival_s": 20.0,
+        "reward": 1495.0,
+        "rmse_m": 4.5,
+        "peak_tilt_deg": 14.3,
+        "jitter": 0.011,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_assist": {
+        "name": "PPO (S1 assist)",
+        "survival_s": 20.0,
+        "reward": 2339.4,
+        "rmse_m": 0.43,
+        "peak_tilt_deg": 5.2,
+        "jitter": 0.162,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_real": {
+        "name": "PPO (S2 real)",
+        "survival_s": 20.0,
+        "reward": 2360.0,
+        "rmse_m": 0.29,
+        "peak_tilt_deg": 5.7,
+        "jitter": 0.31,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      }
+    }
+  },
+  "stress": {
+    "wind_10ms": {
+      "r22": {
+        "pid": {
+          "name": "PID",
+          "survival_s": 20.0,
+          "reward": 1658.9,
+          "rmse_m": 3.12,
+          "peak_tilt_deg": 13.3,
+          "jitter": 0.01,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_assist": {
+          "name": "PPO (S1 assist)",
+          "survival_s": 20.0,
+          "reward": 1967.3,
+          "rmse_m": 1.83,
+          "peak_tilt_deg": 5.2,
+          "jitter": 0.008,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_real": {
+          "name": "PPO (S2 real)",
+          "survival_s": 20.0,
+          "reward": 2251.5,
+          "rmse_m": 0.77,
+          "peak_tilt_deg": 6.1,
+          "jitter": 0.256,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        }
+      },
+      "r44": {
+        "pid": {
+          "name": "PID",
+          "survival_s": 20.0,
+          "reward": 1535.3,
+          "rmse_m": 4.22,
+          "peak_tilt_deg": 14.0,
+          "jitter": 0.01,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_assist": {
+          "name": "PPO (S1 assist)",
+          "survival_s": 20.0,
+          "reward": 2015.0,
+          "rmse_m": 1.63,
+          "peak_tilt_deg": 5.2,
+          "jitter": 0.009,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_real": {
+          "name": "PPO (S2 real)",
+          "survival_s": 20.0,
+          "reward": 2275.2,
+          "rmse_m": 0.66,
+          "peak_tilt_deg": 6.4,
+          "jitter": 0.335,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        }
+      },
+      "r66": {
+        "pid": {
+          "name": "PID",
+          "survival_s": 20.0,
+          "reward": 1553.0,
+          "rmse_m": 4.04,
+          "peak_tilt_deg": 14.0,
+          "jitter": 0.01,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_assist": {
+          "name": "PPO (S1 assist)",
+          "survival_s": 20.0,
+          "reward": 2275.5,
+          "rmse_m": 0.69,
+          "peak_tilt_deg": 5.6,
+          "jitter": 0.278,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_real": {
+          "name": "PPO (S2 real)",
+          "survival_s": 20.0,
+          "reward": 2336.0,
+          "rmse_m": 0.48,
+          "peak_tilt_deg": 6.6,
+          "jitter": 0.104,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        }
+      },
+      "bell407": {
+        "pid": {
+          "name": "PID",
+          "survival_s": 20.0,
+          "reward": 1501.9,
+          "rmse_m": 4.52,
+          "peak_tilt_deg": 14.2,
+          "jitter": 0.011,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_assist": {
+          "name": "PPO (S1 assist)",
+          "survival_s": 20.0,
+          "reward": 2176.9,
+          "rmse_m": 1.08,
+          "peak_tilt_deg": 5.2,
+          "jitter": 0.053,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_real": {
+          "name": "PPO (S2 real)",
+          "survival_s": 20.0,
+          "reward": 2321.0,
+          "rmse_m": 0.53,
+          "peak_tilt_deg": 6.5,
+          "jitter": 0.224,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        }
+      },
+      "h135": {
+        "pid": {
+          "name": "PID",
+          "survival_s": 20.0,
+          "reward": 1498.6,
+          "rmse_m": 4.59,
+          "peak_tilt_deg": 14.0,
+          "jitter": 0.011,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_assist": {
+          "name": "PPO (S1 assist)",
+          "survival_s": 20.0,
+          "reward": 2143.7,
+          "rmse_m": 1.17,
+          "peak_tilt_deg": 5.2,
+          "jitter": 0.01,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_real": {
+          "name": "PPO (S2 real)",
+          "survival_s": 20.0,
+          "reward": 2310.3,
+          "rmse_m": 0.52,
+          "peak_tilt_deg": 5.6,
+          "jitter": 0.364,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        }
+      },
+      "mi8": {
+        "pid": {
+          "name": "PID",
+          "survival_s": 20.0,
+          "reward": 1276.3,
+          "rmse_m": 8.63,
+          "peak_tilt_deg": 15.5,
+          "jitter": 0.012,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_assist": {
+          "name": "PPO (S1 assist)",
+          "survival_s": 20.0,
+          "reward": 2229.8,
+          "rmse_m": 0.87,
+          "peak_tilt_deg": 5.4,
+          "jitter": 0.276,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_real": {
+          "name": "PPO (S2 real)",
+          "survival_s": 20.0,
+          "reward": 2298.5,
+          "rmse_m": 0.63,
+          "peak_tilt_deg": 5.9,
+          "jitter": 0.235,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        }
+      },
+      "mi24": {
+        "pid": {
+          "name": "PID",
+          "survival_s": 20.0,
+          "reward": 1332.7,
+          "rmse_m": 6.81,
+          "peak_tilt_deg": 15.8,
+          "jitter": 0.012,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_assist": {
+          "name": "PPO (S1 assist)",
+          "survival_s": 20.0,
+          "reward": 2258.0,
+          "rmse_m": 0.79,
+          "peak_tilt_deg": 5.2,
+          "jitter": 0.273,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_real": {
+          "name": "PPO (S2 real)",
+          "survival_s": 20.0,
+          "reward": 2339.1,
+          "rmse_m": 0.46,
+          "peak_tilt_deg": 5.4,
+          "jitter": 0.221,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        }
+      },
+      "mi35": {
+        "pid": {
+          "name": "PID",
+          "survival_s": 20.0,
+          "reward": 1352.6,
+          "rmse_m": 6.36,
+          "peak_tilt_deg": 15.7,
+          "jitter": 0.012,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_assist": {
+          "name": "PPO (S1 assist)",
+          "survival_s": 20.0,
+          "reward": 2294.1,
+          "rmse_m": 0.67,
+          "peak_tilt_deg": 5.2,
+          "jitter": 0.213,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_real": {
+          "name": "PPO (S2 real)",
+          "survival_s": 20.0,
+          "reward": 2344.3,
+          "rmse_m": 0.37,
+          "peak_tilt_deg": 5.6,
+          "jitter": 0.361,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        }
+      },
+      "ah64": {
+        "pid": {
+          "name": "PID",
+          "survival_s": 20.0,
+          "reward": 1447.9,
+          "rmse_m": 5.05,
+          "peak_tilt_deg": 14.6,
+          "jitter": 0.011,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_assist": {
+          "name": "PPO (S1 assist)",
+          "survival_s": 20.0,
+          "reward": 2278.1,
+          "rmse_m": 0.72,
+          "peak_tilt_deg": 5.2,
+          "jitter": 0.259,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_real": {
+          "name": "PPO (S2 real)",
+          "survival_s": 20.0,
+          "reward": 2338.6,
+          "rmse_m": 0.46,
+          "peak_tilt_deg": 5.8,
+          "jitter": 0.16,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        }
+      },
+      "ah1": {
+        "pid": {
+          "name": "PID",
+          "survival_s": 20.0,
+          "reward": 1518.1,
+          "rmse_m": 4.35,
+          "peak_tilt_deg": 14.1,
+          "jitter": 0.011,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_assist": {
+          "name": "PPO (S1 assist)",
+          "survival_s": 20.0,
+          "reward": 2283.0,
+          "rmse_m": 0.69,
+          "peak_tilt_deg": 5.2,
+          "jitter": 0.129,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_real": {
+          "name": "PPO (S2 real)",
+          "survival_s": 20.0,
+          "reward": 2346.9,
+          "rmse_m": 0.37,
+          "peak_tilt_deg": 5.8,
+          "jitter": 0.315,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        }
+      }
+    },
+    "gyro_fail": {
+      "r22": {
+        "pid": {
+          "name": "PID",
+          "survival_s": 20.0,
+          "reward": 1730.4,
+          "rmse_m": 2.46,
+          "peak_tilt_deg": 14.1,
+          "jitter": 0.011,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_assist": {
+          "name": "PPO (S1 assist)",
+          "survival_s": 20.0,
+          "reward": 2311.6,
+          "rmse_m": 0.44,
+          "peak_tilt_deg": 6.1,
+          "jitter": 0.211,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_real": {
+          "name": "PPO (S2 real)",
+          "survival_s": 20.0,
+          "reward": 2283.6,
+          "rmse_m": 0.32,
+          "peak_tilt_deg": 7.6,
+          "jitter": 0.283,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        }
+      },
+      "r44": {
+        "pid": {
+          "name": "PID",
+          "survival_s": 20.0,
+          "reward": 1588.0,
+          "rmse_m": 3.24,
+          "peak_tilt_deg": 15.4,
+          "jitter": 0.013,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_assist": {
+          "name": "PPO (S1 assist)",
+          "survival_s": 20.0,
+          "reward": 2318.7,
+          "rmse_m": 0.36,
+          "peak_tilt_deg": 6.3,
+          "jitter": 0.221,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_real": {
+          "name": "PPO (S2 real)",
+          "survival_s": 20.0,
+          "reward": 2248.1,
+          "rmse_m": 0.34,
+          "peak_tilt_deg": 11.9,
+          "jitter": 0.189,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        }
+      },
+      "r66": {
+        "pid": {
+          "name": "PID",
+          "survival_s": 20.0,
+          "reward": 1613.2,
+          "rmse_m": 3.07,
+          "peak_tilt_deg": 15.1,
+          "jitter": 0.013,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_assist": {
+          "name": "PPO (S1 assist)",
+          "survival_s": 20.0,
+          "reward": 2275.3,
+          "rmse_m": 0.32,
+          "peak_tilt_deg": 8.9,
+          "jitter": 0.223,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_real": {
+          "name": "PPO (S2 real)",
+          "survival_s": 19.65,
+          "reward": 2136.0,
+          "rmse_m": 1.25,
+          "peak_tilt_deg": 19.0,
+          "jitter": 0.169,
+          "success_rate": 0.9,
+          "top_outcome": "Survived 20s (9/10)"
+        }
+      },
+      "bell407": {
+        "pid": {
+          "name": "PID",
+          "survival_s": 20.0,
+          "reward": 1545.5,
+          "rmse_m": 3.56,
+          "peak_tilt_deg": 15.7,
+          "jitter": 0.014,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_assist": {
+          "name": "PPO (S1 assist)",
+          "survival_s": 20.0,
+          "reward": 2314.3,
+          "rmse_m": 0.37,
+          "peak_tilt_deg": 6.7,
+          "jitter": 0.225,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_real": {
+          "name": "PPO (S2 real)",
+          "survival_s": 13.21,
+          "reward": 874.8,
+          "rmse_m": 5.81,
+          "peak_tilt_deg": 54.6,
+          "jitter": 0.101,
+          "success_rate": 0.0,
+          "top_outcome": "Out of bounds (6/10)"
+        }
+      },
+      "h135": {
+        "pid": {
+          "name": "PID",
+          "survival_s": 20.0,
+          "reward": 1540.9,
+          "rmse_m": 3.66,
+          "peak_tilt_deg": 15.4,
+          "jitter": 0.013,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_assist": {
+          "name": "PPO (S1 assist)",
+          "survival_s": 20.0,
+          "reward": 2318.5,
+          "rmse_m": 0.4,
+          "peak_tilt_deg": 6.9,
+          "jitter": 0.144,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_real": {
+          "name": "PPO (S2 real)",
+          "survival_s": 16.96,
+          "reward": 1203.2,
+          "rmse_m": 5.0,
+          "peak_tilt_deg": 68.5,
+          "jitter": 0.113,
+          "success_rate": 0.0,
+          "top_outcome": "Tail rotor / tail bumper strike (5/10)"
+        }
+      },
+      "mi8": {
+        "pid": {
+          "name": "PID",
+          "survival_s": 20.0,
+          "reward": 1250.3,
+          "rmse_m": 7.76,
+          "peak_tilt_deg": 17.4,
+          "jitter": 0.015,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_assist": {
+          "name": "PPO (S1 assist)",
+          "survival_s": 20.0,
+          "reward": 2309.5,
+          "rmse_m": 0.42,
+          "peak_tilt_deg": 7.0,
+          "jitter": 0.158,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_real": {
+          "name": "PPO (S2 real)",
+          "survival_s": 18.47,
+          "reward": 1587.7,
+          "rmse_m": 4.96,
+          "peak_tilt_deg": 43.4,
+          "jitter": 0.103,
+          "success_rate": 0.6,
+          "top_outcome": "Survived 20s (6/10)"
+        }
+      },
+      "mi24": {
+        "pid": {
+          "name": "PID",
+          "survival_s": 20.0,
+          "reward": 1328.0,
+          "rmse_m": 5.92,
+          "peak_tilt_deg": 17.3,
+          "jitter": 0.015,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_assist": {
+          "name": "PPO (S1 assist)",
+          "survival_s": 20.0,
+          "reward": 2310.7,
+          "rmse_m": 0.4,
+          "peak_tilt_deg": 6.6,
+          "jitter": 0.198,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_real": {
+          "name": "PPO (S2 real)",
+          "survival_s": 19.02,
+          "reward": 1837.7,
+          "rmse_m": 2.18,
+          "peak_tilt_deg": 28.0,
+          "jitter": 0.132,
+          "success_rate": 0.7,
+          "top_outcome": "Survived 20s (7/10)"
+        }
+      },
+      "mi35": {
+        "pid": {
+          "name": "PID",
+          "survival_s": 20.0,
+          "reward": 1355.3,
+          "rmse_m": 5.5,
+          "peak_tilt_deg": 17.1,
+          "jitter": 0.015,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_assist": {
+          "name": "PPO (S1 assist)",
+          "survival_s": 20.0,
+          "reward": 2301.0,
+          "rmse_m": 0.43,
+          "peak_tilt_deg": 7.0,
+          "jitter": 0.14,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_real": {
+          "name": "PPO (S2 real)",
+          "survival_s": 16.14,
+          "reward": 1262.1,
+          "rmse_m": 3.38,
+          "peak_tilt_deg": 48.8,
+          "jitter": 0.122,
+          "success_rate": 0.1,
+          "top_outcome": "Tail rotor / tail bumper strike (7/10)"
+        }
+      },
+      "ah64": {
+        "pid": {
+          "name": "PID",
+          "survival_s": 20.0,
+          "reward": 1479.1,
+          "rmse_m": 4.12,
+          "peak_tilt_deg": 16.4,
+          "jitter": 0.014,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_assist": {
+          "name": "PPO (S1 assist)",
+          "survival_s": 20.0,
+          "reward": 2287.4,
+          "rmse_m": 0.41,
+          "peak_tilt_deg": 8.0,
+          "jitter": 0.209,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_real": {
+          "name": "PPO (S2 real)",
+          "survival_s": 20.0,
+          "reward": 2247.4,
+          "rmse_m": 0.45,
+          "peak_tilt_deg": 11.5,
+          "jitter": 0.195,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        }
+      },
+      "ah1": {
+        "pid": {
+          "name": "PID",
+          "survival_s": 20.0,
+          "reward": 1582.9,
+          "rmse_m": 3.26,
+          "peak_tilt_deg": 15.4,
+          "jitter": 0.013,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_assist": {
+          "name": "PPO (S1 assist)",
+          "survival_s": 20.0,
+          "reward": 2300.2,
+          "rmse_m": 0.43,
+          "peak_tilt_deg": 6.0,
+          "jitter": 0.215,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        },
+        "ppo_real": {
+          "name": "PPO (S2 real)",
+          "survival_s": 20.0,
+          "reward": 2258.5,
+          "rmse_m": 0.42,
+          "peak_tilt_deg": 8.4,
+          "jitter": 0.231,
+          "success_rate": 1.0,
+          "top_outcome": "Survived 20s (10/10)"
+        }
+      }
+    },
+    "r44_to_mi8_transfer": {
+      "ppo_r44_assist": {
+        "name": "R44 PPO (S1 Assist) -> Mi-8",
+        "survival_s": 20.0,
+        "reward": 1680.7,
+        "rmse_m": 3.79,
+        "peak_tilt_deg": 6.4,
+        "jitter": 0.017,
+        "success_rate": 1.0,
+        "top_outcome": "Survived 20s (10/10)"
+      },
+      "ppo_r44_real": {
+        "name": "R44 PPO (S2 Real) -> Mi-8",
+        "survival_s": 17.91,
+        "reward": 1495.4,
+        "rmse_m": 3.85,
+        "peak_tilt_deg": 28.3,
+        "jitter": 0.058,
+        "success_rate": 0.6,
+        "top_outcome": "Survived 20s (6/10)"
+      }
+    }
+  }
+}

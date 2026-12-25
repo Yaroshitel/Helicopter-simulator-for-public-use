@@ -101,43 +101,43 @@
   "cells": {
     "random": {
       "r44_assist": {
-        "survival_s": 6.93,
-        "reward": 249.6,
-        "rmse_m": 10.81,
-        "peak_tilt_deg": 9.7,
-        "jitter": 1.561,
-        "top_outcome": "Out of bounds (8/10)"
-      },
-      "r44_real": {
-        "survival_s": 7.79,
-        "reward": 266.6,
-        "rmse_m": 11.06,
-        "peak_tilt_deg": 15.1,
-        "jitter": 1.569,
+        "survival_s": 6.83,
+        "reward": 253.8,
+        "rmse_m": 10.24,
+        "peak_tilt_deg": 9.1,
+        "jitter": 1.559,
         "top_outcome": "Out of bounds (7/10)"
       },
+      "r44_real": {
+        "survival_s": 7.0,
+        "reward": 243.8,
+        "rmse_m": 10.79,
+        "peak_tilt_deg": 14.6,
+        "jitter": 1.567,
+        "top_outcome": "Out of bounds (9/10)"
+      },
       "r44_storm": {
-        "survival_s": 7.91,
-        "reward": 272.2,
-        "rmse_m": 11.43,
-        "peak_tilt_deg": 16.6,
-        "jitter": 1.563,
+        "survival_s": 7.36,
+        "reward": 243.7,
+        "rmse_m": 11.61,
+        "peak_tilt_deg": 14.7,
+        "jitter": 1.557,
         "top_outcome": "Out of bounds (10/10)"
       },
       "r44_gyro_fail": {
-        "survival_s": 6.8,
-        "reward": 247.8,
-        "rmse_m": 10.04,
-        "peak_tilt_deg": 15.0,
-        "jitter": 1.556,
+        "survival_s": 7.54,
+        "reward": 255.3,
+        "rmse_m": 10.8,
+        "peak_tilt_deg": 14.1,
+        "jitter": 1.554,
         "top_outcome": "Out of bounds (9/10)"
       },
       "mi8_transfer": {
-        "survival_s": 6.66,
-        "reward": 228.0,
-        "rmse_m": 11.15,
-        "peak_tilt_deg": 11.1,
-        "jitter": 1.545,
+        "survival_s": 7.43,
+        "reward": 269.2,
+        "rmse_m": 11.48,
+        "peak_tilt_deg": 10.3,
+        "jitter": 1.549,
         "top_outcome": "Out of bounds (10/10)"
       }
     },
@@ -152,23 +152,23 @@
       },
       "r44_real": {
         "survival_s": 7.1,
-        "reward": 383.7,
+        "reward": 383.8,
         "rmse_m": 6.67,
         "peak_tilt_deg": 64.2,
         "jitter": 0.016,
         "top_outcome": "Out of bounds (3/10)"
       },
       "r44_storm": {
-        "survival_s": 7.15,
-        "reward": 373.9,
+        "survival_s": 7.17,
+        "reward": 374.9,
         "rmse_m": 6.64,
-        "peak_tilt_deg": 58.6,
+        "peak_tilt_deg": 58.8,
         "jitter": 0.017,
         "top_outcome": "Out of bounds (5/10)"
       },
       "r44_gyro_fail": {
         "survival_s": 7.1,
-        "reward": 383.7,
+        "reward": 383.8,
         "rmse_m": 6.67,
         "peak_tilt_deg": 64.2,
         "jitter": 0.016,
@@ -176,8 +176,8 @@
       },
       "mi8_transfer": {
         "survival_s": 7.6,
-        "reward": 383.9,
-        "rmse_m": 7.33,
+        "reward": 383.8,
+        "rmse_m": 7.34,
         "peak_tilt_deg": 65.7,
         "jitter": 0.016,
         "top_outcome": "Out of bounds (3/10)"
@@ -218,8 +218,8 @@
       },
       "mi8_transfer": {
         "survival_s": 19.81,
-        "reward": 1174.3,
-        "rmse_m": 9.64,
+        "reward": 1174.2,
+        "rmse_m": 9.65,
         "peak_tilt_deg": 15.8,
         "jitter": 0.013,
         "top_outcome": "Survived 20s (9/10)"
@@ -227,128 +227,128 @@
     },
     "ppo_blind": {
       "r44_assist": {
-        "survival_s": 13.67,
-        "reward": 861.8,
-        "rmse_m": 3.4,
-        "peak_tilt_deg": 26.6,
-        "jitter": 0.145,
-        "top_outcome": "Mast bumping (7/10)"
+        "survival_s": 20.0,
+        "reward": 1676.6,
+        "rmse_m": 2.07,
+        "peak_tilt_deg": 20.3,
+        "jitter": 0.18,
+        "top_outcome": "Survived 20s (10/10)"
       },
       "r44_real": {
         "survival_s": 20.0,
-        "reward": 1247.5,
-        "rmse_m": 4.02,
-        "peak_tilt_deg": 29.8,
-        "jitter": 0.13,
+        "reward": 1475.2,
+        "rmse_m": 2.76,
+        "peak_tilt_deg": 25.4,
+        "jitter": 0.166,
         "top_outcome": "Survived 20s (10/10)"
       },
       "r44_storm": {
-        "survival_s": 15.27,
-        "reward": 1048.7,
-        "rmse_m": 2.56,
-        "peak_tilt_deg": 27.6,
-        "jitter": 0.137,
-        "top_outcome": "Mast bumping (6/10)"
+        "survival_s": 20.0,
+        "reward": 1470.9,
+        "rmse_m": 3.09,
+        "peak_tilt_deg": 32.9,
+        "jitter": 0.157,
+        "top_outcome": "Survived 20s (10/10)"
       },
       "r44_gyro_fail": {
         "survival_s": 20.0,
-        "reward": 2349.0,
+        "reward": 2342.5,
         "rmse_m": 0.25,
-        "peak_tilt_deg": 5.9,
-        "jitter": 0.277,
+        "peak_tilt_deg": 5.8,
+        "jitter": 0.296,
         "top_outcome": "Survived 20s (10/10)"
       },
       "mi8_transfer": {
-        "survival_s": 15.21,
-        "reward": 644.4,
-        "rmse_m": 9.13,
-        "peak_tilt_deg": 53.0,
-        "jitter": 0.061,
+        "survival_s": 9.45,
+        "reward": 335.5,
+        "rmse_m": 9.38,
+        "peak_tilt_deg": 52.9,
+        "jitter": 0.065,
         "top_outcome": "Out of bounds (5/10)"
       }
     },
     "ppo_assist": {
       "r44_assist": {
         "survival_s": 20.0,
-        "reward": 2357.8,
-        "rmse_m": 0.32,
+        "reward": 2362.1,
+        "rmse_m": 0.35,
         "peak_tilt_deg": 5.1,
-        "jitter": 0.234,
+        "jitter": 0.125,
         "top_outcome": "Survived 20s (10/10)"
       },
       "r44_real": {
         "survival_s": 20.0,
-        "reward": 2357.6,
-        "rmse_m": 0.32,
+        "reward": 2362.1,
+        "rmse_m": 0.35,
         "peak_tilt_deg": 5.1,
-        "jitter": 0.237,
+        "jitter": 0.125,
         "top_outcome": "Survived 20s (10/10)"
       },
       "r44_storm": {
         "survival_s": 20.0,
-        "reward": 2129.5,
-        "rmse_m": 1.18,
+        "reward": 2021.2,
+        "rmse_m": 1.6,
         "peak_tilt_deg": 5.2,
-        "jitter": 0.132,
+        "jitter": 0.01,
         "top_outcome": "Survived 20s (10/10)"
       },
       "r44_gyro_fail": {
         "survival_s": 20.0,
-        "reward": 1978.4,
-        "rmse_m": 0.95,
-        "peak_tilt_deg": 23.2,
-        "jitter": 0.161,
+        "reward": 2325.4,
+        "rmse_m": 0.32,
+        "peak_tilt_deg": 5.9,
+        "jitter": 0.221,
         "top_outcome": "Survived 20s (10/10)"
       },
       "mi8_transfer": {
         "survival_s": 20.0,
-        "reward": 1847.2,
-        "rmse_m": 2.1,
+        "reward": 1691.4,
+        "rmse_m": 3.74,
         "peak_tilt_deg": 6.8,
-        "jitter": 0.063,
+        "jitter": 0.017,
         "top_outcome": "Survived 20s (10/10)"
       }
     },
     "ppo_real": {
       "r44_assist": {
         "survival_s": 20.0,
-        "reward": 2376.9,
+        "reward": 2356.3,
         "rmse_m": 0.27,
         "peak_tilt_deg": 5.4,
-        "jitter": 0.115,
+        "jitter": 0.345,
         "top_outcome": "Survived 20s (10/10)"
       },
       "r44_real": {
         "survival_s": 20.0,
-        "reward": 2376.8,
+        "reward": 2356.4,
         "rmse_m": 0.27,
-        "peak_tilt_deg": 5.4,
-        "jitter": 0.114,
+        "peak_tilt_deg": 5.5,
+        "jitter": 0.345,
         "top_outcome": "Survived 20s (10/10)"
       },
       "r44_storm": {
         "survival_s": 20.0,
-        "reward": 2306.1,
-        "rmse_m": 0.6,
-        "peak_tilt_deg": 5.5,
-        "jitter": 0.175,
+        "reward": 2275.6,
+        "rmse_m": 0.66,
+        "peak_tilt_deg": 5.4,
+        "jitter": 0.336,
         "top_outcome": "Survived 20s (10/10)"
       },
       "r44_gyro_fail": {
         "survival_s": 20.0,
-        "reward": 2241.0,
-        "rmse_m": 0.36,
-        "peak_tilt_deg": 10.5,
-        "jitter": 0.18,
+        "reward": 2260.7,
+        "rmse_m": 0.31,
+        "peak_tilt_deg": 10.8,
+        "jitter": 0.193,
         "top_outcome": "Survived 20s (10/10)"
       },
       "mi8_transfer": {
-        "survival_s": 18.95,
-        "reward": 1559.9,
-        "rmse_m": 3.64,
-        "peak_tilt_deg": 32.1,
-        "jitter": 0.051,
-        "top_outcome": "Survived 20s (6/10)"
+        "survival_s": 17.42,
+        "reward": 1428.2,
+        "rmse_m": 4.23,
+        "peak_tilt_deg": 26.9,
+        "jitter": 0.059,
+        "top_outcome": "Survived 20s (5/10)"
       }
     }
   }

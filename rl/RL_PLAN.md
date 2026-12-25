@@ -84,6 +84,13 @@ Turn the existing Godot helicopter simulator (Robinson R44 & Mil Mi-8) into a **
   - Documented 4 key empirical findings (Untrained-channel mast bumping, R44→Mi-8 dynamics overfitting, unseen 10 m/s wind mastery, and PID smoothness vs. PPO precision) in `rl/README.md` and pushed cleanly to branch `rl-hover-benchmark`.
 - **Optional Future Missions:** Universal R44+Mi-8 Domain Randomization, pad takeoff-to-hover, VRS recovery, or FAI hanging water-bucket slalom.
 
+### Phase 6 — 10-Helicopter Weight Audit, Simulator Fixes & Full-Fleet RL Benchmark ✅ COMPLETED
+- **Files:** `rl/docs/PHYSICS_AUDIT.md`, `rl/docs/charts/`, `rl/docs/data/`, `rl/models/<air>/`, `rl/sim.py`, `rl/env.py`, `rl/train.py`, `rl/eval_pilot.py`, `rl/experiments.py`, `rl/bridge.py`, `rl/README.md`, `native/scripts/sim.gd`, `native/scripts/aircraft_db.gd`, `native/scripts/ai_bridge.gd`
+- **Completed:**
+  - Audited all 10 helicopters (`610–11,100 kg`) and resolved 10 weight, powertrain, governor, and scale-invariance discrepancies in Godot and Python (`98/98` parity & Gymnasium tests passing, `<= 3.86e-5 m` drift).
+  - Trained both `assist` (`lev=1.0`) and `real` (`lev=0.0`) PPO hover pilots for all 10 helicopters (`20` models + `ppo_r44_blind`), organized cleanly under `rl/models/<air>/` — **20/20 passed** with `20.00 s` (`10/10`) survival and `0.27–0.49 m` RMSE.
+  - Published the full 10-helicopter presentation in `rl/README.md` with charts in `rl/docs/charts/` and raw JSON data in `rl/docs/data/`.
+
 ---
 
 ## 4. Workflow & Orchestration Notes
