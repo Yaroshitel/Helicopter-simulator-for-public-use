@@ -65,10 +65,11 @@ Before teaching any AI to fly, we audited every helicopter across the **18.2× w
 
 ![10-Helicopter Weight & Physics Scaling Audit](docs/charts/fleet_physics_scaling.png)
 
-> **How to read this chart (3 panels left to right):**
-> - **Left panel (Hover Collective — Before vs. After):** Bars show how high you have to pull the collective lever just to hover. The faded bars on `H135`, `Mi-24`, `Mi-35`, and `AH-64` were way too high (close to the ceiling); the solid bars after our fix bring **all 10 helicopters** neatly into the green target zone (`0.51–0.63`).
-> - **Middle panel (Idle Rotor Stability):** Shows how much the rotor speed spiked or sagged right after Quick Start. Before our fix (orange/red), heavy turbines jumped up `+5%` and dropped `-2.5%`. After our fix (green), every turbine sits dead flat on its target line (`0%` error).
-> - **Right panel (Weight vs. Inertia & Disk Loading):** Plots helicopter weight (horizontal) against rotational inertia and disk loading. Smooth upward trends confirm that heavier helicopters feel genuinely heavier, slower to tilt, and require proportionally more lift.
+> **How to read this 2×2 chart:**
+> - **Top-Left (Hover Collective — Before vs. After):** Bars show how high you must pull the collective lever (`0` = bottom, `1` = top) just to hover. The faded bars on `H135`, `Mi-24`, `Mi-35`, and `AH-64` were way too close to the ceiling (`0.67–0.74` empty, `0.80–0.87` with cargo); the solid post-fix bars bring **all 10 helicopters** neatly into the comfortable `0.51–0.63` zone.
+> - **Top-Right (Power Scaling across the 18.2× Weight Range):** Plots weight vs. hover power (blue/orange) and net engine power (green) on a log-log scale. The green line stays safely above the hover curves, confirming realistic power margins from the 610 kg R22 up to the 11,100 kg Mi-35M.
+> - **Bottom-Left (Rotational Inertia Ratios):** Plots normalized pitch/yaw/roll/rotor inertia (`I / M·R²`) across all 10 helicopters—staying inside tight, physically consistent bands so heavier helicopters feel proportionally heavier and slower to turn.
+> - **Bottom-Right (Startup Idle Rotor Speed `Nr`):** Dashed lines with `×` markers show the old `+5%` overspeed spike and `-2.5%` dip after Quick Start; the flat solid horizontal lines show our post-fix rotor speed locked dead-on `95%` (Soviet) and `100%` (Western) from second zero!
 
 ### All 10 Helicopters at a Glance (Lightest → Heaviest Classes)
 
@@ -95,10 +96,13 @@ Each of the 10 helicopters was trained with the exact same 2-stage curriculum (`
 
 ![10-Helicopter Unassisted Hover Benchmark](docs/charts/fleet_comparison.png)
 
-> **How to read this chart (Unassisted "Real" Physics, `lev_scale = 0.0`):**
-> - Each helicopter is listed along the bottom from `r22` to `ah1`.
-> - **Top panel (Hover Score out of 2,400 — higher is better):** The green and blue lines at the very top (`~2,350+`) are our trained AI pilots (**PPO S2 Real** & **PPO S1 Assist**)—nearly perfect across all 10 helicopters! The yellow line (`~1,200–1,600`) is the classic **PID autopilot**, and the red/gray lines at the bottom (`120–540`) are **Naive / Hands-Off / Random** crashing early.
-> - **Bottom panel (Average Drift Distance `RMSE` in meters — lower is better):** Our **PPO S2 Real** AI stays locked within **`0.27–0.34 meters`** (~1 foot!) of the target center on every single aircraft—roughly **18× more accurate** than the classic PID autopilot (`3.3–9.0 meters` drift)!
+> **How to read this 6-panel chart (Unassisted "Real" Physics, `lev_scale = 0.0`):**
+> - **Top-Left (Hover Score out of 2,400 — higher is better):** Green (**PPO S2 Real**) and blue (**PPO S1 Assist**) hug the very top (`~2,350–2,373`) on every helicopter; **PID** (purple) sits around `1,226–1,630`, while **Naive** and **Hands-Off** crash near `400–540`.
+> - **Top-Middle (Drift Distance `RMSE` in meters, log scale — lower is better):** Our **PPO S2 Real** AI hugs the bottom at **`0.27–0.34 m`** (~1 foot!) across all 10 helicopters—roughly **18× tighter** than PID (`3.3–9.0 m`).
+> - **Top-Right (Survival Time out of 20 s):** Both PPO lines and PID sit flat at the `20.0 s` ceiling (well above the `18.0 s` dashed pass line); Naive and Hands-Off die around `7–9 s`.
+> - **Bottom-Left (Peak Tilt Angle — lower is calmer):** PPO stays rock-steady at `5–6°`, PID leans `14–16°`, and Naive swings violently to `53°–63°` (PIO!).
+> - **Bottom-Middle (Stick Jitter — lower is smoother):** PID is silky smooth (`~0.01`), while PPO trades modest micro-corrections (`0.10–0.37`) for pinpoint accuracy.
+> - **Bottom-Right (Precision vs. Smoothness Scatter):** Each dot is one helicopter—PPO clusters at the top (`~2,360` score), PID sits in the middle-left (smooth but lower score), and Naive/Hands-Off sit at the bottom-left.
 
 <details>
 <summary><strong>Click to expand full 10-Helicopter Scoreboards (Unassisted <code>lev=0.0</code> & Assisted <code>lev=1.0</code> — all 120 pilot rows)</strong></summary>
@@ -245,11 +249,10 @@ Next, we threw two nasty surprises at the pilots across all 10 helicopters:
 
 ![10-Helicopter Stress & Generalization Matrix](docs/charts/fleet_stress_matrix.png)
 
-> **How to read this heatmap:**
-> - **Rows** = the 10 helicopters (`r22` at top down to `ah1` at bottom).
-> - **Columns** = test scenarios (normal assisted, normal unassisted, 10 m/s wind, and broken gyroscope).
-> - **Colors:** **Bright yellow/green (`~2,300+`)** = rock-solid mastery; **dark purple/blue (`< 1,500`)** = struggling or crashing.
-> - **The big surprise:** Look at column 3 vs. column 4! **PPO S2 Real** crushes the unseen `10 m/s` storm on every single helicopter (`2,251–2,347`, bright yellow!), *but* when its gyroscope breaks (column 4), some fine-tuned S2 models (`bell407`, `h135`, `mi35`) turn dark purple and wobble (`49°–69°` tilt) because they became deeply reliant on live gyro rates—while the gentler **PPO S1 Assist** stayed bright green across all 10 helicopters!
+> **How to read these two side-by-side heatmaps:**
+> - **Left heatmap (Hover Score out of 2,400):** **Bright yellow/green (`~2,300+`)** = rock-solid mastery; **dark purple/blue (`< 1,500`)** = struggling.
+> - **Right heatmap (Drift Distance `RMSE` in meters):** **Bright cream/yellow (`0.3–0.8 m`)** = pinpoint accuracy; **dark purple/black (`5–9 m`)** = drifting far away.
+> - **The big surprise:** Look at Column 3 vs. Column 4! **PPO Real** crushes the unseen `10 m/s` storm on every single helicopter (`2,251–2,347` score, `0.37–0.77 m` drift — bright yellow on both sides!), *but* when its gyroscope breaks (Column 4), some fine-tuned S2 models (`bell407`, `h135`, `mi35`) turn dark purple (`3.4–5.8 m` drift) because they became deeply reliant on live gyro rates—while the gentler **PPO S1 Assist** (shown in the table below) stayed `10/10` calm (`0.32–0.44 m`) across all 10 helicopters!
 
 | Aircraft | Normal Assist (PPO S1) | Normal Real (PPO S2) | 10 m/s Wind (PPO S1) | 10 m/s Wind (PPO S2) | 10 m/s Wind (PID) | Broken Gyro (PPO S1) | Broken Gyro (PPO S2) | Broken Gyro (PID) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
