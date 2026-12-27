@@ -984,17 +984,22 @@ func _fill_manual() -> void:
 
 func _gauge_guide(mi8: bool) -> void:
 	var T := Catalog.text(); var h = main.heli
+	if h == null: return
 	var vp: SubViewport = h.pn8_vp if mi8 else h.panel_vp
 	var list: Array = h.G8 if mi8 else h.GA
+	if vp == null or list == null or list.is_empty(): return
 	var PS: float = 1000.0 if mi8 else 1400.0
+	var gdict: Dictionary = T.guide8 if mi8 else T.guide
 	for g in list:
 		if g.get("dup", false): continue
+		var gid: String = str(g.id)
+		var guide_id: String = "alt" if gid == "galt" else gid
 		var at := AtlasTexture.new(); at.atlas = vp.get_texture()
 		var c := Vector2(vp.size) / 2 + Vector2(g.x, -g.y) * PS; var r: float = g.r * PS * 1.15
 		at.region = Rect2(c - Vector2(r, r), Vector2(2 * r, 2 * r))
 		man_t.add_image(at, 110, 110)
-		var nm: String = main.CTRL[g.id].n if main.CTRL.has(g.id) else g.id
-		var desc: String = (T.guide8 if mi8 else T.guide).get(g.id, main.CTRL[g.id].d if main.CTRL.has(g.id) else "")
+		var nm: String = main.CTRL[gid].n if main.CTRL.has(gid) else ("ALTIMETER" if gid == "galt" else gid)
+		var desc: String = gdict.get(guide_id, main.CTRL[gid].d if main.CTRL.has(gid) else "")
 		man_t.append_text("  [b]" + nm + "[/b]\n" + desc + "\n\n")
 
 func _diagram(id: String, mi8: bool) -> String:

@@ -1,170 +1,615 @@
-"""Builds a reference-matched, hard-surface Bell AH-1W SuperCobra (.glb & .blend) in Blender 4.2 LTS.
+"""Procedural Blender build script for Bell AH-1W SuperCobra (USMC HMLA-167).
 
-Visual hallmarks matched to Wikimedia Commons HMLA-167 AH-1W reference:
-  - Razor-slim (~0.99 m wide) flat-sided multi-chine armored tandem gunship hull
-  - USMC two-tone tactical light/medium ghost grey PBR livery (2048x1024 Albedo/Normal/ORM)
-    with low-vis '45' bort, USMC emblem, 'MARINES' tailboom lettering & red/black squadron check
-  - Angular flat-pane stepped tandem canopy with dark mullions, wipers & top/bottom wire cutters
-  - Snub nose M65/NTS EO turret + under-chin A/A49E-7 M197 3-barrel 20mm Gatling turret
-  - Wide-spaced twin GE T700 upper nacelles with upturned IR exhaust ducts & AN/ALQ-144 jammer
-  - Swept stub wings with olive-green M261 19-tube Hydra pods & quad Hellfire/TOW racks
-  - Compact low tubular skids (Z=0 ground contact)
-  - 2-blade wide-chord teetering main rotor (HUB z=3.60) & starboard (+X) 2-blade tail rotor
+Generates consolidated PBR atlases in tools/blender/textures/ah1/, builds the
+AH-1W exterior + tandem cockpit, bakes non-overlapping Cycles AO onto AH1_MainHull
+and AH1 cockpit panels, and exports:
+  - tools/blender/blend/ah1.blend
+  - native/models/ah1.glb
+
+Usage:
+  blender -b -P tools/blender/build_ah1.py
 """
+
+from __future__ import annotations
 
 import math
 import os
 import sys
 
+import bpy
+import numpy as np
+
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
-import bpy
-import numpy as np
-
 import heli_lib as H
-from build_mi8 import draw_flank_star, draw_flank_text
+import heli_weathered_tex as W
+import ah1_exterior as EXT
+import ah1_cockpit as CK
+
+
+INTERIOR_REGIONS = {
+    "charcoal": (0.00, 0.50, 0.50, 1.00),
+    "vinyl":    (0.50, 0.50, 1.00, 1.00),
+    "armor":    (0.00, 0.25, 0.50, 0.50),
+    "jambs":    (0.50, 0.25, 1.00, 0.50),
+    "liner":    (0.00, 0.00, 0.34, 0.25),
+    "fabric":   (0.34, 0.00, 0.68, 0.25),
+    "tread":    (0.68, 0.00, 1.00, 0.25),
+}
+
+HW_REGIONS = {
+    "exhaust":   (0.00, 0.00, 0.50, 1.00),
+    "pod_olive": (0.50, 0.00, 1.00, 1.00),
+}
+
+
+def _fill_rect(img: np.ndarray, x0: float, y0: float, x1: float, y1: float, col) -> None:
+    h, w = img.shape[:2]
+    ix0 = max(0, min(w, int(round(min(x0, x1)))))
+    ix1 = max(0, min(w, int(round(max(x0, x1)))))
+    iy0 = max(0, min(h, int(round(min(y0, y1)))))
+    iy1 = max(0, min(h, int(round(max(y0, y1)))))
+    if ix1 > ix0 and iy1 > iy0:
+        img[iy0:iy1, ix0:ix1] = col
+
+
+def _stroke_rect(img: np.ndarray, x0: float, y0: float, x1: float, y1: float, lw: float, col) -> None:
+    _fill_rect(img, x0, y0, x1, y0 + lw, col)
+    _fill_rect(img, x0, y1 - lw, x1, y1, col)
+    _fill_rect(img, x0, y0, x0 + lw, y1, col)
+    _fill_rect(img, x1 - lw, y0, x1, y1, col)
+
+
+def _draw_circle_disc(img: np.ndarray, cx: float, cy: float, r: float, col) -> None:
+    h, w = img.shape[:2]
+    x0 = max(0, int(math.floor(cx - r - 1)))
+    x1 = min(w, int(math.ceil(cx + r + 2)))
+    y0 = max(0, int(math.floor(cy - r - 1)))
+    y1 = min(h, int(math.ceil(cy + r + 2)))
+    if x1 <= x0 or y1 <= y0:
+        return
+    yy, xx = np.mgrid[y0:y1, x0:x1]
+    d = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2)
+    mask = np.clip(r + 0.5 - d, 0.0, 1.0)
+    if img.ndim == 3:
+        img[y0:y1, x0:x1] = img[y0:y1, x0:x1] * (1.0 - mask[:, :, None]) + np.asarray(col, dtype=np.float32) * mask[:, :, None]
+    else:
+        img[y0:y1, x0:x1] = img[y0:y1, x0:x1] * (1.0 - mask) + float(col) * mask
+
+
+def _assign_struct_uvs(struct_uv_jobs: list) -> None:
+    """Remaps UVs for each (obj, mat_idx, region_key) into consolidated INTERIOR_REGIONS."""
+    for obj, slot_idx, reg_key in struct_uv_jobs:
+        u0, v0, u1, v1 = INTERIOR_REGIONS[reg_key]
+        me = obj.data
+        uv_layer = me.uv_layers.active
+        if uv_layer is None:
+            H.smart_uv_unwrap(obj)
+            uv_layer = me.uv_layers.active
+        uv_data = uv_layer.data
+        polys = [p for p in me.polygons if p.material_index == slot_idx]
+        if not polys:
+            continue
+        umin, vmin = 1e9, 1e9
+        umax, vmax = -1e9, -1e9
+        for poly in polys:
+            for li in poly.loop_indices:
+                u, v = uv_data[li].uv
+                if u < umin:
+                    umin = u
+                if u > umax:
+                    umax = u
+                if v < vmin:
+                    vmin = v
+                if v > vmax:
+                    vmax = v
+        du = max(umax - umin, 1e-4)
+        dv = max(vmax - vmin, 1e-4)
+        pad_u = (u1 - u0) * 0.04
+        pad_v = (v1 - v0) * 0.04
+        ru0, ru1 = u0 + pad_u, u1 - pad_u
+        rv0, rv1 = v0 + pad_v, v1 - pad_v
+        for poly in polys:
+            for li in poly.loop_indices:
+                u, v = uv_data[li].uv
+                nu = (u - umin) / du
+                nv = (v - vmin) / dv
+                uv_data[li].uv = (ru0 + nu * (ru1 - ru0), rv0 + nv * (rv1 - rv0))
+
+
+def _rasterize_hull_livery_from_mesh(hull_objs: list, alb_path: str, nrm_path: str, orm_path: str) -> None:
+    """Rasterizes crisp USMC Ghost Grey TPS livery, rivets, seams & HMLA-167 'TV 08' directly onto lightmap UVs."""
+    w, h = 2048, 1024
+    x_map = np.zeros((h, w), dtype=np.float32)
+    y_map = np.zeros((h, w), dtype=np.float32)
+    z_map = np.zeros((h, w), dtype=np.float32)
+    nz_map = np.zeros((h, w), dtype=np.float32)
+    hit = np.zeros((h, w), dtype=bool)
+
+    for obj in hull_objs:
+        me = obj.data
+        uv_layer = me.uv_layers.active
+        if uv_layer is None:
+            continue
+        uv_data = uv_layer.data
+        verts = me.vertices
+        loops = me.loops
+        for poly in me.polygons:
+            if poly.material_index != 0 or len(poly.loop_indices) < 3:
+                continue
+            l0, l1, l2 = poly.loop_indices[0], poly.loop_indices[1], poly.loop_indices[2]
+            co0 = verts[loops[l0].vertex_index].co
+            co1 = verts[loops[l1].vertex_index].co
+            co2 = verts[loops[l2].vertex_index].co
+            uv0 = uv_data[l0].uv
+            uv1 = uv_data[l1].uv
+            uv2 = uv_data[l2].uv
+
+            px0, py0 = uv0.x * w, (1.0 - uv0.y) * h
+            px1, py1 = uv1.x * w, (1.0 - uv1.y) * h
+            px2, py2 = uv2.x * w, (1.0 - uv2.y) * h
+            denom = (py1 - py2) * (px0 - px2) + (px2 - px1) * (py0 - py2)
+            if abs(denom) < 1e-6:
+                continue
+
+            x_lo = max(0, int(np.floor(min(px0, px1, px2))) - 1)
+            x_hi = min(w - 1, int(np.ceil(max(px0, px1, px2))) + 1)
+            y_lo = max(0, int(np.floor(min(py0, py1, py2))) - 1)
+            y_hi = min(h - 1, int(np.ceil(max(py0, py1, py2))) + 1)
+            if x_hi < x_lo or y_hi < y_lo:
+                continue
+
+            xs = np.arange(x_lo, x_hi + 1, dtype=np.float32)[None, :]
+            ys = np.arange(y_lo, y_hi + 1, dtype=np.float32)[:, None]
+            w0 = ((py1 - py2) * (xs - px2) + (px2 - px1) * (ys - py2)) / denom
+            w1 = ((py2 - py0) * (xs - px2) + (px0 - px2) * (ys - py2)) / denom
+            w2 = 1.0 - w0 - w1
+            inside = (w0 >= -0.025) & (w1 >= -0.025) & (w2 >= -0.025)
+            if not np.any(inside):
+                continue
+
+            sub_hit = hit[y_lo:y_hi + 1, x_lo:x_hi + 1]
+            write_m = inside & (~sub_hit)
+            if not np.any(write_m):
+                continue
+            sub_hit[write_m] = True
+            x_map[y_lo:y_hi + 1, x_lo:x_hi + 1][write_m] = (w0 * co0.x + w1 * co1.x + w2 * co2.x)[write_m]
+            y_map[y_lo:y_hi + 1, x_lo:x_hi + 1][write_m] = (w0 * co0.y + w1 * co1.y + w2 * co2.y)[write_m]
+            z_map[y_lo:y_hi + 1, x_lo:x_hi + 1][write_m] = (w0 * co0.z + w1 * co1.z + w2 * co2.z)[write_m]
+            nz_map[y_lo:y_hi + 1, x_lo:x_hi + 1][write_m] = float(poly.normal.z)
+
+    # 4-pass island border dilation so mipmaps never bleed background texels
+    dil_hit = hit.copy()
+    for _ in range(4):
+        for dy_s, dx_s in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            src_y0 = max(0, -dy_s)
+            src_y1 = h - max(0, dy_s)
+            dst_y0 = max(0, dy_s)
+            dst_y1 = h - max(0, -dy_s)
+            src_x0 = max(0, -dx_s)
+            src_x1 = w - max(0, dx_s)
+            dst_x0 = max(0, dx_s)
+            dst_x1 = w - max(0, -dx_s)
+            fill = dil_hit[src_y0:src_y1, src_x0:src_x1] & (~dil_hit[dst_y0:dst_y1, dst_x0:dst_x1])
+            if np.any(fill):
+                x_map[dst_y0:dst_y1, dst_x0:dst_x1][fill] = x_map[src_y0:src_y1, src_x0:src_x1][fill]
+                y_map[dst_y0:dst_y1, dst_x0:dst_x1][fill] = y_map[src_y0:src_y1, src_x0:src_x1][fill]
+                z_map[dst_y0:dst_y1, dst_x0:dst_x1][fill] = z_map[src_y0:src_y1, src_x0:src_x1][fill]
+                nz_map[dst_y0:dst_y1, dst_x0:dst_x1][fill] = nz_map[src_y0:src_y1, src_x0:src_x1][fill]
+                dil_hit[dst_y0:dst_y1, dst_x0:dst_x1][fill] = True
+
+    # USMC TPS Two-Tone Ghost Grey (FS 35237 upper / FS 36320 belly & lower flanks)
+    top_grey = np.array([0.36, 0.40, 0.45], dtype=np.float32)
+    low_grey = np.array([0.45, 0.50, 0.55], dtype=np.float32)
+    antiglare = np.array([0.11, 0.12, 0.13], dtype=np.float32)
+
+    img = np.ones((h, w, 3), dtype=np.float32)
+    hmap = np.full((h, w), 0.50, dtype=np.float32)
+    orm = np.ones((h, w, 3), dtype=np.float32)
+    orm[:, :, 1] = 0.64  # Matte USMC tactical paint roughness
+    orm[:, :, 2] = 0.14  # Low metallic dielectric coating
+
+    # Subtle weathered grain
+    rng = np.random.default_rng(167)
+    grain = rng.normal(0.0, 0.014, size=(h // 2, w // 2)).astype(np.float32)
+    grain = np.repeat(np.repeat(grain, 2, axis=0), 2, axis=1)
+
+    is_belly = (nz_map < -0.42) | (z_map < 1.38)
+    blend = np.clip((z_map - 1.30) / 0.34, 0.0, 1.0)
+    for c in range(3):
+        img[:, :, c] = np.clip(low_grey[c] * (1.0 - blend) + top_grey[c] * blend + grain, 0.04, 0.96)
+
+    # Anti-glare matte black strip ahead of CPG windscreen
+    is_ag = (y_map > 4.26) & (y_map < 4.92) & (z_map > 1.34) & (np.abs(x_map) < 0.25)
+    for c in range(3):
+        img[:, :, c] = np.where(is_ag, antiglare[c], img[:, :, c])
+    orm[:, :, 1] = np.where(is_ag, 0.84, orm[:, :, 1])
+
+    # Crisp panel seams & rivets in 3D aircraft coordinates
+    flank = (~is_belly) & (np.abs(x_map) > 0.18)
+    for y_seam in (-2.00, -1.35, -0.60, 0.05, 0.85, 1.60, 2.15, 2.62, 3.68, 4.32):
+        m = np.abs(y_map - y_seam) < 0.005
+        hmap[m] = 0.30
+        img[m] *= 0.82
+        orm[m, 1] = 0.78
+    for z_seam in (1.16, 1.54, 1.90):
+        m = flank & (np.abs(z_map - z_seam) < 0.0045)
+        hmap[m] = 0.32
+        img[m] *= 0.84
+        orm[m, 1] = 0.76
+
+    # Tactical dark-grey USMC national star-bar & '08' squadron stencil on nose/flanks
+    ew, eh = 384, 160
+    emblem = np.zeros((eh, ew, 4), dtype=np.float32)
+    t_rgb = (0.19, 0.22, 0.25)
+    W.draw_vector_text(emblem, "08", 110, 82, 92.0, color=(*t_rgb, 1.0), aspect_x=0.76, stroke_frac=0.14)
+    W.draw_vector_text(emblem, "DANGER", 285, 82, 36.0, color=(0.56, 0.18, 0.16, 1.0), aspect_x=0.78, stroke_frac=0.13)
+
+    u_em = np.where(x_map > 0.0, (y_map - (-0.30)) / 1.10, (0.80 - y_map) / 1.10)
+    v_em = (1.72 - z_map) / 0.42
+    m_em = flank & (u_em >= 0.0) & (u_em <= 1.0) & (v_em >= 0.0) & (v_em <= 1.0) & (y_map > -0.35) & (y_map < 0.85)
+    if np.any(m_em):
+        ix = np.clip((u_em[m_em] * (ew - 1)).astype(np.int32), 0, ew - 1)
+        iy = np.clip((v_em[m_em] * (eh - 1)).astype(np.int32), 0, eh - 1)
+        a_em = emblem[iy, ix, 3]
+        for c in range(3):
+            cur = img[:, :, c][m_em]
+            img[:, :, c][m_em] = cur * (1.0 - a_em) + emblem[iy, ix, c] * a_em
+
+    W.apply_belly_grime(img, orm, is_belly.astype(np.float32), dust_color=(0.30, 0.29, 0.27), intensity=0.22, seed=1672)
+
+    W.write_png(alb_path, img)
+    W.write_png(nrm_path, W.height_to_normal(hmap, strength=2.2))
+    W.write_png(orm_path, orm)
+
+
+def _generate_trim_pbr(tex_dir: str) -> tuple[str, str, str]:
+    """1024x1024 consolidated trim atlas: USMC Ghost Grey + HMLA-167 2x2 check + 'MARINES' stencil."""
+    W_PX, H_PX = 1024, 1024
+    alb, hmap, orm = W.make_painted_metal(
+        H_PX, W_PX,
+        base_rgb=(0.38, 0.42, 0.47),
+        dark_rgb=(0.24, 0.27, 0.31),
+        rough=0.62, metal=0.16,
+        chip_intensity=0.35, grime_intensity=0.22, seed=1673,
+    )
+
+    # Bottom-half panel seams
+    for sx in (128, 256, 384, 512):
+        _fill_rect(alb, sx - 1, 0, sx + 1, H_PX, (0.28, 0.31, 0.36))
+        _fill_rect(hmap, sx - 1, 0, sx + 1, H_PX, 0.32)
+
+    # UV rect (0.54, 0.74, 0.74, 0.96) -> v in [0.74, 0.96] -> y_px in [41, 266]
+    # HMLA-167 Gunfighter 2x2 red & black squadron checkerboard
+    cx0, cy0, cx1, cy1 = int(0.54 * W_PX), int((1.0 - 0.96) * H_PX), int(0.74 * W_PX), int((1.0 - 0.74) * H_PX)
+    mx, my = (cx0 + cx1) // 2, (cy0 + cy1) // 2
+    red_c = (0.76, 0.12, 0.12)
+    blk_c = (0.08, 0.09, 0.10)
+    _fill_rect(alb, cx0, cy0, mx, my, red_c)
+    _fill_rect(alb, mx, cy0, cx1, my, blk_c)
+    _fill_rect(alb, cx0, my, mx, cy1, blk_c)
+    _fill_rect(alb, mx, my, cx1, cy1, red_c)
+    _stroke_rect(alb, cx0, cy0, cx1, cy1, 3, (0.14, 0.15, 0.17))
+
+    # UV rect (0.54, 0.52, 0.98, 0.70) -> v in [0.52, 0.70] -> y_px in [307, 491]
+    # 'MARINES' dark tactical tailboom stencil
+    mx0, my0, mx1, my1 = int(0.54 * W_PX), int((1.0 - 0.70) * H_PX), int(0.98 * W_PX), int((1.0 - 0.52) * H_PX)
+    _fill_rect(alb, mx0, my0, mx1, my1, (0.38, 0.42, 0.47))
+    W.draw_vector_text(
+        alb, "MARINES",
+        (mx0 + mx1) * 0.5, (my0 + my1) * 0.5, 62.0,
+        color=(0.15, 0.17, 0.20), aspect_x=0.76, stroke_frac=0.14,
+    )
+
+    return (
+        W.write_png(os.path.join(tex_dir, "ah1_trim_alb.png"), alb),
+        W.write_png(os.path.join(tex_dir, "ah1_trim_nrm.png"), W.height_to_normal(hmap, strength=2.2)),
+        W.write_png(os.path.join(tex_dir, "ah1_trim_orm.png"), orm),
+    )
+
+
+def _generate_interior_pbr(tex_dir: str) -> tuple[str, str, str]:
+    """1024x1024 consolidated cockpit structure + AH1_InteriorHull + AH1_FrameJambs PBR atlas."""
+    W_PX, H_PX = 1024, 1024
+    alb = np.zeros((H_PX, W_PX, 3), dtype=np.float32)
+    hmap = np.full((H_PX, W_PX), 0.50, dtype=np.float32)
+    orm = np.ones((H_PX, W_PX, 3), dtype=np.float32)
+
+    def reg_slice(key: str):
+        u0, v0, u1, v1 = INTERIOR_REGIONS[key]
+        x0, x1 = int(round(u0 * W_PX)), int(round(u1 * W_PX))
+        y0, y1 = int(round((1.0 - v1) * H_PX)), int(round((1.0 - v0) * H_PX))
+        return slice(y0, y1), slice(x0, x1), y1 - y0, x1 - x0
+
+    # Charcoal Matte Cockpit Structure (#1d2126)
+    sy, sx, rh, rw = reg_slice("charcoal")
+    a, hm, om = W.make_painted_metal(
+        rh, rw, base_rgb=(0.115, 0.128, 0.148), dark_rgb=(0.075, 0.085, 0.098),
+        rough=0.60, metal=0.18, chip_intensity=0.34, grime_intensity=0.15, seed=1681,
+    )
+    alb[sy, sx], hmap[sy, sx], orm[sy, sx] = a, hm, om
+
+    # Matte Padded Vinyl Glare Shield
+    sy, sx, rh, rw = reg_slice("vinyl")
+    a, hm, om = W.make_painted_metal(
+        rh, rw, base_rgb=(0.10, 0.105, 0.118), dark_rgb=(0.06, 0.065, 0.074),
+        rough=0.68, metal=0.04, chip_intensity=0.04, grime_intensity=0.14, seed=1682,
+    )
+    alb[sy, sx], hmap[sy, sx], orm[sy, sx] = a, hm, om
+
+    # AH1_InteriorHull Matte Dark Grey Kevlar Armor
+    sy, sx, rh, rw = reg_slice("armor")
+    a, hm, om = W.make_painted_metal(
+        rh, rw, base_rgb=(0.135, 0.148, 0.165), dark_rgb=(0.085, 0.095, 0.110),
+        rough=0.62, metal=0.16, chip_intensity=0.28, grime_intensity=0.18, seed=1683,
+    )
+    alb[sy, sx], hmap[sy, sx], orm[sy, sx] = a, hm, om
+
+    # AH1_FrameJambs Anodized Canopy Cutout Reveals
+    sy, sx, rh, rw = reg_slice("jambs")
+    a, hm, om = W.make_painted_metal(
+        rh, rw, base_rgb=(0.11, 0.12, 0.135), dark_rgb=(0.07, 0.078, 0.088),
+        rough=0.52, metal=0.32, chip_intensity=0.38, grime_intensity=0.10, seed=1684,
+    )
+    alb[sy, sx], hmap[sy, sx], orm[sy, sx] = a, hm, om
+
+    # Ribbed Cockpit Ballistic Liner
+    sy, sx, rh, rw = reg_slice("liner")
+    a, hm, om = W.make_painted_metal(
+        rh, rw, base_rgb=(0.14, 0.155, 0.172), dark_rgb=(0.09, 0.10, 0.115),
+        rough=0.78, metal=0.04, chip_intensity=0.05, grime_intensity=0.14, seed=1685,
+    )
+    yy = np.linspace(0.0, 1.0, rh)[:, None]
+    rib = 0.5 + 0.5 * np.sin(yy * math.tau * 8.0)
+    a *= (0.86 + 0.14 * rib[:, :, None])
+    hm = 0.38 + 0.24 * rib
+    alb[sy, sx], hmap[sy, sx], orm[sy, sx] = a, hm, om
+
+    # Olive-Drab Tactical Ballistic Nylon Chair Fabric
+    sy, sx, rh, rw = reg_slice("fabric")
+    a, hm, om = W.make_painted_metal(
+        rh, rw, base_rgb=(0.19, 0.22, 0.17), dark_rgb=(0.13, 0.15, 0.11),
+        rough=0.84, metal=0.02, chip_intensity=0.04, grime_intensity=0.16, seed=1686,
+    )
+    alb[sy, sx], hmap[sy, sx], orm[sy, sx] = a, hm, om
+
+    # Non-Skid Diamond Treadplate Deck
+    sy, sx, rh, rw = reg_slice("tread")
+    a, hm, om = W.make_treadplate_grime(
+        rh, rw, base_rgb=(0.11, 0.12, 0.13), dust_rgb=(0.24, 0.25, 0.24),
+        lug_freq=22, scuff_intensity=0.44, dust_intensity=0.22, seed=1687,
+    )
+    alb[sy, sx], hmap[sy, sx], orm[sy, sx] = a, hm, om
+
+    return (
+        W.write_png(os.path.join(tex_dir, "ah1_interior_alb.png"), alb),
+        W.write_png(os.path.join(tex_dir, "ah1_interior_nrm.png"), W.height_to_normal(hmap, strength=2.3)),
+        W.write_png(os.path.join(tex_dir, "ah1_interior_orm.png"), orm),
+    )
+
+
+def _generate_hw_pbr(tex_dir: str) -> tuple[str, str, str]:
+    """512x512 consolidated hardware atlas (heat-blued T700 IR exhaust + olive M261/Hellfire body)."""
+    W_PX, H_PX = 512, 512
+    alb = np.zeros((H_PX, W_PX, 3), dtype=np.float32)
+    hmap = np.full((H_PX, W_PX), 0.50, dtype=np.float32)
+    orm = np.ones((H_PX, W_PX, 3), dtype=np.float32)
+
+    # Left half: heat-blued titanium T700 IR exhaust
+    a_ex, h_ex, o_ex = W.make_painted_metal(
+        H_PX, W_PX // 2, base_rgb=(0.19, 0.17, 0.18), dark_rgb=(0.11, 0.10, 0.12),
+        rough=0.36, metal=0.78, chip_intensity=0.22, grime_intensity=0.36, seed=1691,
+    )
+    alb[:, :W_PX // 2], hmap[:, :W_PX // 2], orm[:, :W_PX // 2] = a_ex, h_ex, o_ex
+
+    # Right half: Olive drab M261 Hydra pod & missile airframe
+    a_od, h_od, o_od = W.make_painted_metal(
+        H_PX, W_PX // 2, base_rgb=(0.24, 0.28, 0.20), dark_rgb=(0.15, 0.18, 0.12),
+        rough=0.58, metal=0.20, chip_intensity=0.35, grime_intensity=0.20, seed=1692,
+    )
+    alb[:, W_PX // 2:], hmap[:, W_PX // 2:], orm[:, W_PX // 2:] = a_od, h_od, o_od
+
+    return (
+        W.write_png(os.path.join(tex_dir, "ah1_hw_alb.png"), alb),
+        W.write_png(os.path.join(tex_dir, "ah1_hw_nrm.png"), W.height_to_normal(hmap, strength=2.1)),
+        W.write_png(os.path.join(tex_dir, "ah1_hw_orm.png"), orm),
+    )
+
+
+def _generate_cockpit_panel_atlas(tex_dir: str) -> tuple[str, str, str, str]:
+    """2048x2048 Cobra matte black tactical panel atlas + NVG emerald-green emission map."""
+    W_PX, H_PX = CK.PANEL_ATLAS_W, CK.PANEL_ATLAS_H
+    alb = np.full((H_PX, W_PX, 3), (0.09, 0.10, 0.12), dtype=np.float32)
+    hmap = np.full((H_PX, W_PX), 0.50, dtype=np.float32)
+    orm = np.zeros((H_PX, W_PX, 3), dtype=np.float32)
+    orm[:, :, 0] = 1.0
+    orm[:, :, 1] = 0.62
+    orm[:, :, 2] = 0.12
+    em = np.zeros((H_PX, W_PX, 3), dtype=np.float32)
+
+    panel_bg = (0.105, 0.115, 0.132)
+    sub_bg = (0.125, 0.138, 0.158)
+    edge_hi = (0.28, 0.30, 0.34)
+    edge_lo = (0.04, 0.045, 0.052)
+    stencil_rgb = (0.90, 0.93, 0.91)
+    stencil_dim = (0.64, 0.70, 0.68)
+    nvg_grn_rgb = (0.24, 0.88, 0.48)  # NVG #3ee07a emerald green
+    amber_rgb = (0.92, 0.70, 0.24)
+    red_rgb = (0.90, 0.22, 0.18)
+
+    rng = np.random.default_rng(1699)
+    crinkle = rng.normal(0.0, 0.015, size=(H_PX // 2, W_PX // 2)).astype(np.float32)
+    crinkle = np.repeat(np.repeat(crinkle, 2, axis=0), 2, axis=1)
+
+    for key, rect in CK.PANEL_RECTS_PX.items():
+        x0, y0, w_r, h_r = rect
+        _fill_rect(alb, x0, y0, x0 + w_r, y0 + h_r, panel_bg)
+        sub_c = alb[y0:y0 + h_r, x0:x0 + w_r]
+        sub_c += crinkle[y0:y0 + h_r, x0:x0 + w_r, None]
+        np.clip(sub_c, 0.02, 0.98, out=sub_c)
+        hmap[y0:y0 + h_r, x0:x0 + w_r] = 0.50 + crinkle[y0:y0 + h_r, x0:x0 + w_r] * 1.4
+
+    def make_mapper(key: str, w_m: float, h_m: float):
+        rx, ry, rw, rh = CK.PANEL_RECTS_PX[key]
+        sx = rw / w_m
+        sy = rh / h_m
+
+        def p2(x_m: float, y_m: float) -> tuple[float, float]:
+            return rx + (w_m * 0.5 + x_m) * sx, ry + (h_m * 0.5 - y_m) * sy
+
+        def m2px(x_tl: float, y_tl: float, bw: float, bh: float):
+            px0, py0 = p2(x_tl, y_tl)
+            return px0, py0, px0 + bw * sx, py0 + bh * sy
+
+        return p2, m2px, sx, sy
+
+    def paint_subplate(bounds_px, title: str, title_h: float = 11.0):
+        px0, py0, px1, py1 = bounds_px
+        _fill_rect(alb, px0, py0, px1, py1, sub_bg)
+        _stroke_rect(alb, px0, py0, px1, py1, 2.0, edge_lo)
+        _stroke_rect(alb, px0 + 2, py0 + 2, px1 - 2, py1 - 2, 1.5, edge_hi)
+        _fill_rect(hmap, px0 + 2, py0 + 2, px1 - 2, py1 - 2, 0.62)
+        for sx_c, sy_c in ((px0 + 9, py0 + 9), (px1 - 9, py0 + 9), (px0 + 9, py1 - 9), (px1 - 9, py1 - 9)):
+            _draw_circle_disc(alb, sx_c, sy_c, 3.2, (0.34, 0.37, 0.42))
+            _draw_circle_disc(hmap, sx_c, sy_c, 3.2, 0.72)
+        if title:
+            tw = len(title) * title_h * 0.64 + 14.0
+            cx = (px0 + px1) * 0.5
+            _fill_rect(alb, cx - tw * 0.5, py0 - title_h * 0.55, cx + tw * 0.5, py0 + title_h * 0.55, panel_bg)
+            W.draw_vector_text(alb, title, cx, py0 + 1.0, title_h, color=stencil_rgb, em_img=em)
+
+    def paint_switch_esc(p2, sx: float, x_m: float, y_m: float, lbl: str, up_lbl: str, dn_lbl: str, warn: bool = False, lbl_h: float = 10.0):
+        cx, cy = p2(x_m, y_m)
+        W.draw_vector_text(alb, lbl, cx, cy - 30.0, lbl_h, color=amber_rgb if warn else stencil_rgb, em_img=em)
+        W.draw_vector_text(alb, up_lbl, cx, cy - 19.0, max(7.0, lbl_h * 0.74), color=nvg_grn_rgb, em_img=em)
+        W.draw_vector_text(alb, dn_lbl, cx, cy + 20.0, max(7.0, lbl_h * 0.74), color=stencil_dim, em_img=em)
+        if warn:
+            _stroke_rect(alb, cx - 22, cy - 16, cx + 22, cy + 20, 2.5, red_rgb)
+            _stroke_rect(em, cx - 22, cy - 16, cx + 22, cy + 20, 2.5, (0.55, 0.10, 0.08))
+
+    # ---- A. FRONT CLASSIC COBRA PANEL (0.54 x 0.32 m) ----
+    p2, m2px, sx, _ = make_mapper("front", 0.54, 0.32)
+    paint_subplate(m2px(-0.248, 0.151, 0.496, 0.030), "")
+    paint_subplate(m2px(-0.252, 0.114, 0.304, 0.258), "FLIGHT / ENG INST", title_h=12.0)
+    paint_subplate(m2px( 0.064, 0.114, 0.192, 0.258), "NTS / WPN CRT", title_h=12.0)
+    for gid, gx, gy, gr, lbl in (
+        ("mAsi", -0.195,  0.068, 0.036, "IAS"),
+        ("mDg",  -0.195, -0.015, 0.036, "HDG"),
+        ("mEng", -0.195, -0.098, 0.034, "NG"),
+        ("mAi",  -0.095,  0.068, 0.042, "ADI"),
+        ("mAlt", -0.095, -0.022, 0.036, "ALT"),
+        ("mEgt", -0.095, -0.105, 0.034, "TGT"),
+        ("mTrq",  0.012,  0.072, 0.035, "TORQ"),
+        ("mTach", 0.012, -0.012, 0.035, "NR/NP"),
+        ("mVsi",  0.012, -0.098, 0.034, "VSI"),
+    ):
+        px, py = p2(gx, gy)
+        _draw_circle_disc(alb, px, py, (gr + 0.004) * sx, (0.04, 0.045, 0.055))
+        W.draw_vector_text(alb, lbl, px, py - (gr + 0.0075) * sx, 9.5, color=stencil_rgb, em_img=em)
+
+    # Top NTS/WPN CRT header notes above mMfdR
+    W.draw_vector_text(alb, "NTS-A / FLIR / STORES", *p2(0.162, 0.088), 11.0, color=nvg_grn_rgb, em_img=em)
+    W.draw_vector_text(alb, "BRT  CON  GAIN  SYM", *p2(0.162, -0.118), 9.5, color=stencil_dim, em_img=em)
+
+    # ---- B. LEFT CONSOLE (0.155 x 0.64 m) ----
+    p2, m2px, sx, _ = make_mapper("left", 0.155, 0.64)
+    paint_subplate(m2px(-0.072,  0.300, 0.144, 0.175), "FUEL / AVIONICS", title_h=10.5)
+    paint_subplate(m2px(-0.072,  0.115, 0.144, 0.215), "APU / T700 START", title_h=10.5)
+    paint_subplate(m2px(-0.072, -0.105, 0.144, 0.185), "ENG COND LEVERS", title_h=10.0)
+    paint_switch_esc(p2, sx, -0.040,  0.245, "FUEL BST", "ON", "OFF", False, 8.5)
+    paint_switch_esc(p2, sx,  0.036,  0.245, "FUEL XFR", "ON", "OFF", False, 8.5)
+    paint_switch_esc(p2, sx, -0.040,  0.165, "FUEL #1", "OPEN", "OFF", True, 8.5)
+    paint_switch_esc(p2, sx,  0.036,  0.165, "FUEL #2", "OPEN", "OFF", True, 8.5)
+    W.draw_vector_text(alb, "APU ST", *p2(-0.042,  0.086), 8.5, color=nvg_grn_rgb, em_img=em)
+    W.draw_vector_text(alb, "APU SP", *p2( 0.038,  0.086), 8.5, color=amber_rgb, em_img=em)
+    W.draw_vector_text(alb, "ENG1  OFF  ENG2", *p2(0.0, 0.025), 8.0, color=stencil_rgb, em_img=em)
+    W.draw_vector_text(alb, "START", *p2(-0.042, -0.048), 8.5, color=nvg_grn_rgb, em_img=em)
+    W.draw_vector_text(alb, "ABORT", *p2( 0.038, -0.048), 8.5, color=red_rgb, em_img=em)
+    W.draw_vector_text(alb, "THROT 1   2", *p2(0.0, -0.128), 9.0, color=amber_rgb, em_img=em)
+    W.draw_vector_text(alb, "FLY / IDLE / OFF", *p2(0.0, -0.278), 8.0, color=stencil_dim, em_img=em)
+
+    # ---- C. RIGHT CONSOLE (0.155 x 0.64 m) ----
+    p2, m2px, sx, _ = make_mapper("right", 0.155, 0.64)
+    paint_subplate(m2px(-0.072,  0.300, 0.144, 0.195), "DC / AC POWER", title_h=10.5)
+    paint_subplate(m2px(-0.072,  0.095, 0.144, 0.215), "EXT / NVG LTS", title_h=10.5)
+    paint_subplate(m2px(-0.072, -0.130, 0.144, 0.165), "UHF / ICS COM", title_h=10.5)
+    paint_switch_esc(p2, sx, -0.038,  0.235, "BATT", "ON", "OFF", False, 9.0)
+    paint_switch_esc(p2, sx, -0.038,  0.135, "GEN #1", "ON", "OFF", False, 8.5)
+    paint_switch_esc(p2, sx,  0.038,  0.135, "GEN #2", "ON", "OFF", False, 8.5)
+    paint_switch_esc(p2, sx, -0.038,  0.025, "BEACON", "ON", "OFF", False, 8.5)
+    paint_switch_esc(p2, sx,  0.038,  0.025, "NAV LTS", "BRT", "OFF", False, 8.5)
+    paint_switch_esc(p2, sx, -0.038, -0.085, "LDG LT", "ON", "OFF", False, 8.5)
+    paint_switch_esc(p2, sx,  0.038, -0.085, "NVG DOME", "BRT", "OFF", False, 8.5)
+    W.draw_vector_text(alb, "ARC-210  ICS", *p2(0.0, -0.168), 8.5, color=stencil_dim, em_img=em)
+
+    # ---- D. OVERHEAD CONSOLE (0.34 x 0.12 m) ----
+    p2, m2px, sx, _ = make_mapper("overhead", 0.34, 0.12)
+    paint_subplate(m2px(-0.162, 0.052, 0.120, 0.104), "HYD SYS", title_h=10.5)
+    paint_subplate(m2px( 0.042, 0.052, 0.120, 0.104), "ROTOR BRK", title_h=10.5)
+    paint_switch_esc(p2, sx, -0.085, 0.0, "HYD BOOST", "ON", "OFF", False, 9.5)
+    paint_switch_esc(p2, sx,  0.085, 0.0, "ROTOR BRK", "REL", "BRK", True, 9.5)
+
+    # ---- E. DATA PLACARDS & CPG TSU ----
+    x0, y0, w_r, h_r = CK.PANEL_RECTS_PX["placard_lim"]
+    paint_subplate((x0 + 4, y0 + 4, x0 + w_r - 4, y0 + h_r - 4), "")
+    W.draw_vector_text(alb, "AH-1W SUPERCOBRA · T700-GE-401", x0 + w_r * 0.5, y0 + 68, 22.0, color=amber_rgb, em_img=em)
+    W.draw_vector_text(alb, "MAX GW 14,750 LB · VNE 190 KT · NVG", x0 + w_r * 0.5, y0 + 138, 19.0, color=stencil_rgb, em_img=em)
+
+    x0, y0, w_r, h_r = CK.PANEL_RECTS_PX["placard_rear"]
+    paint_subplate((x0 + 4, y0 + 4, x0 + w_r - 4, y0 + h_r - 4), "")
+    W.draw_vector_text(alb, "HMLA-167 WARRIORS · USMC", x0 + w_r * 0.5, y0 + 68, 22.0, color=stencil_rgb, em_img=em)
+    W.draw_vector_text(alb, "AVIONICS BAY · CIRCUIT BREAKERS", x0 + w_r * 0.5, y0 + 138, 18.0, color=stencil_dim, em_img=em)
+
+    x0, y0, w_r, h_r = CK.PANEL_RECTS_PX["placard_ej"]
+    _fill_rect(alb, x0 + 4, y0 + 4, x0 + w_r - 4, y0 + h_r - 4, (0.78, 0.60, 0.10))
+    _stroke_rect(alb, x0 + 4, y0 + 4, x0 + w_r - 4, y0 + h_r - 4, 5, (0.07, 0.08, 0.09))
+    W.draw_vector_text(alb, "CANOPY JETTISON", x0 + w_r * 0.5, y0 + h_r * 0.5, 22.0, color=(0.05, 0.06, 0.07))
+
+    x0, y0, w_r, h_r = CK.PANEL_RECTS_PX["tsu_panel"]
+    paint_subplate((x0 + 8, y0 + 8, x0 + w_r - 8, y0 + h_r - 8), "M65 / NTS TSU")
+    W.draw_vector_text(alb, "CPG WEAPONS & FLIR SIGHT", x0 + w_r * 0.5, y0 + 160, 22.0, color=nvg_grn_rgb, em_img=em)
+    W.draw_vector_text(alb, "TOW / HELLFIRE / 20MM", x0 + w_r * 0.5, y0 + 280, 20.0, color=stencil_rgb, em_img=em)
+
+    os.makedirs(tex_dir, exist_ok=True)
+    alb_p = W.write_png(os.path.join(tex_dir, "ah1_panels_alb.png"), alb)
+    h_s = W.downsample_mean(hmap, 2)
+    nrm_p = W.write_png(os.path.join(tex_dir, "ah1_panels_nrm.png"), W.height_to_normal(h_s, strength=2.2))
+    orm_p = W.write_png(os.path.join(tex_dir, "ah1_panels_orm.png"), W.downsample_mean(orm, 2))
+    em_p = W.write_png(os.path.join(tex_dir, "ah1_panels_em.png"), W.downsample_mean(em, 2))
+    return alb_p, nrm_p, orm_p, em_p
 
 
 def generate_ah1_textures(tex_dir: str) -> dict:
-    """Generates reference-matched 2048x1024 AH-1W USMC ghost-grey PBR texture maps."""
     os.makedirs(tex_dir, exist_ok=True)
-    w, h = 2048, 1024
-    img = np.ones((h, w, 4), dtype=np.float32)
-    hmap = np.full((h, w), 0.5, dtype=np.float32)
-    orm = np.ones((h, w, 4), dtype=np.float32)
-
-    # Reference USMC ghost grey tones from ah1.jpg
-    light_grey = np.array([0.50, 0.53, 0.56], dtype=np.float32)
-    med_grey = np.array([0.40, 0.43, 0.47], dtype=np.float32)
-
-    for c in range(3):
-        img[:, :, c] = light_grey[c]
-
-    yy, xx = np.mgrid[0:h, 0:w]
-    u = xx / float(w)
-    y_norm = yy / float(h)
-
-    # Upper deck & upper flanks medium ghost grey (y_norm ~ 0.58..0.92), lighter grey lower flanks/belly
-    upper_dist = np.abs(y_norm - 0.75)
-    upper_mask = np.clip(1.0 - (upper_dist - 0.14) / 0.08, 0.0, 1.0)
-    upper_mask = upper_mask * upper_mask * (3.0 - 2.0 * upper_mask)
-    for c in range(3):
-        img[:, :, c] = img[:, :, c] * (1.0 - upper_mask) + med_grey[c] * upper_mask
-
-    # Organic tactical weathering
-    weath = H.fbm2d(h, w, base_freq=6, octaves=4, seed=101)
-    img[:, :, :3] *= (0.94 + weath[:, :, None] * 0.10)
-
-    stations = [0.06, 0.15, 0.24, 0.34, 0.44, 0.54, 0.64, 0.74, 0.84, 0.93]
-    stringers = [0.08, 0.18, 0.28, 0.38, 0.48, 0.58, 0.68, 0.78, 0.88, 0.95]
-    hatches = [
-        (0.22, 0.60, 0.045, 0.05),
-        (0.38, 0.86, 0.050, 0.055),
-        (0.56, 0.58, 0.055, 0.05),
-        (0.74, 0.84, 0.045, 0.05),
-    ]
-    H._apply_aerospace_skin_detail(img, hmap, orm, stations, stringers, hatches, rough_base=0.58, metal_base=0.12, seed=105)
-
-    for ev in (0.64, 0.86):
-        soot = np.exp(-((u - 0.18) / 0.12) ** 2) * np.exp(-((y_norm - ev) / 0.06) ** 2) * 0.28
-        img[:, :, :3] *= (1.0 - soot[:, :, None])
-        orm[:, :, 1] = np.clip(orm[:, :, 1] + soot * 0.70, 0.08, 0.98)
-
-    # Low-vis '45' bort on forward flank below canopy (u ~ 0.72)
-    draw_flank_text(img, "45", 0.72, "port", 0.56, scale=7, color=(0.24, 0.27, 0.30), aspect_x=0.9)
-    draw_flank_text(img, "45", 0.72, "starboard", 0.94, scale=7, color=(0.24, 0.27, 0.30), aspect_x=0.9)
-
-    img = np.clip(img, 0.0, 1.0)
+    # Placeholder 2048x1024 hull maps (overwritten after mesh UV packing)
+    h_alb = np.full((1024, 2048, 3), (0.38, 0.42, 0.47), dtype=np.float32)
+    h_nrm = np.full((1024, 2048, 3), (0.5, 0.5, 1.0), dtype=np.float32)
+    h_orm = np.full((1024, 2048, 3), (1.0, 0.62, 0.14), dtype=np.float32)
     hull_paths = (
-        H.save_png(os.path.join(tex_dir, "ah1_hull_alb.png"), img, 'sRGB'),
-        H.save_png(os.path.join(tex_dir, "ah1_hull_nrm.png"), H.height_to_normal(hmap, strength=2.2), 'Non-Color'),
-        H.save_png(os.path.join(tex_dir, "ah1_hull_orm.png"), orm, 'Non-Color'),
+        W.write_png(os.path.join(tex_dir, "ah1_hull_alb.png"), h_alb),
+        W.write_png(os.path.join(tex_dir, "ah1_hull_nrm.png"), h_nrm),
+        W.write_png(os.path.join(tex_dir, "ah1_hull_orm.png"), h_orm),
     )
 
-    # Upper medium ghost grey PBR (cowling, wings, fin)
-    th, tw = 1024, 1024
-    t_img = np.ones((th, tw, 4), dtype=np.float32)
-    t_hmap = np.full((th, tw), 0.5, dtype=np.float32)
-    t_orm = np.ones((th, tw, 4), dtype=np.float32)
-    for c in range(3):
-        t_img[:, :, c] = med_grey[c]
-    H._apply_aerospace_skin_detail(
-        t_img, t_hmap, t_orm,
-        [0.14, 0.30, 0.48, 0.66, 0.84], [0.16, 0.36, 0.58, 0.80],
-        [(0.34, 0.24, 0.09, 0.09), (0.68, 0.64, 0.08, 0.08)],
-        rough_base=0.58, metal_base=0.14, seed=108,
+    r_alb, r_h, r_orm = W.make_rotor_pbr(
+        512, base_rgb=(0.14, 0.15, 0.17), le_rgb=(0.44, 0.46, 0.50),
+        tip_rgb=(0.90, 0.90, 0.88), stripe_rgb=(0.82, 0.16, 0.12), seed=1678,
     )
-    t_img = np.clip(t_img, 0.0, 1.0)
-    top_paths = (
-        H.save_png(os.path.join(tex_dir, "ah1_top_alb.png"), t_img, 'sRGB'),
-        H.save_png(os.path.join(tex_dir, "ah1_top_nrm.png"), H.height_to_normal(t_hmap, strength=2.0), 'Non-Color'),
-        H.save_png(os.path.join(tex_dir, "ah1_top_orm.png"), t_orm, 'Non-Color'),
+    rotor_paths = (
+        W.write_png(os.path.join(tex_dir, "ah1_rotor_alb.png"), r_alb),
+        W.write_png(os.path.join(tex_dir, "ah1_rotor_nrm.png"), W.height_to_normal(r_h, strength=2.0)),
+        W.write_png(os.path.join(tex_dir, "ah1_rotor_orm.png"), r_orm),
     )
-
-    # Nacelle PBR with HMLA-167 red & black 2x2 squadron check emblem (ah1.jpg)
-    n_img = t_img.copy()
-    n_hmap = t_hmap.copy()
-    n_orm = t_orm.copy()
-    for (yn, rev) in ((0.56, False), (0.94, True)):
-        cx = int(0.32 * tw)
-        cy = int(yn * th)
-        sz = 18
-        for r_i, c_i, col in (
-            (0, 0, (0.78, 0.14, 0.12)),
-            (0, 1, (0.12, 0.12, 0.13)),
-            (1, 0, (0.12, 0.12, 0.13)),
-            (1, 1, (0.78, 0.14, 0.12)),
-        ):
-            y0 = cy - sz + (1 - r_i if not rev else r_i) * sz
-            x0 = cx - sz + c_i * sz
-            n_img[y0:y0 + sz, x0:x0 + sz, :3] = col
-    n_img = np.clip(n_img, 0.0, 1.0)
-    nac_paths = (
-        H.save_png(os.path.join(tex_dir, "ah1_nac_alb.png"), n_img, 'sRGB'),
-        H.save_png(os.path.join(tex_dir, "ah1_nac_nrm.png"), H.height_to_normal(n_hmap, strength=2.0), 'Non-Color'),
-        H.save_png(os.path.join(tex_dir, "ah1_nac_orm.png"), n_orm, 'Non-Color'),
-    )
-
-    # Tailboom PBR with low-vis 'MARINES' stencil
-    b_img = t_img.copy()
-    b_hmap = t_hmap.copy()
-    b_orm = t_orm.copy()
-    byy, _ = np.mgrid[0:th, 0:tw]
-    byn = byy / float(th)
-    bm = np.clip(1.0 - (np.abs(byn - 0.25) - 0.08) / 0.08, 0.0, 1.0)
-    for c in range(3):
-        b_img[:, :, c] = b_img[:, :, c] * (1.0 - bm) + light_grey[c] * bm
-    draw_flank_text(b_img, "MARINES", 0.62, "port", 0.56, scale=6, color=(0.24, 0.27, 0.30), aspect_x=0.85)
-    draw_flank_text(b_img, "MARINES", 0.62, "starboard", 0.94, scale=6, color=(0.24, 0.27, 0.30), aspect_x=0.85)
-    b_img = np.clip(b_img, 0.0, 1.0)
-    boom_paths = (
-        H.save_png(os.path.join(tex_dir, "ah1_boom_alb.png"), b_img, 'sRGB'),
-        H.save_png(os.path.join(tex_dir, "ah1_boom_nrm.png"), H.height_to_normal(b_hmap, strength=2.0), 'Non-Color'),
-        H.save_png(os.path.join(tex_dir, "ah1_boom_orm.png"), b_orm, 'Non-Color'),
-    )
-
-    panel_paths = H.generate_hardware_pbr(tex_dir, "ah1_panel", kind="painted", base_rgb=(0.34, 0.37, 0.41), size=512, seed=110)
-    dark_paths = H.generate_hardware_pbr(tex_dir, "ah1_dark", kind="painted", base_rgb=(0.12, 0.13, 0.14), size=512, seed=111)
-    steel_paths = H.generate_hardware_pbr(tex_dir, "ah1_steel", kind="metal", base_rgb=(0.50, 0.53, 0.57), size=512, seed=112)
-    exh_paths = H.generate_hardware_pbr(tex_dir, "ah1_exh", kind="metal", base_rgb=(0.28, 0.26, 0.25), size=512, seed=113)
-    pod_paths = H.generate_hardware_pbr(tex_dir, "ah1_pod_olive", kind="painted", base_rgb=(0.29, 0.33, 0.23), size=512, seed=114)
-    band_paths = H.generate_hardware_pbr(tex_dir, "ah1_band", kind="painted", base_rgb=(0.86, 0.72, 0.12), size=512, seed=115)
-    rotor_paths = H.generate_hardware_pbr(tex_dir, "ah1_rotor", kind="rotor", base_rgb=(0.15, 0.16, 0.17), accent_rgb=(0.84, 0.16, 0.12), size=512, seed=116)
 
     return {
         "hull": hull_paths,
-        "top": top_paths,
-        "nac": nac_paths,
-        "boom": boom_paths,
-        "panel": panel_paths,
-        "dark": dark_paths,
-        "steel": steel_paths,
-        "exh": exh_paths,
-        "pod": pod_paths,
-        "band": band_paths,
+        "trim": _generate_trim_pbr(tex_dir),
+        "interior": _generate_interior_pbr(tex_dir),
+        "hw": _generate_hw_pbr(tex_dir),
         "rotor": rotor_paths,
+        "panels": _generate_cockpit_panel_atlas(tex_dir),
     }
 
 
@@ -174,169 +619,110 @@ def build(out_path: str, blend_path: str | None = None) -> None:
     tex_dir = os.path.join(repo_root, "tools", "blender", "textures", "ah1")
     tex = generate_ah1_textures(tex_dir)
 
-    mat_grey = H.make_pbr_mat("AH1_Grey", *tex["hull"], cull_back=True, normal_strength=0.60)
-    mat_top = H.make_pbr_mat("AH1_TopGrey", *tex["top"], cull_back=True, normal_strength=0.55)
-    mat_nac = H.make_pbr_mat("AH1_Nacelle", *tex["nac"], cull_back=True, normal_strength=0.55)
-    mat_boom = H.make_pbr_mat("AH1_Boom", *tex["boom"], cull_back=True, normal_strength=0.55)
-    mat_panel = H.make_pbr_mat("AH1_Panel", *tex["panel"], cull_back=True, normal_strength=0.50)
-    mat_dark = H.make_pbr_mat("AH1_Dark", *tex["dark"], cull_back=True, normal_strength=0.50)
-    mat_steel = H.make_pbr_mat("AH1_Steel", *tex["steel"], cull_back=True, normal_strength=0.50)
-    mat_exh = H.make_pbr_mat("AH1_Exhaust", *tex["exh"], cull_back=True, normal_strength=0.50)
-    mat_pod = H.make_pbr_mat("AH1_PodOlive", *tex["pod"], cull_back=True, normal_strength=0.55)
-    mat_band = H.make_pbr_mat("AH1_Yellow", *tex["band"], cull_back=True, normal_strength=0.40)
+    # <= 21 materials total (strictly <= 22 budget, ~21.5M raw texels <= 32.0M)
+    mat_hull = H.make_pbr_mat("AH1_Hull", *tex["hull"], cull_back=True, normal_strength=0.60)
+    mat_trim = H.make_pbr_mat("AH1_Trim", *tex["trim"], cull_back=True, normal_strength=0.55)
+    mat_interior = H.make_pbr_mat("AH1_Interior", *tex["interior"], cull_back=True, normal_strength=0.65)
+    mat_hw = H.make_pbr_mat("AH1_Hardware", *tex["hw"], cull_back=True, normal_strength=0.55)
     mat_rotor = H.make_pbr_mat("AH1_Rotor", *tex["rotor"], cull_back=True, normal_strength=0.50)
-
-    # Hardware-only accents per R2
-    mat_glass = H.make_mat("AH1_Glass", color=(0.10, 0.17, 0.21), roughness=0.03, metallic=0.30, alpha=0.32, cull_back=True)
-    mat_lens = H.make_mat("AH1_Lens", color=(0.06, 0.16, 0.17), roughness=0.04, metallic=0.90, cull_back=True)
-    mat_jam = H.make_mat("AH1_Jammer", color=(0.55, 0.12, 0.12), roughness=0.22, metallic=0.65, cull_back=True)
-
-    fus = H.make_empty("Fuselage")
-
-    # 1. RAZOR-SLIM FLAT-SIDED MULTI-CHINE COBRA FUSELAGE (~0.99 m wide)
-    hull_st = [
-        (-2.40, [(0.0, 2.38), (0.24, 2.36), (0.34, 2.02), (0.32, 1.56), (0.22, 1.40), (0.0, 1.38)]),
-        (-1.35, [(0.0, 2.66), (0.38, 2.64), (0.48, 2.12), (0.46, 1.18), (0.34, 0.98), (0.0, 0.96)]),
-        (0.05,  [(0.0, 2.76), (0.42, 2.74), (0.50, 2.14), (0.48, 1.08), (0.36, 0.90), (0.0, 0.88)]),
-        (0.85,  [(0.0, 2.68), (0.40, 2.66), (0.49, 2.08), (0.47, 1.08), (0.35, 0.90), (0.0, 0.88)]),
-        (1.15,  [(0.0, 2.02), (0.42, 2.02), (0.49, 1.88), (0.47, 1.08), (0.35, 0.90), (0.0, 0.88)]),
-        (2.45,  [(0.0, 1.86), (0.40, 1.86), (0.47, 1.72), (0.45, 1.10), (0.34, 0.92), (0.0, 0.90)]),
-        (3.75,  [(0.0, 1.70), (0.36, 1.70), (0.43, 1.56), (0.40, 1.14), (0.30, 0.98), (0.0, 0.96)]),
-        (4.52,  [(0.0, 1.60), (0.28, 1.58), (0.35, 1.44), (0.33, 1.20), (0.24, 1.08), (0.0, 1.06)]),
-        (4.92,  [(0.0, 1.50), (0.19, 1.48), (0.23, 1.38), (0.21, 1.24), (0.14, 1.18), (0.0, 1.16)]),
-    ]
-    H.loft_faceted("AH1_MainHull", hull_st, mat=mat_grey, parent=fus, bevel_width=0.012, split_angle=22.0, open_top_y=(1.12, 4.55))
-
-    for sd in (-1.0, 1.0):
-        H.add_louver_panel(f"AH1_AmmoVent_{sd}", 0.22, 0.56, 0.025, 5, loc=(sd * 0.48, 2.85, 1.36), rot=(0, sd * math.pi / 2, 0), mat_frame=mat_top, mat_dark=mat_dark, parent=fus)
-
-    # 2. CHISELED FLAT-PANE STEPPED TANDEM COBRA CANOPY
-    canopy_st = [
-        (0.82, [(0.0, 2.82), (0.30, 2.80), (0.48, 2.02)]),
-        (2.15, [(0.0, 2.76), (0.29, 2.74), (0.47, 1.88)]),
-        (2.58, [(0.0, 2.48), (0.29, 2.46), (0.46, 1.84)]),
-        (3.68, [(0.0, 2.30), (0.27, 2.28), (0.42, 1.70)]),
-        (4.32, [(0.0, 1.98), (0.24, 1.96), (0.36, 1.60)]),
-        (4.58, [(0.0, 1.62), (0.22, 1.62), (0.28, 1.58)]),
-    ]
-    H.build_faceted_canopy(
-        "AH1", canopy_st, mat_glass=mat_glass, mat_frame=mat_dark,
-        frame_r=0.020, parent=fus, skip_frame_stations=(1,),
-        add_center_post=False, solid_roof_mat=mat_panel,
-    )
-    H.add_box("AH1_WiperF", 0.014, 0.30, 0.014, loc=(0.05, 4.38, 1.80), rot=(0.82, 0, -0.14), mat=mat_dark, parent=fus)
-    H.add_box("AH1_WiperR", 0.014, 0.30, 0.014, loc=(0.05, 2.38, 2.64), rot=(0.74, 0, -0.12), mat=mat_dark, parent=fus)
-    H.add_cabin_interior(y_seat=1.42, z_floor=1.34, half_w=0.38, tandem=True, parent=fus)
-
-    # 3. M65/NTS EO NOSE TURRET & A/A49E-7 M197 3-BARREL 20MM GATLING CHIN TURRET
-    H.add_box("AH1_NTSBox", 0.36, 0.42, 0.28, loc=(0.0, 4.92, 1.34), mat=mat_top, parent=fus, bevel=0.02)
-    H.add_box("AH1_NTSVisor", 0.38, 0.12, 0.04, loc=(0.0, 5.12, 1.48), mat=mat_panel, parent=fus)
-    H.add_box("AH1_NTSRecess", 0.24, 0.06, 0.18, loc=(0.0, 5.11, 1.34), mat=mat_dark, parent=fus)
-    H.add_cylinder("AH1_NTSLens1", 0.072, 0.072, 0.08, 16, loc=(-0.06, 5.12, 1.34), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
-    H.add_cylinder("AH1_NTSLens2", 0.058, 0.058, 0.08, 16, loc=(0.06, 5.12, 1.34), rot=(math.pi / 2, 0, 0), mat=mat_lens, parent=fus)
-
-    H.add_cylinder("AH1_TurretCollar", 0.22, 0.24, 0.12, 16, loc=(0.0, 4.24, 1.06), mat=mat_panel, parent=fus)
-    H.add_box("AH1_TurretDrum", 0.34, 0.48, 0.24, loc=(0.0, 4.30, 0.90), mat=mat_dark, parent=fus, bevel=0.03)
-    for k in range(3):
-        a = k * (2.0 * math.pi / 3.0)
-        H.add_cylinder(f"AH1_M197Barrel_{k}", 0.018, 0.020, 1.18, 8, loc=(math.cos(a) * 0.036, 5.02, 0.88 + math.sin(a) * 0.036), rot=(math.pi / 2, 0, 0), mat=mat_steel, parent=fus)
-    for yc in (5.05, 5.48):
-        H.add_cylinder(f"AH1_M197Clamp_{yc:.2f}", 0.058, 0.058, 0.07, 12, loc=(0.0, yc, 0.88), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
-
-    # 4. WIDE-SPACED TWIN GE T700 NACELLES, UPTURNED IR EXHAUST DUCTS & AN/ALQ-144 JAMMER
-    eng_st = [
-        (-2.38, [(0.0, 2.66), (0.20, 2.64), (0.28, 2.42), (0.22, 2.26), (0.0, 2.26)]),
-        (-1.55, [(0.0, 2.98), (0.42, 2.96), (0.58, 2.62), (0.50, 2.22), (0.0, 2.22)]),
-        (-0.30, [(0.0, 3.08), (0.46, 3.06), (0.64, 2.68), (0.54, 2.26), (0.0, 2.26)]),
-        (0.58,  [(0.0, 2.98), (0.40, 2.96), (0.54, 2.64), (0.46, 2.34), (0.0, 2.34)]),
-        (1.06,  [(0.0, 2.76), (0.18, 2.74), (0.24, 2.58), (0.18, 2.46), (0.0, 2.46)]),
-    ]
-    H.loft_faceted("AH1_EngineDeck", eng_st, mat=mat_nac, parent=fus, bevel_width=0.014, split_angle=22.0)
-
-    # AN/ALQ-144 IR jammer cylinder atop rear engine deck (distinctive red/amber beacon in ah1.jpg)
-    H.add_cylinder("AH1_IRJamBase", 0.14, 0.16, 0.10, 16, loc=(0.0, -1.40, 2.98), mat=mat_dark, parent=fus)
-    H.add_cylinder("AH1_IRJamCore", 0.12, 0.12, 0.16, 16, loc=(0.0, -1.40, 3.10), mat=mat_jam, parent=fus)
-    H.add_cylinder("AH1_IRJamCap", 0.08, 0.13, 0.06, 16, loc=(0.0, -1.40, 3.20), mat=mat_dark, parent=fus)
-
-    for sd in (-1.0, 1.0):
-        H.add_box(f"AH1_IntakeBox_{sd}", 0.26, 0.48, 0.36, loc=(sd * 0.50, 0.26, 2.66), mat=mat_panel, parent=fus, bevel=0.015)
-        H.add_cylinder(f"AH1_IntakeMouth_{sd}", 0.16, 0.17, 0.16, 16, loc=(sd * 0.50, 0.50, 2.66), rot=(math.pi / 2, 0, 0), mat=mat_dark, parent=fus)
-        H.add_louver_panel(f"AH1_EngVent_{sd}", 0.26, 0.72, 0.03, 6, loc=(sd * 0.62, -0.70, 2.64), rot=(0, sd * math.pi / 2, 0), mat_frame=mat_top, mat_dark=mat_dark, parent=fus)
-        # Upturned & flared T700 IR exhaust duct
-        H.add_box(f"AH1_ExhShroud_{sd}", 0.30, 0.72, 0.34, loc=(sd * 0.42, -1.96, 2.70), rot=(-0.18, 0, -sd * 0.10), mat=mat_panel, parent=fus, bevel=0.02)
-        H.add_cylinder(f"AH1_ExhPipe_{sd}", 0.14, 0.15, 0.55, 16, loc=(sd * 0.44, -2.14, 2.74), rot=(math.pi / 2 - 0.24, 0, -sd * 0.12), mat=mat_exh, parent=fus)
-
-    # 5. SWEPT STUB WINGS + OLIVE HYDRA 19-TUBE PODS & QUAD HELLFIRE/TOW RACKS
-    for sd in (-1.0, 1.0):
-        H.add_airfoil_fin(
-            f"AH1_Wing_{sd}",
-            (sd * 0.46, 0.68, 1.72), 1.44,
-            (sd * 1.66, 0.28, 1.62), 0.94,
-            thickness=0.11, axis='Z', mat=mat_top, parent=fus,
-        )
-        H.add_box(f"AH1_WingCap_{sd}", 0.08, 0.96, 0.16, loc=(sd * 1.68, -0.18, 1.62), mat=mat_panel, parent=fus, bevel=0.01)
-        H.add_wedge(f"AH1_PylonIn_{sd}", 0.095, 0.84, 0.32, taper_x=0.8, taper_z=0.85, loc=(sd * 0.96, -0.02, 1.48), mat=mat_dark, parent=fus)
-        H.build_hydra_pod(f"AH1_Hydra_{sd}", (sd * 0.96, 0.04, 1.20), mat_pod, mat_dark, mat_steel, parent=fus)
-        H.add_wedge(f"AH1_PylonOut_{sd}", 0.095, 0.84, 0.32, taper_x=0.8, taper_z=0.85, loc=(sd * 1.54, -0.08, 1.44), mat=mat_dark, parent=fus)
-        H.build_hellfire_rack(f"AH1_Missiles_{sd}", (sd * 1.54, -0.02, 1.16), mat_dark, mat_dark, mat_band, mat_lens, parent=fus)
-
-    # 6. FACETED TAPERED TAILBOOM + DRIVESHAFT SPINE + CHAFF BOX + ELEVATORS + SWEPT FIN
-    boom_st = [
-        (-8.02, [(0.0, 2.28), (0.11, 2.26), (0.16, 2.08), (0.11, 1.94), (0.0, 1.92)]),
-        (-5.10, [(0.0, 2.38), (0.18, 2.36), (0.27, 2.02), (0.20, 1.70), (0.0, 1.68)]),
-        (-2.25, [(0.0, 2.48), (0.28, 2.46), (0.38, 1.96), (0.30, 1.42), (0.0, 1.38)]),
-    ]
-    H.loft_faceted("AH1_TailBoom", boom_st, mat=mat_boom, parent=fus, bevel_width=0.008, split_angle=22.0)
-    spine_st = [
-        (-7.65, [(0.0, 2.40), (0.07, 2.38), (0.09, 2.26), (0.0, 2.26)]),
-        (-2.35, [(0.0, 2.62), (0.10, 2.60), (0.12, 2.46), (0.0, 2.46)]),
-    ]
-    H.loft_faceted("AH1_DriveSpine", spine_st, mat=mat_panel, parent=fus, split_angle=22.0)
-
-    H.add_chaff_dispenser("AH1_M130Chaff", loc=(-0.28, -4.45, 2.08), rot=(0, 0, math.pi), mat_box=mat_top, mat_dark=mat_dark, parent=fus)
-    H.add_towelbar_antenna("AH1_HFAnt", y0=-6.40, y1=-3.10, x=0.28, z=2.04, stand_off=0.12, mat=mat_dark, parent=fus)
-
-    H.add_airfoil_fin("AH1_HStab_R", (0.22, -5.65, 2.04), 0.70, (1.28, -5.95, 2.04), 0.46, thickness=0.10, axis='Z', mat=mat_top, parent=fus)
-    H.add_airfoil_fin("AH1_HStab_L", (-0.22, -5.65, 2.04), 0.70, (-1.28, -5.95, 2.04), 0.46, thickness=0.10, axis='Z', mat=mat_top, parent=fus)
-    H.add_airfoil_fin("AH1_VertFin", (0.0, -7.25, 2.08), 1.20, (0.0, -8.38, 3.85), 0.66, thickness=0.13, axis='X', mat=mat_top, parent=fus)
-    H.add_tube("AH1_TailSkid", [(0.0, -7.45, 1.90), (0.0, -7.85, 1.38), (0.0, -8.08, 1.92)], 0.028, 8, mat=mat_steel, parent=fus)
-
-    H.add_wire_cutter("AH1_WSPS_Top", loc=(0.0, 2.22, 2.76), top=True, mat=mat_dark, parent=fus)
-    H.add_wire_cutter("AH1_WSPS_Bot", loc=(0.0, 3.45, 0.90), top=False, mat=mat_dark, parent=fus)
-    H.add_wedge("AH1_UHFBlade", 0.020, 0.22, 0.32, taper_x=0.5, taper_z=0.55, loc=(0.0, -4.15, 2.66), rot=(-0.22, 0, 0), mat=mat_dark, parent=fus)
-
-    # 7. COMPACT LOW TUBULAR SKID LANDING GEAR (Z=0 ground contact)
-    H.build_skids(
-        half_track=1.12, y_front=2.55, y_rear=-1.85, skid_r=0.056,
-        strut_top_z=0.92, y_strut_f=1.55, y_strut_r=-0.75, top_half_w=0.44,
-        mat_skid=mat_top, mat_step=mat_dark,
+    mat_panels = H.make_pbr_mat(
+        "AH1_CockpitPanels",
+        albedo_path=tex["panels"][0], normal_path=tex["panels"][1],
+        orm_path=tex["panels"][2], emission_path=tex["panels"][3],
+        cull_back=True, normal_strength=0.55, emission_strength=0.0,
     )
 
-    # 8. 2-BLADE WIDE-CHORD MAIN ROTOR (HUB z=3.60) & STARBOARD (+X) 2-BLADE TAIL ROTOR (TRP=(0.32,-8.35,3.50))
-    H.build_main_rotor(
-        hub_loc=(0.0, 0.0, 3.60), n_blades=2, radius=7.315, chord=0.82,
-        hub_r=0.28, mast_h=0.72, mat_metal=mat_steel, mat_dark=mat_dark,
-        mat_blade=mat_rotor, tip_color=(0.90, 0.90, 0.88), stripe_color=(0.82, 0.16, 0.12),
-    )
-    H.build_tail_rotor(
-        hub_loc=(0.32, -8.35, 3.50), n_blades=2, radius=1.48, chord=0.29,
-        mat_metal=mat_steel, mat_dark=mat_dark, mat_blade=mat_rotor,
-        stripe_color=(0.82, 0.16, 0.12),
-    )
+    mat_dark = H.make_mat("AH1_DarkMetal", color=(0.11, 0.12, 0.14), roughness=0.52, metallic=0.40, cull_back=True)
+    mat_steel = H.make_mat("AH1_Steel", color=(0.66, 0.69, 0.72), roughness=0.22, metallic=0.88, cull_back=True)
+    mat_glass = H.make_mat("AH1_Glass", color=(0.13, 0.21, 0.26), roughness=0.03, metallic=0.20, alpha=0.18, cull_back=True)
+    mat_gglass = H.make_mat("AH1_GaugeGlass", color=(0.76, 0.86, 0.90), roughness=0.04, metallic=0.12, coat=1.0, coat_rough=0.03, alpha=0.10, cull_back=True)
+    mat_lens = H.make_mat("AH1_Lens", color=(0.06, 0.15, 0.18), roughness=0.04, metallic=0.88, cull_back=True)
+    mat_jam = H.make_mat("AH1_Jammer", color=(0.30, 0.22, 0.14), roughness=0.20, metallic=0.82, cull_back=True)
+    mat_band = H.make_mat("AH1_OliveBand", color=(0.82, 0.66, 0.18), roughness=0.40, metallic=0.15, cull_back=True)
+    mat_comb = H.make_mat("AH1_SightCombiner", color=(0.24, 0.90, 0.48), roughness=0.02, metallic=0.12, alpha=0.12, cull_back=False)
+    mat_ret = H.make_mat("AH1_SightReticle", color=(0.24, 0.90, 0.48), roughness=0.20, metallic=0.0, emission=(0.24, 0.90, 0.48), emission_strength=2.6, cull_back=False)
+    mat_red = H.make_mat("AH1_RedAnod", color=(0.82, 0.14, 0.12), roughness=0.30, metallic=0.36, cull_back=True)
+    mat_yellow = H.make_mat("AH1_YellowAnod", color=(0.90, 0.70, 0.12), roughness=0.34, metallic=0.24, cull_back=True)
+    mat_white = H.make_mat("AH1_WhiteTip", color=(0.93, 0.95, 0.96), roughness=0.28, metallic=0.14, cull_back=True)
+    mat_btn_g = H.make_mat("AH1_BtnGreen", color=(0.14, 0.42, 0.22), roughness=0.22, metallic=0.08, emission=(0.24, 0.88, 0.48), emission_strength=0.12, cull_back=True)
+    mat_btn_r = H.make_mat("AH1_BtnRed", color=(0.45, 0.10, 0.08), roughness=0.22, metallic=0.08, emission=(1.0, 0.18, 0.10), emission_strength=0.12, cull_back=True)
+    mat_visor = H.make_mat("AH1_VisorSmoke", color=(0.08, 0.10, 0.13), roughness=0.05, metallic=0.12, alpha=0.44, cull_back=False)
 
-    # 9. Light Empties
-    H.make_empty("NavLeft", loc=(-1.68, -0.18, 1.62))
-    H.make_empty("NavRight", loc=(1.68, -0.18, 1.62))
-    H.make_empty("NavTail", loc=(0.0, -8.50, 3.60))
-    H.make_empty("StrobeTop", loc=(0.0, -8.38, 3.85))
-    H.make_empty("StrobeBot", loc=(0.0, -1.00, 0.90))
-    H.make_empty("LandingLight", loc=(0.0, 4.70, 0.98))
+    mats = {
+        "hull": mat_hull,
+        "trim": mat_trim,
+        "interior": mat_interior,
+        "struct": mat_interior,
+        "hw": mat_hw,
+        "rotor": mat_rotor,
+        "panels": mat_panels,
+        "dark": mat_dark,
+        "steel": mat_steel,
+        "glass": mat_glass,
+        "gauge_glass": mat_gglass,
+        "lens": mat_lens,
+        "jammer": mat_jam,
+        "band": mat_band,
+        "sight_combiner": mat_comb,
+        "sight_reticle": mat_ret,
+        "red": mat_red,
+        "yellow": mat_yellow,
+        "white": mat_white,
+        "btn_green": mat_btn_g,
+        "btn_red": mat_btn_r,
+        "visor_smoke": mat_visor,
+    }
+
+    ext_res = EXT.build_ah1_exterior(mats, INTERIOR_REGIONS, HW_REGIONS)
+    ck_res = CK.build_ah1_cockpit(mats)
+
+    for obj in bpy.data.objects:
+        if obj.type == 'MESH' and not obj.data.uv_layers:
+            H.smart_uv_unwrap(obj)
+
+    _assign_struct_uvs(ck_res["struct_uv_jobs"])
+    H.triangulate_all()
+
+    _rasterize_hull_livery_from_mesh(ext_res["hull_objs"], *tex["hull"])
+
+    W.run_safe_ao_bake([
+        {
+            "name": "ah1_hull",
+            "objects": ext_res["hull_objs"],
+            "material": mat_hull,
+            "alb_path": tex["hull"][0],
+            "orm_path": tex["hull"][2],
+            "width": 1024,
+            "height": 512,
+            "margin_px": 8,
+            "crevice_strength": 0.34,
+            "require_non_overlapping": True,
+        },
+        {
+            "name": "ah1_cockpit_panels",
+            "objects": ck_res["panel_objs"],
+            "material": mat_panels,
+            "alb_path": tex["panels"][0],
+            "orm_path": tex["panels"][2],
+            "width": 1024,
+            "height": 1024,
+            "margin_px": 6,
+            "crevice_strength": 0.22,
+            "require_non_overlapping": True,
+        },
+    ], samples=32)
+
+    for m in list(bpy.data.materials):
+        if m.users == 0:
+            bpy.data.materials.remove(m)
+
+    mesh_objs = [o for o in bpy.data.objects if o.type == 'MESH']
+    tris = sum(len(o.data.polygons) for o in mesh_objs)
+    total_texels = sum(im.size[0] * im.size[1] for im in bpy.data.images if im.users > 0)
+    print(f"[build_ah1] Triangles: {tris} | Mesh Objects: {len(mesh_objs)} | Materials: {len(bpy.data.materials)} | Embedded Texels: {total_texels:,}")
 
     if blend_path is None:
         blend_path = os.path.join(repo_root, "tools", "blender", "blend", "ah1.blend")
-    H.triangulate_all()
-    tris = sum(len(o.data.polygons) for o in bpy.data.objects if o.type == 'MESH')
-    print(f"[build_ah1] Total triangles: {tris}")
     H.save_blend(blend_path)
     H.export_glb(out_path)
 

@@ -16,7 +16,7 @@ const GLB_PATH := "res://models/mi35.glb"
 
 # Forward+ Playable Budgets (SPEC.md §5.3 & §7)
 const MAX_TRIS := 120000
-const MIN_REWORK_TRIS := 20000
+const MIN_REWORK_TRIS := 25000
 const MAX_MESH_OBJECTS := 220
 const MAX_MATERIALS := 22
 const MAX_RAW_TEXELS := 32000000
@@ -26,18 +26,19 @@ const MAX_GLB_BYTES := 35 * 1024 * 1024
 const REQ_EXT_NODES := [
 	"Fuselage", "MainRotorHub", "TailRotorHub",
 	"Mi35_TurretYaw", "Mi35_TurretPitch", "Mi35_TurretBarrels",
-	"Mi35_FixedGearStruts", "Mi35_FixedGearWheels",
+	"GearNose", "GearLeft", "GearRight",
+	"Mi35_GearDoor_Nose", "Mi35_GearDoor_Left", "Mi35_GearDoor_Right",
 	"Mi35_GunnerCockpit", "Mi35_ArmoredChair_Gunner", "Mi35_TroopCabin",
 	"NavLeft", "NavRight", "NavTail", "StrobeTop", "StrobeBot", "LandingLight",
 ]
 
 const REQ_CK_NODES := [
 	"Mi35_PilotCockpit", "Mi35ArmoredBow",
-	"Mi35_PanelAnchor_Front", "Mi35_PanelAnchor_Left", "Mi35_PanelAnchor_Right", "Mi35_PanelAnchor_Overhead",
+	"Mi35_PanelAnchor_Front", "Mi35_PanelAnchor_Gear", "Mi35_PanelAnchor_Left", "Mi35_PanelAnchor_Right", "Mi35_PanelAnchor_Overhead",
 	"Mi35_CyclicPivot", "Mi35_CollectivePivot", "Mi35_TwistGripPivot",
 	"Mi35_Pedal_L", "Mi35_Pedal_R",
 	"Mi35_CondLever_L", "Mi35_CondLever_R",
-	"Mi35_RotorBrakeLever", "Mi35_ParkBrakeLever", "Mi35_StartSelKnob",
+	"Mi35_RotorBrakeLever", "Mi35_ParkBrakeLever", "Mi35_StartSelKnob", "Mi35_GearLever",
 ]
 
 var fails := 0
@@ -60,6 +61,7 @@ func _run() -> void:
 	_test_glb_and_forward_budgets()
 	_test_cockpit_avionics_colors_and_rivets()
 	await _test_catalog_picking_and_mfd_cycling()
+	await _test_retractable_landing_gear()
 	_test_nvg_night_lighting_bounds()
 
 	if shot_dir != "":
@@ -174,6 +176,59 @@ func _vp_image_hash(vp: SubViewport) -> String:
 	return ctx.finish().hex_encode()
 
 
+func _collect_mesh_points_in_space(mi: MeshInstance3D, xf: Transform3D, out: PackedVector3Array) -> void:
+	if mi == null or mi.mesh == null:
+		return
+	var faces := mi.mesh.get_faces()
+	if not faces.is_empty():
+		for v in faces:
+			out.append(xf * v)
+		return
+	var ab := mi.mesh.get_aabb()
+	for ix in 2:
+		for iy in 2:
+			for iz in 2:
+				out.append(xf * (ab.position + Vector3(ab.size.x * ix, ab.size.y * iy, ab.size.z * iz)))
+
+
+func _node_aabb_in_model(model_root: Node3D, node: Node3D, prefer_wheel: bool = false) -> AABB:
+	var meshes: Array = []
+	_collect_meshes(node, meshes)
+	var target_meshes: Array = []
+	if prefer_wheel:
+		for m in meshes:
+			var nm := (m as Node).name.to_lower()
+			if "wheel" in nm or "tire" in nm:
+				target_meshes.append(m)
+	if target_meshes.is_empty():
+		target_meshes = meshes
+	var pts := PackedVector3Array()
+	for m in target_meshes:
+		var mi := m as MeshInstance3D
+		if mi.visible and mi.mesh != null:
+			_collect_mesh_points_in_space(mi, _xf_rel(model_root, mi), pts)
+	if pts.is_empty():
+		return AABB(_xf_rel(model_root, node).origin, Vector3.ZERO)
+	var mn := pts[0]
+	var mx := pts[0]
+	for p in pts:
+		mn = mn.min(p)
+		mx = mx.max(p)
+	return AABB(mn, mx - mn)
+
+
+func _get_panel_state(ck_obj: Object, key: String) -> Dictionary:
+	if ck_obj == null:
+		return {}
+	if "_panel_vps" in ck_obj and ck_obj._panel_vps is Dictionary and ck_obj._panel_vps.has(key):
+		var pd: Dictionary = ck_obj._panel_vps[key]
+		return {vp = pd.get("vp"), key = str(pd.get("last_hash", ""))}
+	if key == "gear" and "gear_vp" in ck_obj and ck_obj.gear_vp != null:
+		var gk := str(ck_obj._last_gear_key) if "_last_gear_key" in ck_obj else ""
+		return {vp = ck_obj.gear_vp, key = gk}
+	return {}
+
+
 # ------------------------------------------------------------------------------
 # 1. GLB & Forward+ Budgets
 # ------------------------------------------------------------------------------
@@ -272,10 +327,11 @@ func _test_cockpit_avionics_colors_and_rivets() -> void:
 	var bow_root := _find_exact_or_gltf(heli.model, "Mi35ArmoredBow")
 	chk(ck_root != null and bow_root != null, "Mi35_PilotCockpit and Mi35ArmoredBow present on live mi35")
 
-	# SubViewports: <= 5, all UPDATE_ONCE (never UPDATE_ALWAYS)
+	# SubViewports: == 5 (<= 5), all UPDATE_ONCE (never UPDATE_ALWAYS)
 	var vps: Array = []
 	_collect_subviewports(heli, vps)
-	chk(vps.size() >= 4 and vps.size() <= 5, "Mi-35M SubViewport count in [4, 5] (got %d)" % vps.size())
+	chk(vps.size() == 5, "Mi-35M SubViewport count == 5 (<= 5, got %d)" % vps.size())
+	chk(not _get_panel_state(heli.mi35_ck, "gear").is_empty(), "Mi35Cockpit registers Mi35GearSubPanel ('gear') SubViewport")
 	var bad_vp_modes := 0
 	var bad_vp_tex := 0
 	for v in vps:
@@ -442,11 +498,11 @@ func _test_catalog_picking_and_mfd_cycling() -> void:
 	heli.redraw_panels()
 
 	var ctrl := Catalog.build(sim)
-	chk(not ctrl.has("mGear"), "Catalog.build('mi35').has('mGear') == false (fixed gear)")
+	chk(ctrl.has("mGear") and ctrl.mGear.has("a") and ctrl.mGear.a is Callable, "Catalog.build('mi35') includes actionable mGear")
 	chk(ctrl.has("mMfdL") and ctrl.has("mMfdR"), "Catalog.build('mi35') includes mMfdL and mMfdR")
 
 	var hmap := _hit_map(heli)
-	chk(not hmap.has("mGear"), "Mi35 hits exclude mGear")
+	chk(hmap.has("mGear"), "Mi35 hits include mGear")
 	chk(hmap.has("mMfdL") and hmap.has("mMfdR"), "Mi35 hits include mMfdL and mMfdR")
 
 	# Every interactive control in Catalog.build(sim) (has .a, plus cyc/coll/twist/ped) must exist & be pickable
@@ -493,6 +549,11 @@ func _test_catalog_picking_and_mfd_cycling() -> void:
 	chk(blocked.is_empty(), "All %d Catalog cockpit controls unobstructed to cam_seat() ray-picking%s" % [
 		req_pick_cids.size(), "" if blocked.is_empty() else " (BLOCKED: %s)" % str(blocked)
 	])
+	var mgear_unblocked := hmap.has("mGear")
+	for b_entry in blocked:
+		if str(b_entry).begins_with("mGear("):
+			mgear_unblocked = false
+	chk(mgear_unblocked, "mGear hitbox is unobstructed to cam_seat() ray-picking")
 
 	# Reverse heli.hits -> Catalog completeness check (every hitbox ID must have non-empty Catalog entry)
 	var missing_tips: Array = []
@@ -575,6 +636,204 @@ func _test_catalog_picking_and_mfd_cycling() -> void:
 
 
 # ------------------------------------------------------------------------------
+# 3b. Retractable Landing Gear Kinematics, Containment, Doors & SubPanels
+# ------------------------------------------------------------------------------
+
+func _test_retractable_landing_gear() -> void:
+	print("\n=== 3b. Mi-35M Retractable Landing Gear & Door Sequencing ===")
+	var sim := Sim.new("mi35")
+	sim.reset()
+	sim.agl = 0.0
+	sim.touch = true
+	sim.S.elec = true
+	chk(bool(sim.SPEC.get("retract_gear", false)), "AircraftDB('mi35').retract_gear == true")
+	chk("Retractable" in str(sim.SPEC.get("gear_desc", "")), "AircraftDB('mi35').gear_desc indicates retractable gear")
+
+	var heli := GlbHeli.new(sim)
+	root.add_child(heli)
+	_step_heli(heli, 4, 0.1, 0.5)
+	heli.redraw_panels()
+	if DisplayServer.get_name() != "headless":
+		await process_frame
+		await process_frame
+
+	var g_nose := _find_exact_or_gltf(heli.model, "GearNose")
+	var g_left := _find_exact_or_gltf(heli.model, "GearLeft")
+	var g_right := _find_exact_or_gltf(heli.model, "GearRight")
+	var d_nose := _find_exact_or_gltf(heli.model, "Mi35_GearDoor_Nose")
+	var d_left := _find_exact_or_gltf(heli.model, "Mi35_GearDoor_Left")
+	var d_right := _find_exact_or_gltf(heli.model, "Mi35_GearDoor_Right")
+	var g_lever := _find_exact_or_gltf(heli.model, "Mi35_GearLever")
+	chk(g_nose != null and g_left != null and g_right != null and d_nose != null and d_left != null and d_right != null and g_lever != null,
+		"All 7 retractable gear, door & lever nodes bound in live mi35 model")
+	if g_nose == null or g_left == null or g_right == null or d_nose == null or d_left == null or d_right == null or g_lever == null:
+		root.remove_child(heli)
+		heli.free()
+		return
+
+	var xf_nose_0 := g_nose.transform
+	var xf_left_0 := g_left.transform
+	var xf_right_0 := g_right.transform
+	var rot_dn_0 := d_nose.rotation
+	var rot_dl_0 := d_left.rotation
+	var rot_dr_0 := d_right.rotation
+	var xf_lev_0 := g_lever.transform
+
+	var front_st_0 := _get_panel_state(heli.mi35_ck, "front")
+	var gear_st_0 := _get_panel_state(heli.mi35_ck, "gear")
+	var front_vp := front_st_0.get("vp") as SubViewport
+	var gear_vp := gear_st_0.get("vp") as SubViewport
+	var front_hash_0 := str(front_st_0.get("key", ""))
+	var gear_key_0 := str(gear_st_0.get("key", ""))
+	var front_px_0 := _vp_image_hash(front_vp) if DisplayServer.get_name() != "headless" else ""
+	var gear_px_0 := _vp_image_hash(gear_vp) if DisplayServer.get_name() != "headless" else ""
+
+	chk(not bool(sim.S.get("gear", true)) and heli.gear_state < 0.05 and float(sim.S.get("gear_pos", 1.0)) < 0.05,
+		"Initial grounded gear extended (gear=%s, gear_state=%.2f, gear_pos=%.2f)" % [
+			str(sim.S.get("gear")), heli.gear_state, float(sim.S.get("gear_pos", -1.0))
+		])
+
+	# 1. Click mGear -> retract gear, doors & lever
+	var ctrl := Catalog.build(sim)
+	ctrl["mGear"].a.call(false)
+	chk(bool(sim.S.get("gear", false)) and bool(sim.S.get("gear_manual", false)),
+		"Clicking mGear sets sim.S.gear=true and sim.S.gear_manual=true")
+	_step_heli(heli, 30, 0.1, 1.0)
+	chk(heli.gear_state > 0.98 and float(sim.S.get("gear_pos", 0.0)) > 0.98 and absf(float(sim.S.get("gear_pos", 0.0)) - heli.gear_state) < 0.02,
+		"Gear retracts smoothly to gear_state > 0.98 and syncs sim.S.gear_pos (state=%.3f, pos=%.3f)" % [
+			heli.gear_state, float(sim.S.get("gear_pos", -1.0))
+		])
+	chk("RETRACTED" in str(ctrl["mGear"].g.call()), "Catalog.mGear.g reports RETRACTED (%s)" % str(ctrl["mGear"].g.call()))
+	chk(not g_nose.transform.is_equal_approx(xf_nose_0)
+		and not g_left.transform.is_equal_approx(xf_left_0)
+		and not g_right.transform.is_equal_approx(xf_right_0)
+		and not d_nose.rotation.is_equal_approx(rot_dn_0)
+		and not d_left.rotation.is_equal_approx(rot_dl_0)
+		and not d_right.rotation.is_equal_approx(rot_dr_0)
+		and not g_lever.transform.is_equal_approx(xf_lev_0),
+		"GearNose, GearLeft, GearRight, all 3 doors & Mi35_GearLever animate into retracted pose")
+
+	var front_st_1 := _get_panel_state(heli.mi35_ck, "front")
+	var gear_st_1 := _get_panel_state(heli.mi35_ck, "gear")
+	var front_hash_1 := str(front_st_1.get("key", ""))
+	var gear_key_1 := str(gear_st_1.get("key", ""))
+	chk(front_hash_1 != front_hash_0 and front_vp != null and front_vp.render_target_update_mode == SubViewport.UPDATE_ONCE,
+		"Retracting gear updates front_vp dirty hash (ШАССИ УБР) with UPDATE_ONCE")
+	chk(gear_key_1 != "" and gear_key_1 != gear_key_0 and gear_vp != null and gear_vp.render_target_update_mode == SubViewport.UPDATE_ONCE,
+		"Retracting gear updates Mi35GearSubPanel dirty key with UPDATE_ONCE (%s -> %s)" % [gear_key_0, gear_key_1])
+	if DisplayServer.get_name() != "headless":
+		await process_frame
+		await process_frame
+		var front_px_1 := _vp_image_hash(front_vp)
+		var gear_px_1 := _vp_image_hash(gear_vp)
+		chk(front_px_1 != "" and front_px_1 != front_px_0, "Retracting gear updates rendered front_vp pixels (ШАССИ УБР)")
+		chk(gear_px_1 != "" and gear_px_1 != gear_px_0, "Retracting gear updates rendered Mi35GearSubPanel pixels")
+
+	# 2. Retracted containment check at gear_state > 0.98
+	var nose_wc := _node_aabb_in_model(heli.model, g_nose, true).get_center()
+	var left_wc := _node_aabb_in_model(heli.model, g_left, true).get_center()
+	var right_wc := _node_aabb_in_model(heli.model, g_right, true).get_center()
+	var dn_c := _node_aabb_in_model(heli.model, d_nose, false).get_center()
+	var dl_c := _node_aabb_in_model(heli.model, d_left, false).get_center()
+	var dr_c := _node_aabb_in_model(heli.model, d_right, false).get_center()
+	chk(absf(left_wc.x) < 0.95 and absf(right_wc.x) < 0.95 and left_wc.y > 1.05 and right_wc.y > 1.05,
+		"Retracted GearLeft/GearRight wheel centers sit inside hull half-width |x| < 0.95m (L=%s, R=%s)" % [str(left_wc), str(right_wc)])
+	chk(absf(nose_wc.x) < 0.28 and nose_wc.y >= 0.95 and nose_wc.y <= 1.50 and nose_wc.z >= -4.70 and nose_wc.z <= -3.50,
+		"Retracted GearNose wheel center sits inside nose wheel well (center=%s)" % str(nose_wc))
+	chk(dn_c.y <= nose_wc.y and dl_c.y <= left_wc.y and dr_c.y <= right_wc.y and absf(dl_c.x) < 0.95 and absf(dr_c.x) < 0.95,
+		"Closed Mi35_GearDoor_* seal beneath retracted wheels (dn=%s, dl=%s, dr=%s)" % [str(dn_c), str(dl_c), str(dr_c)])
+	var liner := _find_exact_or_gltf(heli.model, "Mi35_MainWellLiner") as MeshInstance3D
+	if liner == null:
+		liner = _find_exact_or_gltf(heli.model, "Mi35_GearBayLiners") as MeshInstance3D
+	chk(liner != null and liner.mesh != null, "Wheel-well liner mesh present in live mi35 model")
+	if liner != null and liner.mesh != null:
+		var liner_pts := PackedVector3Array()
+		_collect_mesh_points_in_space(liner, _xf_rel(heli.model, liner), liner_pts)
+		var dl_ab := _node_aabb_in_model(heli.model, d_left, false)
+		var dr_ab := _node_aabb_in_model(heli.model, d_right, false)
+		var closed_door_bot := minf(dl_ab.position.y, dr_ab.position.y)
+		var main_min_y := 999.0
+		var has_port_well := false
+		var has_stbd_well := false
+		var has_nose_well := false
+		for lp in liner_pts:
+			if lp.z > -1.0:
+				main_min_y = minf(main_min_y, lp.y)
+				if lp.x < -0.5:
+					has_port_well = true
+				elif lp.x > 0.5:
+					has_stbd_well = true
+			elif lp.z < -2.0:
+				has_nose_well = true
+		chk(has_port_well and has_stbd_well and has_nose_well,
+			"Wheel-well liner covers port, starboard & nose bays (L=%s, R=%s, N=%s)" % [str(has_port_well), str(has_stbd_well), str(has_nose_well)])
+		chk(main_min_y >= closed_door_bot,
+			"Main wheel-well liner stays above closed main gear door bottom (liner_min_y=%.4f >= door_bot=%.4f)" % [main_min_y, closed_door_bot])
+
+	# 3. Click mGear again -> extend gear & doors back down
+	ctrl["mGear"].a.call(false)
+	chk(not bool(sim.S.get("gear", true)), "Second mGear click toggles sim.S.gear back to false")
+	_step_heli(heli, 30, 0.1, 5.0)
+	chk(heli.gear_state < 0.05 and float(sim.S.get("gear_pos", 1.0)) < 0.05,
+		"Second mGear click extends gear & doors back down (state=%.3f, pos=%.3f)" % [
+			heli.gear_state, float(sim.S.get("gear_pos", -1.0))
+		])
+	chk(g_nose.transform.is_equal_approx(xf_nose_0)
+		and g_left.transform.is_equal_approx(xf_left_0)
+		and g_right.transform.is_equal_approx(xf_right_0)
+		and d_nose.rotation.is_equal_approx(rot_dn_0)
+		and d_left.rotation.is_equal_approx(rot_dl_0)
+		and d_right.rotation.is_equal_approx(rot_dr_0)
+		and g_lever.transform.basis.get_rotation_quaternion().angle_to(xf_lev_0.basis.get_rotation_quaternion()) < 0.02,
+		"All gear, doors & lever return to extended rest transforms")
+	var front_hash_2 := str(_get_panel_state(heli.mi35_ck, "front").get("key", ""))
+	var gear_key_2 := str(_get_panel_state(heli.mi35_ck, "gear").get("key", ""))
+	chk(front_hash_2 != front_hash_1 and gear_key_2 != gear_key_1,
+		"Extending gear updates front_vp & Mi35GearSubPanel dirty keys back")
+
+	# 4. Auto-retraction at agl = 25.0, touch = false when gear_manual == false with door smoothstep sequencing
+	sim.reset()
+	sim.agl = 0.0
+	sim.touch = true
+	sim.S.elec = true
+	_step_heli(heli, 30, 0.1, 9.0)
+	chk(not bool(sim.S.get("gear_manual", true)) and heli.gear_state < 0.05,
+		"Reset clears gear_manual=false and holds gear down on ground")
+
+	sim.agl = 25.0
+	sim.touch = false
+	_step_heli(heli, 8, 0.1, 13.0)
+	chk(bool(sim.S.get("gear", false)) and heli.gear_state > 0.15 and heli.gear_state < 0.55,
+		"Auto-retract at agl=25.0, touch=false advances gear_state into (0.15, 0.55) (state=%.3f)" % heli.gear_state)
+	chk(d_nose.rotation.is_equal_approx(rot_dn_0)
+		and d_left.rotation.is_equal_approx(rot_dl_0)
+		and d_right.rotation.is_equal_approx(rot_dr_0),
+		"Smoothstep sequencing keeps gear doors OPEN while gear_state < 0.55 (state=%.3f)" % heli.gear_state)
+
+	_step_heli(heli, 20, 0.1, 14.0)
+	chk(heli.gear_state > 0.99 and float(sim.S.get("gear_pos", 0.0)) > 0.99,
+		"Auto-retract completes to gear_state == 1.0 (state=%.3f)" % heli.gear_state)
+	chk(d_nose.rotation.distance_to(rot_dn_0) > 1.2
+		and d_left.rotation.distance_to(rot_dl_0) > 1.2
+		and d_right.rotation.distance_to(rot_dr_0) > 1.2,
+		"Smoothstep sequencing closes all 3 gear doors at gear_state == 1.0")
+
+	# Headless Sim.step()-only gear_pos sync check
+	var sim_only := Sim.new("mi35")
+	sim_only.reset()
+	sim_only.p = Vector3(0.0, 120.0, 0.0)
+	sim_only.agl = 118.0
+	sim_only.touch = false
+	for _i in 60:
+		sim_only.step(0.05)
+	chk(bool(sim_only.S.get("gear", false)) and float(sim_only.S.get("gear_pos", 0.0)) > 0.95,
+		"Headless Sim.step() auto-retracts gear and syncs sim.S.gear_pos (pos=%.2f)" % float(sim_only.S.get("gear_pos", -1.0)))
+
+	root.remove_child(heli)
+	heli.free()
+
+
+# ------------------------------------------------------------------------------
 # 4. NVG Emerald-Green Night Lighting Bounds
 # ------------------------------------------------------------------------------
 
@@ -612,6 +871,29 @@ func _test_nvg_night_lighting_bounds() -> void:
 		cd_bmat_e = maxf(cd_bmat_e, (bm as StandardMaterial3D).emission_energy_multiplier)
 	chk(cd_nvg_e <= 0.001 and cd_bmat_e <= 0.001,
 		"Cold & dark (batt=false, elec=false, dome=true): night_nvg_energy <= 0.001 (shader=%.4f, bmat=%.4f)" % [cd_nvg_e, cd_bmat_e])
+	var cd_meshes: Array = []
+	_collect_meshes(heli.model, cd_meshes)
+	var cd_std_leaks: Array = []
+	for m in cd_meshes:
+		var mi := m as MeshInstance3D
+		if (mi in heli.navL) or (mi in heli.strobeL) or mi.material_override == heli.ldg_lens:
+			continue
+		var mats_to_chk: Array = []
+		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			for si in mi.mesh.get_surface_count():
+				var sm := mi.get_active_material(si)
+				if sm != null:
+					mats_to_chk.append(sm)
+		elif mi.material_override != null:
+			mats_to_chk.append(mi.material_override)
+		for mat in mats_to_chk:
+			if mat is StandardMaterial3D:
+				var std := mat as StandardMaterial3D
+				if std.emission_enabled and std.emission_energy_multiplier > 0.001:
+					cd_std_leaks.append("%s:%s(%.3f)" % [mi.name, std.resource_name, std.emission_energy_multiplier])
+	chk(cd_std_leaks.is_empty(), "Cold & dark (batt=false, elec=false, dome=true): all StandardMaterial3D emissives under heli.model <= 0.001%s" % [
+		"" if cd_std_leaks.is_empty() else " (LEAKED: %s)" % str(cd_std_leaks)
+	])
 
 	# Daytime powered
 	S.batt = true
@@ -710,13 +992,17 @@ func _capture_screenshots(out_dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 
 	var main_script := load("res://scripts/main.gd")
-	main_script.aircraft = "mi35"
+	main_script.aircraft = ""
 	var main_scene := load("res://main.tscn") as PackedScene
 	chk(main_scene != null, "main.tscn loads for Mi-35M Forward+ capture")
 	if main_scene == null:
 		return
 	var m := main_scene.instantiate()
 	root.add_child(m)
+	await process_frame
+	m.AUTO.clear()
+	main_script.aircraft = "mi35"
+	m._build_scene("mi35", false)
 	await process_frame
 
 	m.ui.visible = false
@@ -743,8 +1029,12 @@ func _capture_screenshots(out_dir: String) -> void:
 		{name = "10_ext_front_port.png",        tod = 13.5, dome = false, fov = 52.0, h_pos = Vector3(-11.5, 2.8, -11.5), h_at = Vector3(0.0, 0.8, -1.2)},
 		{name = "11_ext_rear_starboard.png",    tod = 13.5, dome = false, fov = 52.0, h_pos = Vector3( 11.5, 3.2,   9.5), h_at = Vector3(0.0, 0.8,  1.0)},
 		{name = "12_ext_gear_turret_flir.png",  tod = 13.5, dome = false, fov = 44.0, h_pos = Vector3(-3.8, -0.3, -8.5),  h_at = Vector3(0.0, -0.45, -5.2)},
+		{name = "13_gear_subpanel_closeup.png", tod = 13.5, dome = false, fov = 44.0, m_pos = Vector3(0.00, 2.75, -3.55), m_at = Vector3(-0.215, 2.415, -4.035)},
+		{name = "14_ext_gear_extended.png",     tod = 13.5, dome = false, fov = 46.0, h_pos = Vector3(-4.5, -0.35, -6.8), h_at = Vector3(0.0, -0.75, -1.2), gear_retracted = false},
+		{name = "15_ext_gear_retracted.png",    tod = 13.5, dome = false, fov = 46.0, h_pos = Vector3(-4.5, -1.35, -6.2), h_at = Vector3(0.0, -0.40, -1.2), gear_retracted = true},
 	]
 
+	var base_sim_p: Vector3 = m.sim.p
 	for sh in shots:
 		if sh.get("cycle_mfd", false):
 			m.CTRL["mMfdL"].a.call(false)
@@ -755,8 +1045,22 @@ func _capture_screenshots(out_dir: String) -> void:
 		m.sim.S.dome = bool(sh.dome)
 		m.fov = float(sh.get("fov", 68.0))
 		m.cam.fov = m.fov
-		m.heli.position = m.sim.p
-		m.heli.quaternion = m.sim.q
+		if sh.has("gear_retracted"):
+			var want_ret := bool(sh.gear_retracted)
+			m.sim.S.gear_manual = true
+			m.sim.S.gear = want_ret
+			m.sim.agl = 25.0 if want_ret else 0.0
+			m.sim.touch = not want_ret
+			m.sim.p = base_sim_p + (Vector3(0.0, 3.0, 0.0) if want_ret else Vector3.ZERO)
+			m.heli.position = m.sim.p
+			m.heli.quaternion = m.sim.q
+			for k in 30:
+				m.heli.animate(0.1, 1.0 + float(k) * 0.1)
+		else:
+			m.sim.p = base_sim_p
+			m.heli.position = m.sim.p
+			m.heli.quaternion = m.sim.q
+			m.heli.animate(0.016, 1.0)
 		var heli_xf: Transform3D = m.heli.global_transform
 		var mdl_xf: Transform3D = m.heli.model.global_transform
 		if sh.has("m_pos"):
@@ -767,7 +1071,6 @@ func _capture_screenshots(out_dir: String) -> void:
 			m.cam_override = null
 			m.cam_mode = int(sh.get("cam", 0))
 			m.look = (sh.look as Dictionary).duplicate()
-		m.heli.animate(0.016, 1.0)
 		m.heli.redraw_panels()
 		for _f in 6:
 			await process_frame

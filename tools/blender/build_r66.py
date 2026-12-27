@@ -1,193 +1,166 @@
-"""Builds a reference-matched Robinson R66 Turbine (RA-06360) .blend and .glb in Blender 4.2.23 LTS.
+"""Builds the weathered PBR Robinson R66 Turbine (RA-06360) .blend and .glb in Blender 4.2.23 LTS.
 
-Reference hallmarks (RA-06360):
-  - Deep metallic teal-blue glossy finish with twin crisp white/silver cheat-line stripes
-  - Deeper squared-off aft baggage compartment & prominent rear RR300 turbine exhaust duct with
-    brushed metal heat shield lip
-  - White 'R66 / TURBINE' cabin badge, circular aft emblem, 'RA-06360' tailboom registration,
-    and Russian tricolor decal on upper vertical fin
-  - Three dorsal blade/whip antennas along the upper tailboom
-  - Tall tapered mast fairing, panoramic bubble windscreen, twin side doors with lower glazing,
-    red/white striped tailguard stinger, and black/white striped port tail rotor
+Uses heli_weathered_tex.py for pure-NumPy weathered PBR maps + safe Cycles AO baking
+on isolated non-overlapping UV maps, r66_exterior.py for Boolean window cutouts,
+opaque InteriorHull, FrameJambs, RR300 exhaust, 3 dorsal antennas, and teal-strut skids,
+and r66_cockpit.py for the 5-seat tan saddle-leather interior & Garmin G500H TXi cockpit.
 """
 
 from __future__ import annotations
+
 import math
 import os
 import sys
-import bpy
-import bmesh
-import numpy as np
-from mathutils import Vector
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
+import bpy
+import numpy as np
+
 import heli_lib as H
+import heli_weathered_tex as W
+import r66_cockpit as CK
+import r66_exterior as EXT
 
 
-_VEC_FONT: dict[str, list[tuple[float, float, float, float]]] = {
-    'A': [(0.05, 0.0, 0.5, 1.0), (0.95, 0.0, 0.5, 1.0), (0.22, 0.36, 0.78, 0.36)],
-    'B': [(0.1, 0.0, 0.1, 1.0), (0.1, 1.0, 0.72, 1.0), (0.72, 1.0, 0.88, 0.82), (0.88, 0.82, 0.88, 0.62), (0.88, 0.62, 0.70, 0.52), (0.1, 0.52, 0.74, 0.52), (0.74, 0.52, 0.92, 0.38), (0.92, 0.38, 0.92, 0.16), (0.92, 0.16, 0.74, 0.0), (0.1, 0.0, 0.74, 0.0)],
-    'C': [(0.9, 0.82, 0.72, 1.0), (0.72, 1.0, 0.28, 1.0), (0.28, 1.0, 0.08, 0.78), (0.08, 0.78, 0.08, 0.22), (0.08, 0.22, 0.28, 0.0), (0.28, 0.0, 0.72, 0.0), (0.72, 0.0, 0.9, 0.18)],
-    'D': [(0.1, 0.0, 0.1, 1.0), (0.1, 1.0, 0.66, 1.0), (0.66, 1.0, 0.92, 0.76), (0.92, 0.76, 0.92, 0.24), (0.92, 0.24, 0.66, 0.0), (0.1, 0.0, 0.66, 0.0)],
-    'E': [(0.12, 0.0, 0.12, 1.0), (0.12, 1.0, 0.88, 1.0), (0.12, 0.52, 0.76, 0.52), (0.12, 0.0, 0.88, 0.0)],
-    'F': [(0.12, 0.0, 0.12, 1.0), (0.12, 1.0, 0.88, 1.0), (0.12, 0.52, 0.76, 0.52)],
-    'G': [(0.9, 0.82, 0.72, 1.0), (0.72, 1.0, 0.28, 1.0), (0.28, 1.0, 0.08, 0.78), (0.08, 0.78, 0.08, 0.22), (0.08, 0.22, 0.28, 0.0), (0.28, 0.0, 0.74, 0.0), (0.74, 0.0, 0.92, 0.20), (0.92, 0.20, 0.92, 0.46), (0.56, 0.46, 0.92, 0.46)],
-    'H': [(0.12, 0.0, 0.12, 1.0), (0.88, 0.0, 0.88, 1.0), (0.12, 0.52, 0.88, 0.52)],
-    'I': [(0.26, 1.0, 0.74, 1.0), (0.50, 0.0, 0.50, 1.0), (0.26, 0.0, 0.74, 0.0)],
-    'J': [(0.78, 1.0, 0.78, 0.24), (0.78, 0.24, 0.58, 0.0), (0.58, 0.0, 0.26, 0.0), (0.26, 0.0, 0.10, 0.20)],
-    'K': [(0.12, 0.0, 0.12, 1.0), (0.88, 1.0, 0.14, 0.46), (0.36, 0.62, 0.90, 0.0)],
-    'L': [(0.14, 1.0, 0.14, 0.0), (0.14, 0.0, 0.88, 0.0)],
-    'M': [(0.08, 0.0, 0.08, 1.0), (0.08, 1.0, 0.50, 0.32), (0.50, 0.32, 0.92, 1.0), (0.92, 1.0, 0.92, 0.0)],
-    'N': [(0.12, 0.0, 0.12, 1.0), (0.12, 1.0, 0.88, 0.0), (0.88, 0.0, 0.88, 1.0)],
-    'O': [(0.28, 1.0, 0.72, 1.0), (0.72, 1.0, 0.92, 0.78), (0.92, 0.78, 0.92, 0.22), (0.92, 0.22, 0.72, 0.0), (0.72, 0.0, 0.28, 0.0), (0.28, 0.0, 0.08, 0.22), (0.08, 0.22, 0.08, 0.78), (0.08, 0.78, 0.28, 1.0)],
-    'P': [(0.12, 0.0, 0.12, 1.0), (0.12, 1.0, 0.74, 1.0), (0.74, 1.0, 0.92, 0.82), (0.92, 0.82, 0.92, 0.60), (0.92, 0.60, 0.74, 0.46), (0.12, 0.46, 0.74, 0.46)],
-    'R': [(0.12, 0.0, 0.12, 1.0), (0.12, 1.0, 0.74, 1.0), (0.74, 1.0, 0.92, 0.82), (0.92, 0.82, 0.92, 0.60), (0.92, 0.60, 0.74, 0.46), (0.12, 0.46, 0.74, 0.46), (0.56, 0.46, 0.92, 0.0)],
-    'S': [(0.88, 0.84, 0.70, 1.0), (0.70, 1.0, 0.26, 1.0), (0.26, 1.0, 0.10, 0.84), (0.10, 0.84, 0.10, 0.64), (0.10, 0.64, 0.28, 0.52), (0.28, 0.52, 0.74, 0.48), (0.74, 0.48, 0.90, 0.34), (0.90, 0.34, 0.90, 0.14), (0.90, 0.14, 0.72, 0.0), (0.72, 0.0, 0.26, 0.0), (0.26, 0.0, 0.08, 0.16)],
-    'T': [(0.06, 1.0, 0.94, 1.0), (0.50, 0.0, 0.50, 1.0)],
-    'U': [(0.10, 1.0, 0.10, 0.24), (0.10, 0.24, 0.28, 0.0), (0.28, 0.0, 0.72, 0.0), (0.72, 0.0, 0.90, 0.24), (0.90, 0.24, 0.90, 1.0)],
-    '0': [(0.28, 1.0, 0.72, 1.0), (0.72, 1.0, 0.90, 0.76), (0.90, 0.76, 0.90, 0.24), (0.90, 0.24, 0.72, 0.0), (0.72, 0.0, 0.28, 0.0), (0.28, 0.0, 0.10, 0.24), (0.10, 0.24, 0.10, 0.76), (0.10, 0.76, 0.28, 1.0)],
-    '3': [(0.12, 0.84, 0.30, 1.0), (0.30, 1.0, 0.72, 1.0), (0.72, 1.0, 0.88, 0.80), (0.88, 0.80, 0.70, 0.54), (0.42, 0.54, 0.70, 0.54), (0.70, 0.54, 0.90, 0.34), (0.90, 0.34, 0.90, 0.18), (0.90, 0.18, 0.72, 0.0), (0.72, 0.0, 0.28, 0.0), (0.28, 0.0, 0.10, 0.16)],
-    '6': [(0.82, 0.88, 0.64, 1.0), (0.64, 1.0, 0.28, 1.0), (0.28, 1.0, 0.10, 0.74), (0.10, 0.74, 0.10, 0.20), (0.10, 0.20, 0.30, 0.0), (0.30, 0.0, 0.72, 0.0), (0.72, 0.0, 0.90, 0.18), (0.90, 0.18, 0.90, 0.38), (0.90, 0.38, 0.70, 0.54), (0.70, 0.54, 0.12, 0.54)],
-    '-': [(0.20, 0.48, 0.80, 0.48)],
-    ' ': [],
-}
+# ---------------------------------------------------------------------------
+# PURE-NUMPY R66 PBR TEXTURE GENERATION
+# ---------------------------------------------------------------------------
 
-
-def draw_vector_text_both_sides(
-    img: np.ndarray, orm: np.ndarray, text: str,
-    y_center: float, z_center: float, height_m: float, color_rgb,
-    y_min: float, y_max: float, z_min: float, z_max: float,
-    stroke_frac: float = 0.14, italic_shear: float = 0.10,
-    char_aspect: float = 0.68, spacing: float = 0.24,
-    rough_paint: float = 0.24, metal_paint: float = 0.12,
-) -> None:
-    h_px, w_px = img.shape[:2]
-    px_per_m_x = (w_px - 1) / (y_max - y_min)
-    px_per_m_y = (0.46 * (h_px - 1)) / (z_max - z_min)
-    char_h_px = height_m * px_per_m_y
-    char_w_px = height_m * char_aspect * px_per_m_x
-    adv_px = char_w_px * (1.0 + spacing)
-    total_w_px = max(1.0, len(text) * adv_px - char_w_px * spacing)
-    stroke_r = max(1.0, stroke_frac * char_h_px * 0.5)
-
-    for side in ("port", "stbd"):
-        if side == "port":
-            cx_m = (y_center - y_min) / (y_max - y_min) * (w_px - 1)
-            v_uv = 0.52 + 0.46 * (z_center - z_min) / (z_max - z_min)
-        else:
-            cx_m = (1.0 - (y_center - y_min) / (y_max - y_min)) * (w_px - 1)
-            v_uv = 0.02 + 0.46 * (z_center - z_min) / (z_max - z_min)
-        cy_m = (1.0 - v_uv) * (h_px - 1)
-
-        x_start = cx_m - total_w_px * 0.5
-        y_bot = cy_m + char_h_px * 0.5
-        y_top = cy_m - char_h_px * 0.5
-        x0 = max(0, int(math.floor(x_start - stroke_r * 2 - 4)))
-        x1 = min(w_px, int(math.ceil(x_start + total_w_px + char_h_px * abs(italic_shear) + stroke_r * 2 + 4)))
-        y0 = max(0, int(math.floor(y_top - stroke_r * 2 - 4)))
-        y1 = min(h_px, int(math.ceil(y_bot + stroke_r * 2 + 4)))
-        if x1 <= x0 or y1 <= y0:
-            continue
-
-        yy, xx = np.mgrid[y0:y1, x0:x1]
-        dist_min = np.full((y1 - y0, x1 - x0), 1e6, dtype=np.float32)
-        for idx, ch in enumerate(text.upper()):
-            segs = _VEC_FONT.get(ch, [])
-            if not segs:
-                continue
-            bx = x_start + idx * adv_px
-            for (sx0, sy0, sx1, sy1) in segs:
-                ax = bx + sx0 * char_w_px + sy0 * char_h_px * italic_shear
-                ay = y_bot - sy0 * char_h_px
-                bx2 = bx + sx1 * char_w_px + sy1 * char_h_px * italic_shear
-                by2 = y_bot - sy1 * char_h_px
-                vx, vy = bx2 - ax, by2 - ay
-                denom = vx * vx + vy * vy + 1e-6
-                t = np.clip(((xx - ax) * vx + (yy - ay) * vy) / denom, 0.0, 1.0)
-                d = np.sqrt((xx - (ax + t * vx)) ** 2 + (yy - (ay + t * vy)) ** 2)
-                dist_min = np.minimum(dist_min, d)
-
-        alpha = np.clip(1.0 - (dist_min - stroke_r) / 1.4, 0.0, 1.0)
-        if np.any(alpha > 0.01):
-            for c in range(3):
-                img[y0:y1, x0:x1, c] = img[y0:y1, x0:x1, c] * (1.0 - alpha) + color_rgb[c] * alpha
-            orm[y0:y1, x0:x1, 1] = orm[y0:y1, x0:x1, 1] * (1.0 - alpha) + rough_paint * alpha
-            orm[y0:y1, x0:x1, 2] = orm[y0:y1, x0:x1, 2] * (1.0 - alpha) + metal_paint * alpha
-
-
-def apply_side_atlas_uvs(obj, y_min: float, y_max: float, z_min: float, z_max: float) -> None:
-    if obj is None or obj.type != 'MESH' or len(obj.data.polygons) == 0:
+def _fill_circle(arr: np.ndarray, cx: float, cy: float, r: float, col: tuple[float, float, float]) -> None:
+    h, w = arr.shape[:2]
+    x0, x1 = max(0, int(cx - r - 2)), min(w, int(cx + r + 3))
+    y0, y1 = max(0, int(cy - r - 2)), min(h, int(cy + r + 3))
+    if x1 <= x0 or y1 <= y0:
         return
-    mesh = obj.data
-    bm = bmesh.new()
-    bm.from_mesh(mesh)
-    uv_layer = bm.loops.layers.uv.get("UVMap") or bm.loops.layers.uv.new("UVMap")
-    bm.normal_update()
-    dy = max(y_max - y_min, 1e-4)
-    dz = max(z_max - z_min, 1e-4)
-    mw = obj.matrix_world
-    for f in bm.faces:
-        c_world = mw @ f.calc_center_median()
-        n_world = (mw.to_3x3() @ f.normal)
-        is_stbd = (c_world.x > 1e-4) or (abs(c_world.x) <= 1e-4 and n_world.x > 0.0)
-        for lp in f.loops:
-            p = mw @ lp.vert.co
-            ty = min(max((p.y - y_min) / dy, 0.002), 0.998)
-            tz = min(max((p.z - z_min) / dz, 0.0), 1.0)
-            if is_stbd:
-                lp[uv_layer].uv = (ty, 0.52 + 0.46 * tz)
-            else:
-                lp[uv_layer].uv = (1.0 - ty, 0.02 + 0.46 * tz)
-    bm.to_mesh(mesh)
-    bm.free()
-    mesh.update()
+    yy, xx = np.mgrid[y0:y1, x0:x1]
+    m = (xx - cx) ** 2 + (yy - cy) ** 2 <= r * r
+    arr[y0:y1, x0:x1, :3][m] = col
 
 
-def generate_r66_airframe_pbr(tex_dir: str, y_min: float, y_max: float, z_min: float, z_max: float):
-    """Generates reference-matched 2048x1024 RA-06360 (R66 Turbine) PBR maps."""
-    os.makedirs(tex_dir, exist_ok=True)
-    w, h = 2048, 1024
-    img = np.ones((h, w, 4), dtype=np.float32)
-    hmap = np.full((h, w), 0.5, dtype=np.float32)
-    orm = np.ones((h, w, 4), dtype=np.float32)
+def _fill_rect(arr: np.ndarray, x0: int, y0: int, x1: int, y1: int, col: tuple[float, float, float]) -> None:
+    h, w = arr.shape[:2]
+    cx0, cx1 = max(0, int(x0)), min(w, int(x1))
+    cy0, cy1 = max(0, int(y0)), min(h, int(y1))
+    if cx1 > cx0 and cy1 > cy0:
+        arr[cy0:cy1, cx0:cx1, :3] = col
 
-    yy, xx = np.mgrid[0:h, 0:w]
-    u = xx / float(w - 1)
-    v_uv = 1.0 - yy / float(h - 1)
-    is_port = yy < (h // 2)
-    y_m = np.where(is_port, y_min + u * (y_max - y_min), y_max - u * (y_max - y_min))
-    tz = np.where(is_port, (v_uv - 0.52) / 0.46, (v_uv - 0.02) / 0.46)
-    z_m = z_min + np.clip(tz, 0.0, 1.0) * (z_max - z_min)
 
-    # Dark teal-blue metallic base (matching RA-06360, sRGB-calibrated for Forward+)
+def _stroke_rect(arr: np.ndarray, x0: int, y0: int, x1: int, y1: int, thick: int, col: tuple[float, float, float]) -> None:
+    t = max(1, int(thick))
+    _fill_rect(arr, x0, y0, x1, y0 + t, col)
+    _fill_rect(arr, x0, y1 - t, x1, y1, col)
+    _fill_rect(arr, x0, y0, x0 + t, y1, col)
+    _fill_rect(arr, x1 - t, y0, x1, y1, col)
+
+
+def _generate_r66_hull_pbr(tex_dir: str) -> tuple[str, str, str]:
+    """2048x1024 non-overlapping PBR atlas for R66_MainHull (port/stbd flanks + roof/belly)."""
+    W_PX, H_PX = 2048, 1024
+    y_min, y_max = -1.52, 2.52
+    z_min, z_max = 0.50, 2.26
+
     teal_rgb = (0.075, 0.29, 0.43)
+    silver_rgb = (0.91, 0.93, 0.94)
+
+    img = np.ones((H_PX, W_PX, 3), dtype=np.float32)
     for c in range(3):
         img[:, :, c] = teal_rgb[c]
+    hmap = np.full((H_PX, W_PX), 0.50, dtype=np.float32)
+    orm = np.ones((H_PX, W_PX, 3), dtype=np.float32)
 
-    # White/silver twin cheat-line stripes sweeping cleanly from lower nose to aft baggage bulkhead
+    yy, xx = np.mgrid[0:H_PX, 0:W_PX]
+    u = xx / float(W_PX - 1)
+    v_uv = 1.0 - yy / float(H_PX - 1)
+
+    in_flank = (v_uv >= 0.27)
+    is_stbd = (u >= 0.50)
+    ty = np.where(is_stbd, (u - 0.51) / 0.47, 1.0 - (u - 0.02) / 0.47)
+    tz = (v_uv - 0.28) / 0.68
+    y_m = y_min + np.clip(ty, 0.0, 1.0) * (y_max - y_min)
+    z_m = z_min + np.clip(tz, 0.0, 1.0) * (z_max - z_min)
+
+    # Twin white/silver cheat-line stripes sweeping cleanly from nose to aft baggage bay
     aft_lift = np.clip((-0.20 - y_m) / 1.35, 0.0, 1.0) ** 1.2 * 0.30
     nose_drop = np.clip((y_m - 1.60) / 0.90, 0.0, 1.0) * 0.06
     z_st1 = 1.04 + aft_lift - nose_drop
     z_st2 = z_st1 - 0.048
-    stripe_main = (np.abs(z_m - z_st1) < 0.022) & (y_m >= -1.52) & (y_m <= 2.50)
-    stripe_thin = (np.abs(z_m - z_st2) < 0.008) & (y_m >= -1.52) & (y_m <= 2.50)
-    silver_rgb = (0.90, 0.92, 0.93)
+    stripe_main = in_flank & (np.abs(z_m - z_st1) < 0.022) & (y_m >= -1.50) & (y_m <= 2.48)
+    stripe_thin = in_flank & (np.abs(z_m - z_st2) < 0.008) & (y_m >= -1.50) & (y_m <= 2.48)
     for c in range(3):
         img[:, :, c] = np.where(stripe_main | stripe_thin, silver_rgb[c], img[:, :, c])
 
-    # Circular white crest emblem on aft baggage bay flank (seen in RA-06360)
+    # Circular white crest emblem on aft baggage bay flank (y=-0.78, z=1.12)
     d_crest = np.sqrt((y_m + 0.78) ** 2 + (z_m - 1.12) ** 2)
-    crest_ring = (d_crest < 0.13)
-    crest_inner = (d_crest < 0.11) & (d_crest > 0.085)
+    crest_ring = in_flank & (d_crest < 0.13)
+    crest_inner = in_flank & (d_crest < 0.11) & (d_crest > 0.085)
     for c in range(3):
         img[:, :, c] = np.where(crest_ring, 0.92, img[:, :, c])
         img[:, :, c] = np.where(crest_inner, 0.06, img[:, :, c])
 
-    # Russian tricolor flag on upper vertical fin (y=-6.15..-5.85, z=2.12..2.32)
-    fx = (y_m >= -6.22) & (y_m <= -5.88)
+    # Aerospace skin weathering (seams, flush rivets, hatches, subtle chipping)
+    W.apply_panel_seams_and_rivets(
+        img, hmap, orm,
+        stations=[0.08, 0.16, 0.24, 0.34, 0.44, 0.56, 0.66, 0.76, 0.85, 0.93],
+        stringers=[0.12, 0.24, 0.38, 0.52, 0.66, 0.80, 0.91],
+        hatches=[(0.18, 0.46, 0.04, 0.045), (0.78, 0.46, 0.04, 0.045)],
+        rough_base=0.18, metal_base=0.28, chip_strength=0.18, seam_darken=0.14, seed=6601,
+    )
+    W.apply_belly_grime(
+        img, orm,
+        np.where(v_uv < 0.25, 0.65, 0.0).astype(np.float32),
+        dust_color=(0.32, 0.33, 0.31), intensity=0.14, seed=6602,
+    )
+
+    # Crisp 'R66 / TURBINE' cabin badge on port & stbd flanks
+    for side in ("port", "stbd"):
+        u0, u1 = (0.51, 0.98) if side == "stbd" else (0.02, 0.49)
+        for txt_s, zc, h_m in (("R66", 1.70, 0.115), ("TURBINE", 1.57, 0.055)):
+            ty_c = (-0.42 - y_min) / (y_max - y_min)
+            tu_c = ty_c if side == "stbd" else (1.0 - ty_c)
+            u_c = u0 + tu_c * (u1 - u0)
+            v_c = 0.28 + ((zc - z_min) / (z_max - z_min)) * 0.68
+            cx_px = u_c * (W_PX - 1)
+            cy_px = (1.0 - v_c) * (H_PX - 1)
+            h_px = h_m * (0.68 * (H_PX - 1) / (z_max - z_min))
+            W.draw_vector_text(img, txt_s, cx_px, cy_px, h_px, color=silver_rgb, aspect_x=0.72, stroke_frac=0.13)
+
+    return (
+        W.write_png(os.path.join(tex_dir, "r66_hull_alb.png"), img),
+        W.write_png(os.path.join(tex_dir, "r66_hull_nrm.png"), W.height_to_normal(hmap, strength=2.0)),
+        W.write_png(os.path.join(tex_dir, "r66_hull_orm.png"), orm),
+    )
+
+
+def _generate_r66_trim_pbr(tex_dir: str) -> tuple[str, str, str]:
+    """1024x1024 non-overlapping PBR atlas for R66_TailMast (tailboom, fins, mast cowl, HStab)."""
+    W_PX, H_PX = 1024, 1024
+    y_min, y_max = -6.60, 0.60
+    z_min, z_max = 0.95, 3.08
+
+    teal_rgb = (0.075, 0.29, 0.43)
+    silver_rgb = (0.91, 0.93, 0.94)
+
+    img = np.ones((H_PX, W_PX, 3), dtype=np.float32)
+    for c in range(3):
+        img[:, :, c] = teal_rgb[c]
+    hmap = np.full((H_PX, W_PX), 0.50, dtype=np.float32)
+    orm = np.ones((H_PX, W_PX, 3), dtype=np.float32)
+
+    yy, xx = np.mgrid[0:H_PX, 0:W_PX]
+    u = xx / float(W_PX - 1)
+    v_uv = 1.0 - yy / float(H_PX - 1)
+    in_side = (v_uv >= 0.50)
+    is_stbd = (u >= 0.50)
+    ty = np.where(is_stbd, (u - 0.51) / 0.47, 1.0 - (u - 0.02) / 0.47)
+    tz = (v_uv - 0.52) / 0.46
+    y_m = y_min + np.clip(ty, 0.0, 1.0) * (y_max - y_min)
+    z_m = z_min + np.clip(tz, 0.0, 1.0) * (z_max - z_min)
+
+    # Russian tricolor flag on upper vertical fin (y=-6.22..-5.88, z=2.12..2.33)
+    fx = in_side & (y_m >= -6.22) & (y_m <= -5.88)
     f_w = fx & (z_m >= 2.26) & (z_m <= 2.33)
     f_b = fx & (z_m >= 2.19) & (z_m < 2.26)
     f_r = fx & (z_m >= 2.12) & (z_m < 2.19)
@@ -198,294 +171,405 @@ def generate_r66_airframe_pbr(tex_dir: str, y_min: float, y_max: float, z_min: f
     for c, val in enumerate((0.82, 0.12, 0.12)):
         img[:, :, c] = np.where(f_r, val, img[:, :, c])
 
-    # Aerospace skin micro-grain, staggered seams, rivets & inspection hatches
-    stations = [0.06, 0.14, 0.22, 0.30, 0.39, 0.48, 0.57, 0.66, 0.75, 0.84, 0.92]
-    stringers = [0.08, 0.17, 0.26, 0.36, 0.56, 0.66, 0.76, 0.86]
-    hatches = [
-        (0.41, 0.29, 0.042, 0.045),
-        (0.56, 0.24, 0.045, 0.045),
-        (0.41, 0.79, 0.042, 0.045),
-        (0.56, 0.74, 0.045, 0.045),
-    ]
-    H._apply_aerospace_skin_detail(img, hmap, orm, stations, stringers, hatches, 0.18, 0.28, seed=66)
+    W.apply_panel_seams_and_rivets(
+        img, hmap, orm,
+        stations=[0.12, 0.26, 0.40, 0.54, 0.68, 0.82],
+        stringers=[0.14, 0.30, 0.58, 0.74, 0.88],
+        rough_base=0.20, metal_base=0.26, chip_strength=0.16, seam_darken=0.14, seed=6610,
+    )
 
-    # Turbine exhaust soot darkening around aft top duct (y≈-1.45..-2.1, z≈1.78..2.02)
-    soot = np.exp(-((y_m + 1.65) / 0.45) ** 2) * np.exp(-((z_m - 1.88) / 0.18) ** 2) * 0.28
+    # RR300 rear exhaust soot darkening on tailboom root (y≈-1.45..-2.2, z≈1.78..2.02)
+    turb = W.fbm2d(H_PX, W_PX, base_freq=18, octaves=3, seed=6611)
+    soot = np.where(in_side, np.exp(-((y_m + 1.65) / 0.48) ** 2) * np.exp(-((z_m - 1.88) / 0.18) ** 2) * 0.34 * (0.7 + 0.4 * turb), 0.0)
     img[:, :, :3] *= (1.0 - soot[:, :, None])
-    orm[:, :, 1] = np.clip(orm[:, :, 1] + soot * 0.75, 0.08, 0.96)
-    orm[:, :, 2] = np.where(stripe_main | stripe_thin, 0.14, orm[:, :, 2])
+    orm[:, :, 1] = np.clip(orm[:, :, 1] + soot * 0.72, 0.12, 0.96)
 
-    # Crisp 'RA-06360' tailboom registration & 'R66 TURBINE' cabin badge
-    draw_vector_text_both_sides(img, orm, "RA-06360", y_center=-3.55, z_center=1.74, height_m=0.21,
-                                color_rgb=silver_rgb, y_min=y_min, y_max=y_max, z_min=z_min, z_max=z_max,
-                                stroke_frac=0.14, italic_shear=0.06)
-    draw_vector_text_both_sides(img, orm, "R66", y_center=-0.42, z_center=1.70, height_m=0.115,
-                                color_rgb=silver_rgb, y_min=y_min, y_max=y_max, z_min=z_min, z_max=z_max,
-                                stroke_frac=0.15, italic_shear=0.12)
-    draw_vector_text_both_sides(img, orm, "TURBINE", y_center=-0.42, z_center=1.57, height_m=0.055,
-                                color_rgb=silver_rgb, y_min=y_min, y_max=y_max, z_min=z_min, z_max=z_max,
-                                stroke_frac=0.14, italic_shear=0.08)
+    # Crisp 'RA-06360' tailboom registration on both sides
+    for side in ("port", "stbd"):
+        u0, u1 = (0.51, 0.98) if side == "stbd" else (0.02, 0.49)
+        ty_c = (-3.55 - y_min) / (y_max - y_min)
+        tu_c = ty_c if side == "stbd" else (1.0 - ty_c)
+        u_c = u0 + tu_c * (u1 - u0)
+        v_c = 0.52 + ((1.74 - z_min) / (z_max - z_min)) * 0.46
+        cx_px = u_c * (W_PX - 1)
+        cy_px = (1.0 - v_c) * (H_PX - 1)
+        h_px = 0.21 * (0.46 * (H_PX - 1) / (z_max - z_min))
+        W.draw_vector_text(img, "RA-06360", cx_px, cy_px, h_px, color=silver_rgb, aspect_x=0.68, stroke_frac=0.13)
 
-    img = np.clip(img, 0.0, 1.0)
-    nrm = H.height_to_normal(hmap, strength=2.2)
     return (
-        H.save_png(os.path.join(tex_dir, "r66_airframe_alb.png"), img, 'sRGB'),
-        H.save_png(os.path.join(tex_dir, "r66_airframe_nrm.png"), nrm, 'Non-Color'),
-        H.save_png(os.path.join(tex_dir, "r66_airframe_orm.png"), orm, 'Non-Color'),
+        W.write_png(os.path.join(tex_dir, "r66_trim_alb.png"), img),
+        W.write_png(os.path.join(tex_dir, "r66_trim_nrm.png"), W.height_to_normal(hmap, strength=2.0)),
+        W.write_png(os.path.join(tex_dir, "r66_trim_orm.png"), orm),
     )
 
 
-def generate_r66_rotor_pbr(tex_dir: str):
-    os.makedirs(tex_dir, exist_ok=True)
-    h, w = 256, 1024
-    img = np.ones((h, w, 4), dtype=np.float32)
-    hmap = np.full((h, w), 0.5, dtype=np.float32)
-    orm = np.ones((h, w, 4), dtype=np.float32)
-    grain = H.fbm2d(h, w, base_freq=24, octaves=4, seed=660)
-    for c, v in enumerate((0.20, 0.21, 0.23)):
-        img[:, :, c] = v + (grain - 0.5) * 0.03
-    le_h = int(h * 0.14)
-    img[:le_h, :, :3] = 0.50 + (grain[:le_h, :, None] - 0.5) * 0.04
-    hmap[le_h, :] = 0.25
-    u0, u1 = int(w * 0.86), int(w * 0.92)
-    img[:, u0:u1, :3] = (0.94, 0.94, 0.92)
-    img[:, u1:, :3] = (0.92, 0.42, 0.06)
-    orm[:, :, 0] = 0.96
-    orm[:, :, 1] = 0.30 + (grain - 0.5) * 0.06
-    orm[:, :, 2] = 0.22
-    orm[:le_h, :, 2] = 0.78
-    orm[:, u0:, 2] = 0.06
+def _generate_r66_hw_pbr(tex_dir: str) -> tuple[str, str, str]:
+    """1024x512 consolidated hardware atlas (teal struts, skid runners, RR300 exhaust, striped stinger)."""
+    W_PX, H_PX = 1024, 512
+    alb = np.zeros((H_PX, W_PX, 3), dtype=np.float32)
+    hmap = np.full((H_PX, W_PX), 0.50, dtype=np.float32)
+    orm = np.ones((H_PX, W_PX, 3), dtype=np.float32)
+
+    hw, hh = W_PX // 2, H_PX // 2
+    # Bottom-left (v in [0, 0.5], y_px in [256, 512]): Teal Struts
+    a, hm, om = W.make_painted_metal(hh, hw, base_rgb=(0.075, 0.29, 0.43), rough=0.22, metal=0.28, chip_intensity=0.18, grime_intensity=0.10, seed=6621)
+    alb[hh:, :hw], hmap[hh:, :hw], orm[hh:, :hw] = a, hm, om
+
+    # Bottom-right (v in [0, 0.5], x_px in [512, 1024]): Dark Skid Runners
+    a, hm, om = W.make_painted_metal(hh, hw, base_rgb=(0.12, 0.13, 0.15), rough=0.42, metal=0.35, chip_intensity=0.35, grime_intensity=0.22, seed=6622)
+    alb[hh:, hw:], hmap[hh:, hw:], orm[hh:, hw:] = a, hm, om
+
+    # Top-left (v in [0.5, 1.0], x_px in [0, 512]): RR300 Brushed Titanium/Steel Exhaust
+    a, hm, om = W.make_painted_metal(hh, hw, base_rgb=(0.54, 0.51, 0.48), rough=0.32, metal=0.84, chip_intensity=0.10, grime_intensity=0.24, seed=6623)
+    alb[:hh, :hw], hmap[:hh, :hw], orm[:hh, :hw] = a, hm, om
+
+    # Top-right (v in [0.5, 1.0], x_px in [512, 1024]): Red/White Striped Tailguard Stinger
+    grain = W.fbm2d(hh, hw, base_freq=16, octaves=3, seed=6624)
+    _, xx = np.mgrid[0:hh, 0:hw]
+    red = ((xx / float(hw) * 10.0) % 1.0) < 0.5
+    stg = np.ones((hh, hw, 3), dtype=np.float32)
+    stg[:, :, 0] = np.where(red, 0.84, 0.94) + (grain - 0.5) * 0.03
+    stg[:, :, 1] = np.where(red, 0.10, 0.94) + (grain - 0.5) * 0.03
+    stg[:, :, 2] = np.where(red, 0.09, 0.92) + (grain - 0.5) * 0.03
+    alb[:hh, hw:] = np.clip(stg, 0.0, 1.0)
+    orm[:hh, hw:, 0] = 0.95
+    orm[:hh, hw:, 1] = 0.28
+    orm[:hh, hw:, 2] = 0.15
+
+    return (
+        W.write_png(os.path.join(tex_dir, "r66_hw_alb.png"), alb),
+        W.write_png(os.path.join(tex_dir, "r66_hw_nrm.png"), W.height_to_normal(hmap, strength=1.8)),
+        W.write_png(os.path.join(tex_dir, "r66_hw_orm.png"), orm),
+    )
+
+
+def _generate_r66_rotor_pbr(tex_dir: str):
+    """Main (1024x256) and black/white striped Tail (512x256) rotor PBR maps."""
+    mr_alb, mr_h, mr_orm = W.make_rotor_pbr(
+        512, base_rgb=(0.20, 0.21, 0.23), le_rgb=(0.50, 0.52, 0.55),
+        tip_rgb=(0.94, 0.94, 0.92), stripe_rgb=(0.92, 0.42, 0.06), seed=6631,
+    )
     mr_paths = (
-        H.save_png(os.path.join(tex_dir, "r66_mrotor_alb.png"), np.clip(img, 0, 1), 'sRGB'),
-        H.save_png(os.path.join(tex_dir, "r66_mrotor_nrm.png"), H.height_to_normal(hmap, 2.0), 'Non-Color'),
-        H.save_png(os.path.join(tex_dir, "r66_mrotor_orm.png"), orm, 'Non-Color'),
+        W.write_png(os.path.join(tex_dir, "r66_mrotor_alb.png"), mr_alb),
+        W.write_png(os.path.join(tex_dir, "r66_mrotor_nrm.png"), W.height_to_normal(mr_h, strength=1.8)),
+        W.write_png(os.path.join(tex_dir, "r66_mrotor_orm.png"), mr_orm),
     )
 
-    img_t = np.ones((h, w, 4), dtype=np.float32)
-    orm_t = np.ones((h, w, 4), dtype=np.float32)
+    h, w = 256, 512
+    grain = W.fbm2d(h, w, base_freq=18, octaves=3, seed=6632)
     yy, xx = np.mgrid[0:h, 0:w]
     stripe_phase = (((xx / float(w)) * 5.0 + (yy / float(h)) * 0.35) % 1.0) < 0.5
+    tr_alb = np.ones((h, w, 3), dtype=np.float32)
     for c in range(3):
-        img_t[:, :, c] = np.where(stripe_phase, 0.92, 0.08) + (grain - 0.5) * 0.03
-    img_t[:, :int(w * 0.16), :3] = (0.14, 0.15, 0.16)
-    orm_t[:, :, 0] = 0.96
-    orm_t[:, :, 1] = 0.28 + (grain - 0.5) * 0.06
-    orm_t[:, :, 2] = 0.10
+        tr_alb[:, :, c] = np.where(stripe_phase, 0.92, 0.08) + (grain - 0.5) * 0.03
+    tr_alb[:, :int(w * 0.16), :] = (0.14, 0.15, 0.16)
+    tr_h = 0.50 + (grain - 0.5) * 0.08
+    tr_orm = np.ones((h, w, 3), dtype=np.float32)
+    tr_orm[:, :, 0] = 0.96
+    tr_orm[:, :, 1] = 0.28 + (grain - 0.5) * 0.06
+    tr_orm[:, :, 2] = 0.10
     tr_paths = (
-        H.save_png(os.path.join(tex_dir, "r66_trotor_alb.png"), np.clip(img_t, 0, 1), 'sRGB'),
-        H.save_png(os.path.join(tex_dir, "r66_trotor_nrm.png"), H.height_to_normal(hmap, 1.8), 'Non-Color'),
-        H.save_png(os.path.join(tex_dir, "r66_trotor_orm.png"), orm_t, 'Non-Color'),
+        W.write_png(os.path.join(tex_dir, "r66_trotor_alb.png"), np.clip(tr_alb, 0, 1)),
+        W.write_png(os.path.join(tex_dir, "r66_trotor_nrm.png"), W.height_to_normal(tr_h, strength=1.6)),
+        W.write_png(os.path.join(tex_dir, "r66_trotor_orm.png"), tr_orm),
     )
     return mr_paths, tr_paths
 
 
-def generate_striped_stinger_pbr(tex_dir: str):
-    os.makedirs(tex_dir, exist_ok=True)
-    h, w = 128, 512
-    img = np.ones((h, w, 4), dtype=np.float32)
-    orm = np.ones((h, w, 4), dtype=np.float32)
-    hmap = np.full((h, w), 0.5, dtype=np.float32)
-    grain = H.fbm2d(h, w, base_freq=16, octaves=3, seed=665)
-    _, xx = np.mgrid[0:h, 0:w]
-    red = ((xx / float(w) * 10.0) % 1.0) < 0.5
-    img[:, :, 0] = np.where(red, 0.84, 0.94) + (grain - 0.5) * 0.03
-    img[:, :, 1] = np.where(red, 0.10, 0.94) + (grain - 0.5) * 0.03
-    img[:, :, 2] = np.where(red, 0.09, 0.92) + (grain - 0.5) * 0.03
-    orm[:, :, 0] = 0.95
-    orm[:, :, 1] = 0.28
-    orm[:, :, 2] = 0.15
+def _generate_cockpit_struct_textures(tex_dir: str) -> tuple[str, str, str]:
+    """2048x1024 interior/cockpit structural atlas (tan saddle leather, charcoal, vinyl, carpet, quilt, liner)."""
+    W_PX, H_PX = 2048, 1024
+    alb = np.zeros((H_PX, W_PX, 3), dtype=np.float32)
+    hmap = np.full((H_PX, W_PX), 0.50, dtype=np.float32)
+    orm = np.ones((H_PX, W_PX, 3), dtype=np.float32)
+
+    def reg_slice(key: str):
+        u0, v0, u1, v1 = CK.STRUCT_REGIONS[key]
+        x0, x1 = int(round(u0 * W_PX)), int(round(u1 * W_PX))
+        y0, y1 = int(round((1.0 - v1) * H_PX)), int(round((1.0 - v0) * H_PX))
+        return slice(y0, y1), slice(x0, x1), y1 - y0, x1 - x0
+
+    # Charcoal frame / jambs / console housing
+    sy, sx, rh, rw = reg_slice("charcoal")
+    a, hm, om = W.make_painted_metal(
+        rh, rw, base_rgb=(0.118, 0.133, 0.157), dark_rgb=(0.082, 0.092, 0.110),
+        rough=0.56, metal=0.18, chip_intensity=0.22, grime_intensity=0.12, seed=6641,
+    )
+    alb[sy, sx], hmap[sy, sx], orm[sy, sx] = a, hm, om
+
+    # Warm Tan Saddle Leather (R66 5-seat signature!)
+    sy, sx, rh, rw = reg_slice("leather")
+    a, hm, om = W.make_painted_metal(
+        rh, rw, base_rgb=(0.54, 0.35, 0.20), dark_rgb=(0.39, 0.24, 0.13),
+        rough=0.52, metal=0.02, chip_intensity=0.0, grime_intensity=0.10, seed=6642,
+    )
+    alb[sy, sx], hmap[sy, sx], orm[sy, sx] = a, hm, om
+
+    # Padded Dark Vinyl (glare shield, boots, sills)
+    sy, sx, rh, rw = reg_slice("vinyl")
+    a, hm, om = W.make_painted_metal(
+        rh, rw, base_rgb=(0.115, 0.125, 0.145), dark_rgb=(0.075, 0.082, 0.096),
+        rough=0.72, metal=0.04, chip_intensity=0.0, grime_intensity=0.10, seed=6643,
+    )
+    alb[sy, sx], hmap[sy, sx], orm[sy, sx] = a, hm, om
+
+    # Charcoal Woven Carpet
+    sy, sx, rh, rw = reg_slice("carpet")
+    a, hm, om = W.make_quilted_liner(rh, rw, base_rgb=(0.135, 0.145, 0.160), diamond_freq=18, grime_intensity=0.14, seed=6644)
+    alb[sy, sx], hmap[sy, sx], orm[sy, sx] = a, hm, om
+
+    # Aft Turbine Firewall Acoustic Quilt
+    sy, sx, rh, rw = reg_slice("quilt")
+    a, hm, om = W.make_quilted_liner(rh, rw, base_rgb=(0.24, 0.25, 0.26), diamond_freq=10, grime_intensity=0.15, seed=6645)
+    alb[sy, sx], hmap[sy, sx], orm[sy, sx] = a, hm, om
+
+    # Warm Slate-Cream Acoustic Cabin Liner / Ceiling Soffit (InteriorHull)
+    sy, sx, rh, rw = reg_slice("liner")
+    a, hm, om = W.make_quilted_liner(rh, rw, base_rgb=(0.36, 0.35, 0.33), diamond_freq=14, grime_intensity=0.10, seed=6646)
+    alb[sy, sx], hmap[sy, sx], orm[sy, sx] = a, hm, om
+
     return (
-        H.save_png(os.path.join(tex_dir, "r66_stinger_alb.png"), np.clip(img, 0, 1), 'sRGB'),
-        H.save_png(os.path.join(tex_dir, "r66_stinger_nrm.png"), H.height_to_normal(hmap, 1.5), 'Non-Color'),
-        H.save_png(os.path.join(tex_dir, "r66_stinger_orm.png"), orm, 'Non-Color'),
+        W.write_png(os.path.join(tex_dir, "r66_cockpit_struct_alb.png"), alb),
+        W.write_png(os.path.join(tex_dir, "r66_cockpit_struct_nrm.png"), W.height_to_normal(hmap, strength=2.0)),
+        W.write_png(os.path.join(tex_dir, "r66_cockpit_struct_orm.png"), orm),
     )
 
 
-def assign_pbr_to_rotor_blades(mat_main, mat_tail) -> None:
-    for obj in bpy.data.objects:
-        if obj.type != 'MESH':
-            continue
-        if obj.name.startswith("MainBlade_"):
-            obj.data.materials.clear()
-            obj.data.materials.append(mat_main)
-            for p in obj.data.polygons:
-                p.material_index = 0
-        elif obj.name.startswith("TailBlade_"):
-            obj.data.materials.clear()
-            obj.data.materials.append(mat_tail)
-            for p in obj.data.polygons:
-                p.material_index = 0
+def _generate_cockpit_panel_atlas(tex_dir: str) -> tuple[str, str, str, str]:
+    """2048x1024 panel atlas (nrm/orm/em downsampled 2x to 1024x512 for lean VRAM)."""
+    W_PX, H_PX = CK.PANEL_ATLAS_W, CK.PANEL_ATLAS_H
+    charcoal_rgb = (30 / 255.0, 34 / 255.0, 40 / 255.0)
+    charcoal_dark = (20 / 255.0, 23 / 255.0, 28 / 255.0)
+    charcoal_light = (48 / 255.0, 54 / 255.0, 62 / 255.0)
+    krinkle_rgb = (18 / 255.0, 21 / 255.0, 26 / 255.0)
+    well_rgb = (4 / 255.0, 5 / 255.0, 7 / 255.0)
+    stencil_rgb = (234 / 255.0, 240 / 255.0, 244 / 255.0)
+    stencil_dim = (176 / 255.0, 186 / 255.0, 196 / 255.0)
+    amber_rgb = (0.96, 0.72, 0.22)
+
+    alb, hmap, orm = W.make_painted_metal(
+        H_PX, W_PX, base_rgb=charcoal_rgb, dark_rgb=charcoal_dark,
+        rough=0.58, metal=0.16, chip_intensity=0.18, grime_intensity=0.10, seed=6651,
+    )
+    kr_alb, kr_h, kr_orm = W.make_anodized_krinkle(
+        H_PX, W_PX, base_rgb=krinkle_rgb, rough=0.74, metal=0.10, grain_amp=0.024, wear_amount=0.10, seed=6652,
+    )
+    em = np.zeros((H_PX, W_PX, 3), dtype=np.float32)
+
+    def make_mapper(rect_key: str, w_m: float, h_m: float):
+        x0, y0, x1, y1 = CK.PANEL_RECTS_PX[rect_key]
+        pw, ph = x1 - x0, y1 - y0
+        cx, cy = (x0 + x1) * 0.5, (y0 + y1) * 0.5
+        sx, sy = pw / w_m, ph / h_m
+
+        def p2(xm: float, ym: float) -> tuple[float, float]:
+            return (cx + xm * sx, cy - ym * sy)
+
+        def m2px(xm: float, ym: float, wm: float, hm: float) -> tuple[int, int, int, int]:
+            px, py = p2(xm, ym)
+            return (int(px), int(py), int(px + wm * sx), int(py + hm * sy))
+
+        return p2, m2px, sx, (x0, y0, x1, y1)
+
+    def paint_krinkle_subplate(rect_px: tuple[int, int, int, int], title: str = "", title_h: float = 12.0) -> None:
+        rx0, ry0, rx1, ry1 = rect_px
+        sx0, sx1 = max(2, rx0), min(W_PX - 2, rx1)
+        sy0, sy1 = max(2, ry0), min(H_PX - 2, ry1)
+        _fill_rect(alb, sx0 - 5, sy0 - 5, sx1 + 5, sy1 + 5, (0.04, 0.05, 0.06))
+        alb[sy0:sy1, sx0:sx1] = kr_alb[sy0:sy1, sx0:sx1]
+        hmap[sy0:sy1, sx0:sx1] = kr_h[sy0:sy1, sx0:sx1]
+        orm[sy0:sy1, sx0:sx1] = kr_orm[sy0:sy1, sx0:sx1]
+        _stroke_rect(alb, sx0, sy0, sx1, sy1, 2, (0.24, 0.27, 0.30))
+        if title:
+            tx = (sx0 + sx1) * 0.5
+            ty = sy0 + title_h * 0.9 + 4
+            tw = len(title) * title_h * 0.85 + 16
+            _fill_rect(alb, int(tx - tw * 0.5), int(ty - title_h * 0.7), int(tx + tw * 0.5), int(ty + title_h * 0.7), charcoal_dark)
+            W.draw_vector_text(alb, title, tx, ty, title_h, color=stencil_rgb, em_img=em)
+
+    # A. Front Dashboard (0.64 x 0.34 m)
+    p2, m2px, sx, f_rect = make_mapper("front", 0.64, 0.34)
+    _stroke_rect(alb, f_rect[0] + 4, f_rect[1] + 4, f_rect[2] - 4, f_rect[3] - 4, 3, charcoal_light)
+    paint_krinkle_subplate(m2px(-0.296, 0.162, 0.592, 0.032))
+    paint_krinkle_subplate(m2px(-0.296, 0.122, 0.282, 0.214), "G500H TXI")
+    paint_krinkle_subplate(m2px(-0.008, 0.122, 0.304, 0.214), "RR300 / STBY")
+    paint_krinkle_subplate(m2px(-0.296, -0.102, 0.592, 0.058))
+
+    sw_labels = [
+        (-0.275, "BATT", False), (-0.214, "GEN", False), (-0.153, "BCN", False),
+        (-0.092, "NAV", False),  (-0.031, "LDG", False), (0.031, "DOME", False),
+        (0.092,  "HYD", False),  (0.153,  "PUMP", False), (0.214, "FUEL", True),
+        (0.275,  "START", False),
+    ]
+    for sx_m, lbl, grd in sw_labels:
+        cx, cy = p2(sx_m, -0.132)
+        bw = (0.032 if grd else 0.025) * sx
+        bh = 0.038 * sx
+        _fill_rect(alb, int(cx - bw * 0.5), int(cy - bh * 0.5), int(cx + bw * 0.5), int(cy + bh * 0.5), (0.04, 0.05, 0.06))
+        _stroke_rect(alb, int(cx - bw * 0.5), int(cy - bh * 0.5), int(cx + bw * 0.5), int(cy + bh * 0.5), 2, (0.86, 0.68, 0.14) if grd else (0.36, 0.40, 0.44))
+        W.draw_vector_text(alb, lbl, cx, cy - bh * 0.5 - 9, 10.0, color=stencil_rgb, em_img=em)
+
+    # B. Pedestal (0.22 x 0.34 m)
+    p2, m2px, sx, _ = make_mapper("pedestal", 0.22, 0.34)
+    paint_krinkle_subplate(m2px(-0.100, 0.158, 0.200, 0.226), "GARMIN AVIONICS", 11.0)
+    paint_krinkle_subplate(m2px(-0.100, -0.076, 0.200, 0.084), "FUEL / R-BRAKE", 10.0)
+    W.draw_vector_text(alb, "AUTO", *p2(-0.048, -0.082), 9.0, color=stencil_rgb, em_img=em)
+    W.draw_vector_text(alb, "STOP", *p2(-0.048, -0.154), 9.0, color=(0.94, 0.42, 0.38), em_img=em)
+    W.draw_vector_text(alb, "R-BRK", *p2(0.048, -0.154), 9.0, color=amber_rgb, em_img=em)
+
+    # C. Placards
+    px0, py0, px1, py1 = CK.PANEL_RECTS_PX["placard_lim"]
+    paint_krinkle_subplate((px0 + 4, py0 + 4, px1 - 4, py1 - 4))
+    W.draw_vector_text(alb, "ROBINSON R66 TURBINE", (px0 + px1) * 0.5, py0 + 44, 16.0, color=amber_rgb, em_img=em)
+    W.draw_vector_text(alb, "VNE 140 KT - RR300 300 SHP", (px0 + px1) * 0.5, py0 + 88, 13.0, color=stencil_rgb, em_img=em)
+
+    px0, py0, px1, py1 = CK.PANEL_RECTS_PX["placard_rear"]
+    paint_krinkle_subplate((px0 + 4, py0 + 4, px1 - 4, py1 - 4))
+    W.draw_vector_text(alb, "ROBINSON R66 TURBINE", (px0 + px1) * 0.5, py0 + 44, 16.0, color=stencil_rgb, em_img=em)
+    W.draw_vector_text(alb, "BAGGAGE MAX 300 LB - HALON", (px0 + px1) * 0.5, py0 + 88, 13.0, color=stencil_dim, em_img=em)
+
+    os.makedirs(tex_dir, exist_ok=True)
+    alb_p = W.write_png(os.path.join(tex_dir, "r66_cockpit_panels_alb.png"), alb)
+    nrm_p = W.write_png(os.path.join(tex_dir, "r66_cockpit_panels_nrm.png"), W.height_to_normal(W.downsample_mean(hmap, 2), strength=2.2))
+    orm_p = W.write_png(os.path.join(tex_dir, "r66_cockpit_panels_orm.png"), W.downsample_mean(orm, 2))
+    em_p = W.write_png(os.path.join(tex_dir, "r66_cockpit_panels_em.png"), W.downsample_mean(em, 2))
+    return alb_p, nrm_p, orm_p, em_p
+
+
+def generate_r66_textures(tex_dir: str) -> dict:
+    os.makedirs(tex_dir, exist_ok=True)
+    mr_paths, tr_paths = _generate_r66_rotor_pbr(tex_dir)
+    return {
+        "hull": _generate_r66_hull_pbr(tex_dir),
+        "trim": _generate_r66_trim_pbr(tex_dir),
+        "hw": _generate_r66_hw_pbr(tex_dir),
+        "mrotor": mr_paths,
+        "trotor": tr_paths,
+        "struct": _generate_cockpit_struct_textures(tex_dir),
+        "panels": _generate_cockpit_panel_atlas(tex_dir),
+    }
 
 
 def build(out_glb: str, out_blend: str, tex_dir: str) -> None:
     H.reset_scene()
+    tex = generate_r66_textures(tex_dir)
 
-    Y_MIN, Y_MAX = -6.70, 2.55
-    Z_MIN, Z_MAX = 0.0, 3.20
-
-    alb_p, nrm_p, orm_p = generate_r66_airframe_pbr(tex_dir, Y_MIN, Y_MAX, Z_MIN, Z_MAX)
-    mat_air = H.make_pbr_mat(
-        "R66_Airframe", albedo_path=alb_p, normal_path=nrm_p, orm_path=orm_p,
-        cull_back=True, clearcoat=0.94, coat_rough=0.03, normal_strength=0.60,
+    mat_hull = H.make_pbr_mat("R66_Airframe", *tex["hull"], cull_back=True, clearcoat=0.90, coat_rough=0.04, normal_strength=0.58)
+    mat_trim = H.make_pbr_mat("R66_TailTrim", *tex["trim"], cull_back=True, clearcoat=0.88, coat_rough=0.04, normal_strength=0.55)
+    mat_hw = H.make_pbr_mat("R66_Hardware", *tex["hw"], cull_back=True, clearcoat=0.35, normal_strength=0.55)
+    mat_mrotor = H.make_pbr_mat("R66_MainRotor", *tex["mrotor"], cull_back=True, clearcoat=0.30, normal_strength=0.50)
+    mat_trotor = H.make_pbr_mat("R66_TailRotor", *tex["trotor"], cull_back=True, clearcoat=0.30, normal_strength=0.50)
+    mat_struct = H.make_pbr_mat("R66_CockpitStruct", *tex["struct"], cull_back=True, normal_strength=0.62)
+    mat_panels = H.make_pbr_mat(
+        "R66_CockpitPanels",
+        albedo_path=tex["panels"][0],
+        normal_path=tex["panels"][1],
+        orm_path=tex["panels"][2],
+        emission_path=tex["panels"][3],
+        cull_back=True,
+        normal_strength=0.58,
+        emission_strength=0.0,
     )
 
-    tl_a, tl_n, tl_o = H.generate_hardware_pbr(tex_dir, "r66_tealstrut", kind="painted", base_rgb=(0.075, 0.29, 0.43), size=512, seed=601)
-    mat_strut = H.make_pbr_mat("R66_Strut", tl_a, tl_n, tl_o, cull_back=True, clearcoat=0.85)
+    mat_dark = H.make_mat("R66_DarkMetal", color=(0.10, 0.11, 0.13), roughness=0.52, metallic=0.40, cull_back=True)
+    mat_steel = H.make_mat("R66_Steel", color=(0.64, 0.67, 0.71), roughness=0.22, metallic=0.90, cull_back=True)
+    mat_glass = H.make_mat("R66_Glass", color=(0.14, 0.22, 0.28), roughness=0.03, metallic=0.18, alpha=0.14, coat=1.0, coat_rough=0.03, cull_back=True)
+    mat_gglass = H.make_mat("R66_GaugeGlass", color=(0.76, 0.86, 0.88), roughness=0.04, metallic=0.12, coat=1.0, coat_rough=0.03, alpha=0.10, cull_back=True)
+    mat_visor = H.make_mat("R66_VisorSmoke", color=(0.07, 0.10, 0.10), roughness=0.06, metallic=0.10, coat=1.0, coat_rough=0.04, alpha=0.42, cull_back=True)
+    mat_red = H.make_mat("R66_RedAnod", color=(0.82, 0.14, 0.12), roughness=0.32, metallic=0.34, cull_back=True)
+    mat_white = H.make_mat("R66_WhiteTip", color=(0.93, 0.95, 0.96), roughness=0.28, metallic=0.14, cull_back=True)
+    mat_dome = H.make_mat("R66_DomeLens", color=(0.95, 0.82, 0.58), roughness=0.18, metallic=0.04, cull_back=True)
 
-    sk_a, sk_n, sk_o = H.generate_hardware_pbr(tex_dir, "r66_skid", kind="painted", base_rgb=(0.12, 0.13, 0.15), size=512, seed=602)
-    mat_skid = H.make_pbr_mat("R66_Skid", sk_a, sk_n, sk_o, cull_back=True, clearcoat=0.25)
+    mats = {
+        "hull": mat_hull,
+        "trim": mat_trim,
+        "hw": mat_hw,
+        "mrotor": mat_mrotor,
+        "trotor": mat_trotor,
+        "struct": mat_struct,
+        "panels": mat_panels,
+        "dark": mat_dark,
+        "steel": mat_steel,
+        "chrome": mat_steel,
+        "rubber": mat_dark,
+        "glass": mat_glass,
+        "gauge_glass": mat_gglass,
+        "visor_smoke": mat_visor,
+        "red": mat_red,
+        "yellow": mat_white,
+        "white": mat_white,
+        "pip_blue": mat_steel,
+        "dome_lens": mat_dome,
+    }
 
-    dk_a, dk_n, dk_o = H.generate_hardware_pbr(tex_dir, "r66_dark", kind="painted", base_rgb=(0.11, 0.12, 0.14), size=512, seed=603)
-    mat_dark = H.make_pbr_mat("R66_Dark", dk_a, dk_n, dk_o, cull_back=True)
+    ext_res = EXT.build_r66_exterior(mats)
+    ck_res = CK.build_r66_cockpit(mats, extra_struct_uv_jobs=ext_res["struct_uv_jobs"])
 
-    st_a, st_n, st_o = H.generate_hardware_pbr(tex_dir, "r66_steel", kind="metal", base_rgb=(0.56, 0.59, 0.63), size=512, seed=604)
-    mat_steel = H.make_pbr_mat("R66_Steel", st_a, st_n, st_o, cull_back=True)
-
-    exh_a, exh_n, exh_o = H.generate_hardware_pbr(tex_dir, "r66_exh", kind="metal", base_rgb=(0.54, 0.51, 0.48), size=512, seed=605)
-    mat_exh = H.make_pbr_mat("R66_Exhaust", exh_a, exh_n, exh_o, cull_back=True)
-
-    stg_a, stg_n, stg_o = generate_striped_stinger_pbr(tex_dir)
-    mat_stinger = H.make_pbr_mat("R66_Stinger", stg_a, stg_n, stg_o, cull_back=True, clearcoat=0.4)
-
-    mr_paths, tr_paths = generate_r66_rotor_pbr(tex_dir)
-    mat_mrotor = H.make_pbr_mat("R66_MainRotor", *mr_paths, cull_back=True, clearcoat=0.35)
-    mat_trotor = H.make_pbr_mat("R66_TailRotor", *tr_paths, cull_back=True, clearcoat=0.35)
-
-    mat_glass = H.make_mat("R66_Glass", color=(0.14, 0.22, 0.28), roughness=0.03, metallic=0.22, alpha=0.30, cull_back=True)
-    mat_chrome = H.make_mat("R66_Chrome", color=(0.85, 0.87, 0.90), roughness=0.12, metallic=0.96, cull_back=True)
-
-    fus = H.make_empty("Fuselage")
-    airframe_parts = []
-
-    # 1. Wider 5-seat R66 fuselage with deeper, squared-off aft baggage compartment (matching RA-06360)
-    cab_stations = [
-        (-1.48, 0.28, 1.98, 1.12),
-        (-1.42, 0.44, 2.02, 0.96),
-        (-1.10, 0.58, 2.12, 0.72),
-        (-0.65, 0.68, 2.20, 0.60),
-        (-0.20, 0.73, 2.22, 0.56),
-        (0.25,  0.74, 2.14, 0.54),
-        (0.85,  0.74, 2.08, 0.53),
-        (1.45,  0.68, 1.94, 0.56),
-        (1.95,  0.54, 1.68, 0.66),
-        (2.30,  0.32, 1.38, 0.80),
-        (2.44,  0.14, 1.16, 0.96),
-        (2.49,  0.02, 1.06, 1.02),
-    ]
-
-    def r66_glass(y, th, pt):
-        s = math.sin(th)
-        c = math.cos(th)
-        if 1.24 < y < 2.40 and s > -0.34 and abs(th - math.pi / 2) > 0.03:
-            return True
-        if abs(c) > 0.44:
-            if (0.46 < y < 1.16) or (-0.14 < y < 0.38):
-                if (0.04 < s < 0.78) or (-0.36 < s < -0.06):
-                    return True
-        return False
-
-    cab_obj, _ = H.loft_fuselage(
-        "R66_Cabin", cab_stations, n_len=84, n_rad=52,
-        nx=2.8, nt=2.3, nb=3.4, cf=0.44,
-        mat_body=mat_air, mat_glass=mat_glass, glass_fn=r66_glass, parent=fus, split_angle=35.0,
-    )
-    airframe_parts.append(cab_obj)
-    H.add_cabin_interior(y_seat=0.72, z_floor=0.58, half_w=0.60, tandem=False, parent=fus)
-
-    # Window mullions, door horizontal beltlines, handles & dual recessed nose LED landing lamps
-    H.add_box_polyline("WindscreenBow", [(0.0, 2.40, 1.08), (0.0, 2.05, 1.56), (0.0, 1.30, 1.96)], 0.014, mat=mat_dark, parent=fus)
-    for sd in (-1.0, 1.0):
-        for yz in (1.20, 0.42, -0.18):
-            hw = 0.71 if yz > 0 else 0.69
-            H.add_box_polyline(f"Pillar_{sd}_{yz:.2f}", [(sd * hw, yz, 0.80), (sd * hw * 0.96, yz, 1.56), (sd * hw * 0.65, yz, 2.00)], 0.014, mat=mat_dark, parent=fus)
-        H.add_box_polyline(f"DoorBeltF_{sd}", [(sd * 0.73, 0.46, 1.16), (sd * 0.72, 1.16, 1.16)], 0.011, mat=mat_dark, parent=fus)
-        H.add_box_polyline(f"DoorBeltR_{sd}", [(sd * 0.71, -0.14, 1.18), (sd * 0.73, 0.38, 1.18)], 0.011, mat=mat_dark, parent=fus)
-        H.add_box(f"R66_HandleF_{sd}", 0.025, 0.13, 0.026, loc=(sd * 0.74, 0.56, 1.14), mat=mat_chrome, parent=fus)
-        H.add_box(f"R66_HandleR_{sd}", 0.025, 0.13, 0.026, loc=(sd * 0.72, -0.06, 1.16), mat=mat_chrome, parent=fus)
-        H.add_cylinder(f"R66_LdgLight_{sd}", 0.046, 0.052, 0.045, 18, loc=(sd * 0.10, 2.44, 1.04), rot=(math.pi / 2, 0, 0), mat=mat_chrome, parent=fus)
-
-    # 2. Tall tapered R66 mast fairing & RR300 turbine cowling + prominent brushed-metal rear exhaust duct
-    cowl_st = [
-        (-1.46, [(0.0, 2.04), (0.20, 2.02), (0.30, 1.76), (0.22, 1.52), (0.0, 1.50)]),
-        (-0.85, [(0.0, 2.34), (0.28, 2.32), (0.38, 1.96), (0.30, 1.62), (0.0, 1.60)]),
-        (-0.20, [(0.0, 3.04), (0.16, 3.02), (0.28, 2.48), (0.36, 2.08), (0.0, 2.06)]),
-        (0.20,  [(0.0, 3.04), (0.15, 3.02), (0.25, 2.48), (0.32, 2.08), (0.0, 2.06)]),
-        (0.55,  [(0.0, 2.32), (0.12, 2.30), (0.18, 2.16), (0.12, 2.06), (0.0, 2.04)]),
-    ]
-    mast_obj = H.loft_faceted("R66_MastCowl", cowl_st, mat=mat_air, parent=fus, bevel_width=0.012, split_angle=24.0)
-    airframe_parts.append(mast_obj)
-    H.add_cylinder("R66_Pitot", 0.007, 0.011, 0.30, 8, loc=(0.0, 0.50, 2.44), rot=(math.pi / 2, 0, 0), mat=mat_chrome, parent=fus)
-
-    # Prominent rear RR300 turbine exhaust duct with brushed metal heat shield lip
-    H.add_cylinder("R66_ExhaustShroud", 0.165, 0.185, 0.42, 22, loc=(0.0, -1.48, 1.90), rot=(math.pi / 2 - 0.10, 0, 0), mat=mat_exh, parent=fus)
-    H.add_cylinder("R66_ExhaustInner", 0.132, 0.132, 0.45, 20, loc=(0.0, -1.50, 1.90), rot=(math.pi / 2 - 0.10, 0, 0), mat=mat_dark, parent=fus)
-    for sd in (-1.0, 1.0):
-        H.add_louver_panel(f"R66_Louvre_{sd}", 0.18, 0.44, 0.022, 6, loc=(sd * 0.36, -1.04, 1.84), rot=(0, sd * math.pi / 2, 0), mat_frame=mat_dark, mat_dark=mat_dark, parent=fus)
-
-    # 3. Sleek tapered tailboom (y = -1.35 to -6.50, TRP = (-0.28, -6.45, 1.80))
-    tail_stations = [
-        (-6.50, 0.090, 1.84, 1.66),
-        (-3.90, 0.195, 1.88, 1.46),
-        (-1.35, 0.310, 1.92, 1.24),
-    ]
-    tail_obj, _ = H.loft_fuselage("R66_TailCone", tail_stations, n_len=48, n_rad=32, nx=2.0, nt=2.0, nb=2.0, cf=0.5, mat_body=mat_air, parent=fus)
-    airframe_parts.append(tail_obj)
-
-    # 4. Empennage + 3 signature dorsal blade antennas on upper tailboom + red/white stinger!
-    up_fin = H.add_airfoil_fin("R66_UpperFin", (0.0, -5.85, 1.78), 0.46, (0.0, -6.38, 2.66), 0.25, thickness=0.10, axis='X', mat=mat_air, parent=fus)
-    lo_fin = H.add_airfoil_fin("R66_LowerFin", (0.0, -5.90, 1.68), 0.38, (0.0, -6.32, 0.98), 0.22, thickness=0.10, axis='X', mat=mat_air, parent=fus)
-    h_stab = H.add_airfoil_fin("R66_HStab", (0.08, -5.58, 1.60), 0.34, (0.82, -5.64, 1.60), 0.28, thickness=0.11, axis='Z', mat=mat_air, parent=fus)
-    end_p = H.add_airfoil_fin("R66_Endplate", (0.82, -5.60, 1.46), 0.28, (0.82, -5.64, 1.78), 0.25, thickness=0.08, axis='X', mat=mat_air, parent=fus)
-    airframe_parts.extend([up_fin, lo_fin, h_stab, end_p])
-
-    H.add_tube("R66_TailGuard", [(0.0, -5.70, 1.42), (0.0, -5.98, 1.00), (0.0, -6.28, 0.86), (0.0, -6.64, 0.96)], 0.018, 8, mat=mat_stinger, parent=fus)
-
-    # Three white dorsal blade antennas spaced along upper tailboom (seen in RA-06360!)
-    for idx, (ay, az, ah) in enumerate(((-2.05, 2.04, 0.28), (-3.05, 2.02, 0.30), (-4.15, 1.98, 0.28))):
-        H.add_wedge(f"R66_DorsalAnt_{idx}", 0.014, 0.08, ah, taper_x=0.5, taper_z=0.35, loc=(0.0, ay, az), rot=(-0.48, 0, 0), mat=mat_chrome, parent=fus)
-    H.add_box("R66_BellyBlade", 0.014, 0.18, 0.16, loc=(0.0, 0.65, 0.44), mat=mat_dark, parent=fus)
-
-    for part in airframe_parts:
-        apply_side_atlas_uvs(part, Y_MIN, Y_MAX, Z_MIN, Z_MAX)
-
-    # 5. Skids: teal-blue cross-tubes + dark runners
-    H.build_skids(
-        half_track=1.14, y_front=1.95, y_rear=-1.35, skid_r=0.044,
-        strut_top_z=0.64, y_strut_f=1.10, y_strut_r=-0.52, top_half_w=0.60,
-        mat_skid=mat_skid, mat_step=mat_dark,
-    )
+    # Consolidate any extra auxiliary materials added by rotor helpers so total unique materials <= 22
+    core_mats = set(mats.values())
     for obj in bpy.data.objects:
-        if obj.name.startswith("CrossTube_"):
-            obj.data.materials.clear()
-            obj.data.materials.append(mat_strut)
+        if obj.type != 'MESH':
+            continue
+        for idx, m in enumerate(list(obj.data.materials)):
+            if m is None or m in core_mats:
+                continue
+            mn = m.name.lower()
+            if "blade" in mn and "tail" in mn:
+                obj.data.materials[idx] = mat_trotor
+            elif "blade" in mn:
+                obj.data.materials[idx] = mat_mrotor
+            elif any(k in mn for k in ("bolt", "chrome", "steel", "alloy", "tip")):
+                obj.data.materials[idx] = mat_steel
+            else:
+                obj.data.materials[idx] = mat_dark
+    for m in list(bpy.data.materials):
+        if m.users == 0:
+            bpy.data.materials.remove(m)
 
-    # 6. Main Rotor (HUB z = 3.43, R = 5.03) & Port Tail Rotor (TRP = -0.28, -6.45, 1.80)
-    H.build_main_rotor(
-        hub_loc=(0.0, 0.0, 3.43), n_blades=2, radius=5.03, chord=0.254,
-        hub_r=0.16, mast_h=0.64, mat_metal=mat_steel, mat_dark=mat_dark,
-        mat_blade=mat_mrotor,
-    )
-    H.build_tail_rotor(
-        hub_loc=(-0.28, -6.45, 1.80), n_blades=2, radius=0.76, chord=0.105,
-        mat_metal=mat_steel, mat_dark=mat_dark,
-        mat_blade=mat_trotor,
-    )
-    assign_pbr_to_rotor_blades(mat_mrotor, mat_trotor)
-
-    # 7. Required Light Empties
-    H.make_empty("NavLeft", loc=(-0.74, 0.95, 1.32))
-    H.make_empty("NavRight", loc=(0.74, 0.95, 1.32))
-    H.make_empty("NavTail", loc=(0.0, -6.50, 1.75))
-    H.make_empty("StrobeTop", loc=(0.0, -6.38, 2.70))
-    H.make_empty("StrobeBot", loc=(0.0, -0.35, 0.50))
-    H.make_empty("LandingLight", loc=(0.0, 2.46, 1.04))
-
-    air_set = set(airframe_parts)
-    for obj in bpy.data.objects:
-        if obj.type == 'MESH' and obj not in air_set and not obj.name.startswith(("MainBlade_", "TailBlade_")):
-            H.smart_uv_unwrap(obj)
+    W.run_safe_ao_bake([
+        {
+            "name": "r66_exterior_hull",
+            "objects": ext_res["hull_objs"],
+            "material": mat_hull,
+            "alb_path": tex["hull"][0],
+            "orm_path": tex["hull"][2],
+            "width": 1024,
+            "height": 512,
+            "margin_px": 8,
+            "crevice_strength": 0.30,
+        },
+        {
+            "name": "r66_tail_trim",
+            "objects": ext_res["trim_objs"],
+            "material": mat_trim,
+            "alb_path": tex["trim"][0],
+            "orm_path": tex["trim"][2],
+            "width": 512,
+            "height": 512,
+            "margin_px": 6,
+            "crevice_strength": 0.28,
+        },
+        {
+            "name": "r66_cockpit_struct",
+            "objects": ck_res["struct_objs"],
+            "material": mat_struct,
+            "alb_path": tex["struct"][0],
+            "orm_path": tex["struct"][2],
+            "width": 1024,
+            "height": 512,
+            "margin_px": 6,
+            "crevice_strength": 0.34,
+        },
+    ], samples=24)
 
     H.triangulate_all()
+
+    mesh_objs = [o for o in bpy.data.objects if o.type == 'MESH']
+    tris = sum(len(o.data.polygons) for o in mesh_objs)
+    total_texels = sum(im.size[0] * im.size[1] for im in bpy.data.images if im.users > 0)
+    vram_mb = float(total_texels) * 4.0 * (4.0 / 3.0) / 1048576.0
+    print(f"[build_r66] Triangles: {tris} | Mesh Objects: {len(mesh_objs)} | Materials: {len(bpy.data.materials)} | Embedded Texels: {total_texels:,} ({total_texels/1e6:.2f}M) | VRAM: {vram_mb:.1f} MB")
+
     H.save_blend(out_blend)
     H.export_glb(out_glb)
 

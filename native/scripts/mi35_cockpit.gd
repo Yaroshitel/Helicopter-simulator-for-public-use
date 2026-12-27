@@ -1,7 +1,7 @@
 class_name Mi35Cockpit extends RefCounted
 ## Dedicated Mi-35M Hind-E 3D interactive cockpit driver.
-## Binds Blender-built Mi35_PilotCockpit & Mi35ArmoredBow geometry, installs 4 UPDATE_ONCE SubViewports
-## (2x MFI-10-6M 4-page glass MFDs + 3 standby dials + side/overhead consoles) with mi35_panel.gdshader,
+## Binds Blender-built Mi35_PilotCockpit & Mi35ArmoredBow geometry, installs 5 UPDATE_ONCE SubViewports
+## (front + gear + left + right + overhead) with mi35_panel.gdshader,
 ## animates 3D switches/guards/levers, and drives calibrated NVG emerald-green night lighting.
 
 const PANEL_SHADER := preload("res://shaders/cockpit/mi35_panel.gdshader")
@@ -37,6 +37,9 @@ var rbrake_node: Node3D = null
 var rbrake_base := Vector3.ZERO
 var pbrake_node: Node3D = null
 var pbrake_base := Vector3.ZERO
+var gear_lever_piv: Node3D = null
+var gear_lever_base := Vector3.ZERO
+var _heli_ref: GlbHeli = null
 
 var cyc_pivot: Node3D = null
 var cyc_base := Vector3.ZERO
@@ -52,6 +55,9 @@ var ped_r_base := Vector3.ZERO
 var lamp_mats: Dictionary = {}      # name -> StandardMaterial3D
 var reticle_mat: StandardMaterial3D = null
 var _blender_panel_mats: Array = []
+var _btn_green_mats: Array = []
+var _btn_red_mats: Array = []
+var _emissive_std_mats: Array = []  # [{mat: StandardMaterial3D, base_energy: float}]
 
 var _panel_vps: Dictionary = {}     # key -> {vp: SubViewport, drawer: Control, mat: ShaderMaterial, last_hash: String, last_t: float}
 var _front_time := 0.0
@@ -87,12 +93,13 @@ func _init_from_glb(heli: GlbHeli) -> void:
 		push_warning("[Mi35Cockpit] Mi35_PilotCockpit missing in mi35.glb")
 		return
 
+	_heli_ref = heli
 	HeliBase._ensure_cockpit_assets()
 	_override_blender_glass_and_collect_panels(root)
 	_attach_bow_rivets(heli)
 	_bind_controls()
-
 	var anc_f := _find_node(ck_root, "Mi35_PanelAnchor_Front")
+	var anc_g := _find_node(ck_root, "Mi35_PanelAnchor_Gear")
 	var anc_l := _find_node(ck_root, "Mi35_PanelAnchor_Left")
 	var anc_r := _find_node(ck_root, "Mi35_PanelAnchor_Right")
 	var anc_o := _find_node(ck_root, "Mi35_PanelAnchor_Overhead")
@@ -102,6 +109,8 @@ func _init_from_glb(heli: GlbHeli) -> void:
 		Mi35Panels.Mi35FrontPanel.new(sim_ref, PS),
 		Vector4(0.07083, 0.25122, 0.36250, 0.72927),
 		Vector4(0.63750, 0.25122, 0.92917, 0.72927))
+	_build_panel_vp(heli, "gear", anc_g, Mi35Panels.GEAR_W, Mi35Panels.GEAR_H,
+		Mi35Panels.Mi35GearSubPanel.new(sim_ref, PS, heli), Vector4.ZERO, Vector4.ZERO)
 	_build_panel_vp(heli, "left", anc_l, Mi35Panels.LEFT_W, Mi35Panels.LEFT_H,
 		Mi35Panels.Mi35LeftConsole.new(sim_ref, PS), Vector4.ZERO, Vector4.ZERO)
 	_build_panel_vp(heli, "right", anc_r, Mi35Panels.RIGHT_W, Mi35Panels.RIGHT_H,
@@ -109,7 +118,7 @@ func _init_from_glb(heli: GlbHeli) -> void:
 	_build_panel_vp(heli, "overhead", anc_o, Mi35Panels.OVERHEAD_W, Mi35Panels.OVERHEAD_H,
 		Mi35Panels.Mi35OverheadPanel.new(sim_ref, PS), Vector4.ZERO, Vector4.ZERO)
 
-	_register_hitboxes(heli, anc_f, anc_l, anc_r, anc_o)
+	_register_hitboxes(heli, anc_f, anc_g, anc_l, anc_r, anc_o)
 	_setup_lighting(heli)
 
 
@@ -149,6 +158,10 @@ func _override_blender_glass_and_collect_panels(root: Node) -> void:
 func _walk_materials(n: Node, glass_mat: Material, comb_mat: Material, visor_mat: Material, seen: Dictionary) -> void:
 	if n is MeshInstance3D:
 		var mi := n as MeshInstance3D
+		if _heli_ref != null and ((mi in _heli_ref.navL) or (mi in _heli_ref.strobeL) or mi.material_override == _heli_ref.ldg_lens):
+			for ch in n.get_children():
+				_walk_materials(ch, glass_mat, comb_mat, visor_mat, seen)
+			return
 		var nm := mi.name
 		if nm.begins_with("Mi35_GaugeGlass") or nm == "Mi35_DrumGlass":
 			mi.material_override = glass_mat
@@ -172,13 +185,24 @@ func _walk_materials(n: Node, glass_mat: Material, comb_mat: Material, visor_mat
 				var mat := mi.get_active_material(s)
 				if mat is StandardMaterial3D and not seen.has(mat):
 					seen[mat] = true
-					if "Mi35_CockpitPanels" in mat.resource_name:
-						var sm := mat as StandardMaterial3D
+					var sm := mat as StandardMaterial3D
+					if "Mi35_CockpitPanels" in sm.resource_name:
 						sm.emission_enabled = true
 						sm.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 						sm.emission = Color("3ee07a")
 						sm.emission_energy_multiplier = 0.0
 						_blender_panel_mats.append(sm)
+					elif "Mi35_BtnGreen" in sm.resource_name:
+						sm.emission_enabled = true
+						sm.emission_energy_multiplier = 0.0
+						_btn_green_mats.append(sm)
+					elif "Mi35_BtnRed" in sm.resource_name:
+						sm.emission_enabled = true
+						sm.emission_energy_multiplier = 0.0
+						_btn_red_mats.append(sm)
+					elif sm.emission_enabled:
+						_emissive_std_mats.append({mat = sm, base_energy = sm.emission_energy_multiplier})
+						sm.emission_energy_multiplier = 0.0
 	for ch in n.get_children():
 		_walk_materials(ch, glass_mat, comb_mat, visor_mat, seen)
 
@@ -319,6 +343,9 @@ func _bind_controls() -> void:
 	pbrake_node = _find_node(ck_root, "Mi35_ParkBrakeLever")
 	if pbrake_node != null:
 		pbrake_base = pbrake_node.rotation
+	gear_lever_piv = _find_node(ck_root, "Mi35_GearLever")
+	if gear_lever_piv != null:
+		gear_lever_base = gear_lever_piv.rotation
 
 	cyc_pivot = _find_node(ck_root, "Mi35_CyclicPivot")
 	if cyc_pivot != null:
@@ -377,15 +404,20 @@ func _build_panel_vp(heli: GlbHeli, key: String, anchor: Node3D, w_m: float, h_m
 	_panel_vps[key] = {vp = vp, drawer = drawer, mat = sm, last_hash = "", last_t = -10.0}
 
 
-func _register_hitboxes(heli: GlbHeli, anc_f: Node3D, anc_l: Node3D, anc_r: Node3D, anc_o: Node3D) -> void:
+func _register_hitboxes(heli: GlbHeli, anc_f: Node3D, anc_g: Node3D, anc_l: Node3D, anc_r: Node3D, anc_o: Node3D) -> void:
 	if anc_f != null:
-		# Dual MFI-10-6M Glass MFDs + 3 Standby Dials + Annunciator Strip (NO mGear on fixed-gear Mi-35M!)
+		# Dual MFI-10-6M Glass MFDs + 3 Standby Dials + Annunciator Strip
 		heli.hit("mMfdL", Vector3(0.220, 0.210, 0.044), -0.204, 0.004, 0.012, anc_f)
 		heli.hit("mMfdR", Vector3(0.220, 0.210, 0.044),  0.204, 0.004, 0.012, anc_f)
 		heli.hit("mAi",   Vector3(0.072, 0.072, 0.036),  0.000, 0.088, 0.012, anc_f)
 		heli.hit("mAsi",  Vector3(0.068, 0.068, 0.036),  0.000,-0.002, 0.012, anc_f)
 		heli.hit("mAlt",  Vector3(0.068, 0.068, 0.036),  0.000,-0.088, 0.012, anc_f)
 		heli.hit("mAnn",  Vector3(0.624, 0.032, 0.032),  0.000, 0.172, 0.012, anc_f)
+
+	if anc_g != null:
+		var gl := Mi35Panels.gear_layout()
+		var lpos: Vector2 = gl.lever
+		heli.hit("mGear", Vector3(0.052, 0.082, 0.052), lpos.x, lpos.y, 0.028, anc_g)
 
 	if anc_l != null:
 		var ll := Mi35Panels.left_layout()
@@ -537,6 +569,11 @@ func animate(heli: GlbHeli, sim: Sim, dt: float) -> void:
 		rbrake_node.rotation.x = lerpf(rbrake_node.rotation.x, rbrake_base.x + (-0.55 if bool(S.get("rbrake", false)) else 0.08), k)
 	if pbrake_node != null:
 		pbrake_node.rotation.x = lerpf(pbrake_node.rotation.x, pbrake_base.x + (-0.48 if bool(S.get("pbrake", false)) else 0.08), k)
+	if gear_lever_piv != null:
+		var gs := float(heli.gear_state)
+		var targ := lerpf(0.48, -0.48, clampf(gs, 0.0, 1.0))
+		var targ_b := Basis.from_euler(gear_lever_base) * Basis(Vector3.RIGHT, targ)
+		gear_lever_piv.transform.basis = gear_lever_piv.transform.basis.slerp(targ_b, k)
 
 	# 4. Flight Controls (Cyclic, Collective, Twist Grip, Pedals)
 	if cyc_pivot != null:
@@ -586,6 +623,17 @@ func animate(heli: GlbHeli, sim: Sim, dt: float) -> void:
 		(bm as StandardMaterial3D).emission = nvg_col
 		(bm as StandardMaterial3D).emission_energy_multiplier = cyr_e
 
+	var btn_active := el and (bool(apu.get("start", false)) or bool(sel_eng.get("start", false)))
+	var btn_g_e := 0.90 if btn_active else (0.25 if pwr else 0.0)
+	var btn_r_e := 0.25 if pwr else 0.0
+	for bgm in _btn_green_mats:
+		(bgm as StandardMaterial3D).emission_energy_multiplier = btn_g_e
+	for brm in _btn_red_mats:
+		(brm as StandardMaterial3D).emission_energy_multiplier = btn_r_e
+	for emd in _emissive_std_mats:
+		var sm: StandardMaterial3D = emd.mat
+		sm.emission_energy_multiplier = float(emd.base_energy) if pwr else 0.0
+
 	if reticle_mat != null:
 		reticle_mat.emission_energy_multiplier = (1.1 if night else 1.8) if el else 0.0
 	_set_lamp("Mi35_Lamp_Autopusk", el and bool(apu.get("on", false)), nvg_col, 1.4)
@@ -595,7 +643,8 @@ func animate(heli: GlbHeli, sim: Sim, dt: float) -> void:
 	_set_lamp("Mi35_DomeLens", el and night, nvg_col, 1.2)
 
 	# 6. Dirty-state SubViewport updates
-	_update_panel_if_dirty("front", _hash_front(sim), 0.042)
+	_update_panel_if_dirty("front", _hash_front(heli, sim), 0.042)
+	_update_panel_if_dirty("gear", _hash_gear(heli, sim), 0.05)
 	_update_panel_if_dirty("left", _hash_left(sim), 0.10)
 	_update_panel_if_dirty("right", _hash_right(sim), 0.10)
 	_update_panel_if_dirty("overhead", _hash_overhead(sim), 0.15)
@@ -633,16 +682,19 @@ func redraw_panels(_heli: GlbHeli, sim: Sim) -> void:
 		var dr: Control = pd.drawer
 		if "sim_ref" in dr:
 			dr.sim_ref = sim
+		if "heli_ref" in dr and _heli != null:
+			dr.heli_ref = _heli
 		dr.queue_redraw()
 		(pd.vp as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-func _hash_front(sim: Sim) -> String:
+func _hash_front(heli: GlbHeli, sim: Sim) -> String:
 	var S: Dictionary = sim.S
 	var eu := Sim.euler_yxz(sim.q)
 	var eng: Array = S.get("eng", [{}, {}])
 	var ng_sum := (float(eng[0].get("ng", 0.0)) if eng.size() > 0 else 0.0) + (float(eng[1].get("ng", 0.0)) if eng.size() > 1 else 0.0)
-	return "%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d" % [
+	var gs := float(heli.gear_state) if heli != null else float(S.get("gear_pos", 1.0 if bool(S.get("gear", false)) else 0.0))
+	return "%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d" % [
 		int(S.get("mfd_l_page", 0)),
 		int(S.get("mfd_r_page", 2)),
 		1 if bool(S.get("elec", false)) else 0,
@@ -651,6 +703,7 @@ func _hash_front(sim: Sim) -> String:
 		1 if bool(S.get("hyd", false)) else 0,
 		1 if bool(S.get("pbrake", false)) else 0,
 		1 if bool(S.get("rbrake", false)) else 0,
+		1 if gs > 0.5 else 0,
 		roundi(sim.v.length() * 10.0),
 		roundi(sim.p.y * 2.0),
 		roundi(eu.z * 50.0),
@@ -659,6 +712,13 @@ func _hash_front(sim: Sim) -> String:
 		roundi(sim.Om * 2.0),
 		roundi(ng_sum * 10.0),
 	]
+
+
+func _hash_gear(heli: GlbHeli, sim: Sim) -> String:
+	var S: Dictionary = sim.S
+	var el := bool(S.get("elec", false))
+	var gs := float(heli.gear_state) if heli != null else float(S.get("gear_pos", 1.0 if bool(S.get("gear", false)) else 0.0))
+	return "%s|%d" % [str(el), roundi(gs * 20.0)]
 
 
 func _hash_left(sim: Sim) -> String:

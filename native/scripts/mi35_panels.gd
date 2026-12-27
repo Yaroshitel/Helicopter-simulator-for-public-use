@@ -17,6 +17,8 @@ const COLOR_CYAN := Color("34d6c4")
 const DEFAULT_PS := 1600.0
 const FRONT_W := 0.72
 const FRONT_H := 0.41
+const GEAR_W := 0.16
+const GEAR_H := 0.15
 const LEFT_W := 0.24
 const LEFT_H := 0.90
 const RIGHT_W := 0.24
@@ -37,6 +39,10 @@ static func standby_gauges() -> Array:
 
 static func front_layout() -> Dictionary:
 	return Mi35PanelBase.front_layout()
+
+
+static func gear_layout() -> Dictionary:
+	return Mi35PanelBase.gear_layout()
 
 
 static func left_layout() -> Dictionary:
@@ -68,6 +74,8 @@ class Mi35PanelBase extends Gauges:
 	const DEF_PS := 1600.0
 	const W_FRONT := 0.72
 	const H_FRONT := 0.41
+	const W_GEAR := 0.16
+	const H_GEAR := 0.15
 	const W_LEFT := 0.24
 	const H_LEFT := 0.90
 	const W_RIGHT := 0.24
@@ -112,6 +120,15 @@ class Mi35PanelBase extends Gauges:
 			mfd_l = {id = "mMfdL", cx = -0.204, cy = 0.004, w = 0.210, h = 0.196},
 			mfd_r = {id = "mMfdR", cx =  0.204, cy = 0.004, w = 0.210, h = 0.196},
 			ann = {cx = 0.0, cy = 0.172, w = 0.624, h = 0.025},
+		}
+
+	static func gear_layout() -> Dictionary:
+		return {
+			w = W_GEAR, h = H_GEAR,
+			lever = Vector2(-0.038, 0.008),
+			backup_sw = Vector2(0.042, -0.032),
+			lamps_x = [0.012, 0.036, 0.060],
+			lamps_y = [0.028, 0.008],
 		}
 
 	static func left_layout() -> Dictionary:
@@ -576,16 +593,18 @@ class Mi35FrontPanel extends Mi35PanelBase:
 		var warn_eng1 := el and bool(fcock[0]) and float(e0.get("ng", 0.0)) < 25.0
 		var warn_eng2 := el and bool(fcock[1]) and float(e1.get("ng", 0.0)) < 25.0
 		var rpm_low := el and sim.Om < sim.Om0 * 0.85 and (float(e0.get("ng", 0.0)) > 35.0 or float(e1.get("ng", 0.0)) > 35.0)
+		var gs := float(S.get("gear_pos", 1.0 if bool(S.get("gear", false)) else 0.0))
 		var cells := [
-			{t = "ПОЖАР",   on = false, col = C_RED},
-			{t = "ОБОР НВ", on = rpm_low, col = C_RED},
-			{t = "ГИДР",    on = el and not bool(S.get("hyd", false)), col = C_AMBER},
-			{t = "ОТК ДВ1", on = warn_eng1, col = C_AMBER},
-			{t = "ОТК ДВ2", on = warn_eng2, col = C_AMBER},
-			{t = "ГЕН 1",   on = el and not bool(S.get("genL", false)), col = C_AMBER},
-			{t = "ГЕН 2",   on = el and not bool(S.get("genR", false)), col = C_AMBER},
-			{t = "ВСУ",     on = el and bool(apu.get("on", false)), col = C_NVG},
+			{t = "ПОЖАР",    on = false, col = C_RED},
+			{t = "ОБОР НВ",  on = rpm_low, col = C_RED},
+			{t = "ГИДР",     on = el and not bool(S.get("hyd", false)), col = C_AMBER},
+			{t = "ОТК ДВ1",  on = warn_eng1, col = C_AMBER},
+			{t = "ОТК ДВ2",  on = warn_eng2, col = C_AMBER},
+			{t = "ГЕН 1",    on = el and not bool(S.get("genL", false)), col = C_AMBER},
+			{t = "ГЕН 2",    on = el and not bool(S.get("genR", false)), col = C_AMBER},
+			{t = "ВСУ",      on = el and bool(apu.get("on", false)), col = C_NVG},
 			{t = "ОСТ ТОРМ", on = el and bool(S.get("pbrake", false)), col = C_AMBER},
+			{t = "ШАССИ УБР", on = el and gs > 0.5, col = C_CYAN},
 		]
 		var cw := ann_r.size.x / float(cells.size())
 		for i in range(cells.size()):
@@ -767,4 +786,69 @@ class Mi35OverheadPanel extends Mi35PanelBase:
 		_draw_txt(_to_px(float(rb.x), float(rb.y) + 0.054), str(rb.txt), 12, C_RED if rb_on else C_STENCIL)
 		for sx in [-0.215, 0.0, 0.215]:
 			for sy in [-0.062, 0.062]:
+				_draw_screw(sx, sy)
+
+
+# ==============================================================================
+# 5. LOWER-LEFT RETRACTABLE LANDING GEAR SUB-PANEL (0.16m x 0.15m)
+# ==============================================================================
+class Mi35GearSubPanel extends Mi35PanelBase:
+	var sim_ref: Sim = null
+	var heli_ref: HeliBase = null
+
+	func _init(s: Sim = null, ps: float = DEF_PS, h: HeliBase = null) -> void:
+		sim_ref = s
+		heli_ref = h
+		_ps = ps
+		_w = W_GEAR
+		_h = H_GEAR
+
+	func _draw() -> void:
+		_draw_plate_bg()
+		var sc := _ps / DEF_PS
+		draw_rect(Rect2(Vector2(6.0, 6.0), Vector2(_w * _ps - 12.0, _h * _ps - 12.0)), Color("2c323a"), false, 2.0)
+		_draw_txt(_to_px(0.0, 0.056), "ШАССИ", maxi(11, int(13.0 * sc)), C_STENCIL)
+
+		var g_top := _to_px(-0.038, 0.038)
+		var g_bot := _to_px(-0.038, -0.022)
+		var slot_r := Rect2(g_top - Vector2(6.5 * sc, 4.0 * sc), Vector2(13.0 * sc, g_bot.y - g_top.y + 8.0 * sc))
+		draw_rect(slot_r, C_WELL)
+		draw_rect(slot_r, Color("48525c"), false, 1.5)
+		_draw_txt(_to_px(-0.038, 0.046), "УБРАНО", maxi(9, int(10.0 * sc)), C_STENCIL)
+		_draw_txt(_to_px(-0.038, -0.040), "ВЫПУЩЕНО", maxi(8, int(9.0 * sc)), C_STENCIL)
+
+		_draw_txt(_to_px(0.042, -0.008), "КРАН", maxi(9, int(10.0 * sc)), C_STENCIL)
+		_draw_txt(_to_px(0.042, -0.052), "ДУБЛИР", maxi(8, int(9.0 * sc)), C_STENCIL_DIM)
+
+		var el := false
+		var gs := 0.0
+		if sim_ref != null:
+			el = bool(sim_ref.S.get("elec", false))
+			gs = float(sim_ref.S.get("gear_pos", 1.0 if bool(sim_ref.S.get("gear", false)) else 0.0))
+		if heli_ref != null and "gear_state" in heli_ref:
+			gs = float(heli_ref.get("gear_state"))
+		var transit := el and gs >= 0.1 and gs <= 0.9
+		var down_locked := el and gs < 0.1
+
+		var lx_cols := [0.012, 0.036, 0.060]
+		var lamp_r := 0.0062 * _ps
+		_draw_txt(_to_px(0.036, 0.042), "НОС  ЛЕВ  ПР", maxi(8, int(9.5 * sc)), C_STENCIL_DIM)
+		for row in 2:
+			var ly_m := 0.028 if row == 0 else 0.008
+			for col_i in 3:
+				var p := _to_px(lx_cols[col_i], ly_m)
+				draw_circle(p, lamp_r * 1.15, Color("20262c"))
+				if row == 0:
+					var rcol := C_RED if transit else Color("160b0b")
+					draw_circle(p, lamp_r * 0.90, rcol)
+					if transit:
+						draw_circle(p - Vector2(1.5 * sc, 1.5 * sc), lamp_r * 0.25, Color(1.0, 0.85, 0.8, 0.55))
+				else:
+					var gcol := Color("2ee866") if down_locked else Color("0a170e")
+					draw_circle(p, lamp_r * 0.90, gcol)
+					if down_locked:
+						draw_circle(p - Vector2(1.5 * sc, 1.5 * sc), lamp_r * 0.25, Color(0.85, 1.0, 0.88, 0.55))
+
+		for sx in [-0.070, 0.070]:
+			for sy in [-0.064, 0.064]:
 				_draw_screw(sx, sy)

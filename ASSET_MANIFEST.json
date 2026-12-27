@@ -9,11 +9,18 @@
       "category": "helicopter",
       "name": "Robinson R22 Beta II",
       "reference_url": "https://commons.wikimedia.org/wiki/File:CC-AOP_(R22_Beta_II).jpg",
-      "reference_notes": "Compact 2-seat teardrop cabin with wrap-around clear bubble windscreen, center windscreen mullion, small chin air vent, dark-metallic grey fuselage with vibrant orange cowling wrap/accent stripe, white 'R22 Beta II' and 'CC-AOP' tailboom registration, tall slim tapered mast fairing with pitot tube and upper cooling louvers, exposed Lycoming O-360 4-cylinder piston engine with side cooling scroll/duct and exhaust pipes, welded steel-tube truss frame supporting the slender tapered tailboom, 2-blade teetering main rotor, and low tubular skids with angled front tips.",
-      "texture_provenance": "Color palette and livery markings derived from Wikimedia Commons CC BY-SA 4.0 reference (CC-AOP); micro-surface panel seams, flush rivets, and engine bay PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "reference_notes": "Compact 2-seat teardrop cabin with true BOOLEAN (EXACT) wrap-around bubble windscreen, upper door, and chin toe-window cutouts, opaque inward-facing R22_InteriorHull (-0.025 m offset), R22_FrameJambs, and clearcoat glazing; off-white fuselage with navy (#122c56), crimson (#aa1a24), and gold (#c89b3c) cheat-line stripes, navy 'R22 BETA II' cabin lettering and 'CC-AOP' tailboom registration, tall slim tapered mast fairing with pitot tube and upper cooling louvers, exposed Lycoming O-360 4-cylinder piston engine with side cooling scroll/duct and exhaust pipes, welded steel-tube truss frame supporting the slender tapered tailboom, 2-blade teetering main rotor, and low tubular skids; interactive stepped R22_PilotCockpit featuring authentic Robinson teetering T-bar cyclic, dual collective/twist throttle grip, dual pedals, 2 stitched tan leather chairs, aft partition with Halon bottle/headset/CB bank, 11-dial classic analog stack + Garmin avionics pedestal across 2 UPDATE_ONCE SubViewports via robinson_panel.gdshader, and calibrated warm amber (#ffb866) night lighting.",
+      "texture_provenance": "Color palette and livery markings derived from Wikimedia Commons CC BY-SA 4.0 reference (CC-AOP); weathered panel seams, flush rivets, edge chipping, engine grime/soot, interior upholstery, and cockpit panel+emission PBR maps synthesized via heli_weathered_tex.py with safe non-overlapping Cycles AO baked in Blender 4.2.23 LTS pipeline (MIT).",
       "blender_source": {
         "blend": "tools/blender/blend/r22.blend",
         "script": "tools/blender/build_r22.py",
+        "scripts": [
+          "tools/blender/build_r22.py",
+          "tools/blender/heli_weathered_tex.py",
+          "tools/blender/cockpit_common.py",
+          "tools/blender/r22_cockpit.py",
+          "tools/blender/r22_exterior.py"
+        ],
         "blends": [
           "tools/blender/blend/r22.blend"
         ]
@@ -21,16 +28,31 @@
       "exported_files": [
         "native/models/r22.glb"
       ],
+      "glb_bytes": 12205900,
+      "mesh_objects": 157,
+      "materials": 16,
       "pbr_maps": {
         "resolution": "2048x1024",
+        "detail_resolutions": {
+          "trim_livery": "2048x1024",
+          "cockpit_struct": "2048x1024",
+          "cockpit_panels_albedo": "2048x1024",
+          "cockpit_panels_nrm_orm_em": "1024x512",
+          "hardware": "1024x512",
+          "main_tail_rotors": "512x512"
+        },
+        "embedded_images": 19,
+        "raw_texels": 19398656,
+        "vram_rgba8_mb": 98.67,
         "channels": [
           "albedo",
           "normal",
-          "orm"
+          "orm",
+          "emission"
         ]
       },
       "tri_counts": {
-        "native/models/r22.glb": 16902
+        "native/models/r22.glb": 55091
       }
     },
     {
@@ -38,11 +60,18 @@
       "category": "helicopter",
       "name": "Robinson R44 Raven II",
       "reference_url": "https://commons.wikimedia.org/wiki/File:Robinson_r44_raven2_helicopter_arp.jpg",
-      "reference_notes": "Sleek 4-seat rounded cabin with large panoramic bubble windscreen, twin side doors with lower glazing and subtle door latches, twin nose-mounted landing lights in recessed fairing, deep metallic navy blue glossy finish with twin gold cheat-line pinstripes, gold 'G-OJAZ' tailboom registration and 'R44 Raven II' badge, tall tapered mast fairing with intake louvers, slender tapered tailboom with red/white striped tailguard stinger and red strobe beacon, dorsal-ventral vertical stabilizer fins with horizontal stabilizer, 2-blade main rotor with yellow/white tip bands, and 2-blade port tail rotor with black/white warning stripes.",
-      "texture_provenance": "Color palette and livery markings derived from Wikimedia Commons Public Domain reference (G-OJAZ); micro-surface panel seams, flush rivets, and glossy clearcoat PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "reference_notes": "Sleek 4-seat rounded cabin with true BOOLEAN (EXACT) panoramic bubble windscreen and 4-door upper/lower glazing cutouts, opaque inward-facing R44_InteriorHull (-0.026 m offset), R44_FrameJambs, and clearcoat glazing; twin nose-mounted landing lights in recessed fairing, deep metallic navy blue glossy finish with twin gold cheat-line pinstripes, gold 'G-OJAZ' tailboom registration and 'R44 Raven II' badge, tall tapered mast fairing with intake louvers, slender tapered tailboom with red/white striped tailguard stinger and red strobe beacon, dorsal-ventral vertical stabilizer fins, 2-blade main & striped tail rotor; full 4-seat stitched saddle-leather cabin + aft firewall partition in Blender with stepped R44_PilotCockpit, Robinson T-bar cyclic, collective + twist grip, dual pedals, 16-dial classic analog instrument panel (galt altimeter) + Garmin avionics pedestal across 2 UPDATE_ONCE SubViewports via robinson_panel.gdshader, and calibrated warm amber (#ffb866) night lighting.",
+      "texture_provenance": "Color palette and livery markings derived from Wikimedia Commons Public Domain reference (G-OJAZ); weathered panel seams, flush rivets, edge chipping, exhaust grime, glossy clearcoat, and cockpit panel+emission PBR maps synthesized via heli_weathered_tex.py with safe non-overlapping Cycles AO baked in Blender 4.2.23 LTS pipeline (MIT).",
       "blender_source": {
         "blend": "tools/blender/blend/r44.blend",
         "script": "tools/blender/build_r44.py",
+        "scripts": [
+          "tools/blender/build_r44.py",
+          "tools/blender/heli_weathered_tex.py",
+          "tools/blender/cockpit_common.py",
+          "tools/blender/r44_cockpit.py",
+          "tools/blender/r44_exterior.py"
+        ],
         "blends": [
           "tools/blender/blend/r44.blend"
         ]
@@ -50,16 +79,32 @@
       "exported_files": [
         "native/models/r44.glb"
       ],
+      "glb_bytes": 15016548,
+      "mesh_objects": 111,
+      "materials": 21,
       "pbr_maps": {
         "resolution": "2048x1024",
+        "detail_resolutions": {
+          "hull": "2048x1024",
+          "cockpit_struct": "2048x1024",
+          "cockpit_panels_albedo": "2048x1024",
+          "cockpit_panels_nrm_orm_em": "1024x512",
+          "trim": "1024x1024",
+          "main_rotor": "1024x256",
+          "stinger_tail_rotor": "512x128"
+        },
+        "embedded_images": 22,
+        "raw_texels": 20578304,
+        "vram_rgba8_mb": 104.67,
         "channels": [
           "albedo",
           "normal",
-          "orm"
+          "orm",
+          "emission"
         ]
       },
       "tri_counts": {
-        "native/models/r44.glb": 22994
+        "native/models/r44.glb": 89481
       }
     },
     {
@@ -67,11 +112,18 @@
       "category": "helicopter",
       "name": "Robinson R66 Turbine",
       "reference_url": "https://commons.wikimedia.org/wiki/File:Robinson_R66_Turbine,_Private_JP7659567.jpg",
-      "reference_notes": "Similar 5-seat cabin profile to R44 but with deeper squared-off aft fuselage/baggage compartment and prominent rear turbine exhaust duct with brushed metal heat shield lip, dark teal-blue metallic finish with crisp white/silver twin cheat-line stripes, 'R66 TURBINE' and 'RA-06360' tailboom markings, three dorsal blade antennas on upper tailboom, tall tapered mast fairing, slender tailboom with red/white tailguard stinger, and high-visibility black/white striped tail rotor.",
-      "texture_provenance": "Color palette and markings derived from Wikimedia Commons CC BY-SA 3.0 reference (RA-06360); panel seams, rivets, and turbine exhaust heat-tint PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "reference_notes": "5-seat turbine cabin with true BOOLEAN (EXACT) bubble windscreen and 4-door upper/lower cutouts, opaque R66_InteriorHull, R66_FrameJambs, and clearcoat glazing; squared-off aft fuselage/baggage bay, prominent rear RR300 turbine exhaust duct with brushed metal heat shield lip, dark teal-blue metallic finish with crisp white/silver twin cheat-line stripes, 'R66 TURBINE' and 'RA-06360' tailboom markings, three dorsal blade antennas, teal-strut fixed skids, 2-blade main & striped tail rotor; 5-seat tan saddle-leather interior with acoustic ceiling soffit and aft turbine firewall, stepped R66_PilotCockpit with Robinson T-bar cyclic, collective/twist/pedals, dual-pane Garmin G500H TXi glass MFD (mMfdL) + standby analog dials + Garmin GTN 650Xi/GTR 225/GTX 335 pedestal across 2 UPDATE_ONCE SubViewports via west_glass_panel.gdshader, and warm amber (#ffba6e) night lighting.",
+      "texture_provenance": "Color palette and markings derived from Wikimedia Commons CC BY-SA 3.0 reference (RA-06360); weathered panel seams, flush rivets, turbine exhaust soot/heat-tint, saddle-leather interior, and cockpit panel+emission PBR maps synthesized via heli_weathered_tex.py with safe non-overlapping Cycles AO baked in Blender 4.2.23 LTS pipeline (MIT).",
       "blender_source": {
         "blend": "tools/blender/blend/r66.blend",
         "script": "tools/blender/build_r66.py",
+        "scripts": [
+          "tools/blender/build_r66.py",
+          "tools/blender/heli_weathered_tex.py",
+          "tools/blender/cockpit_common.py",
+          "tools/blender/r66_cockpit.py",
+          "tools/blender/r66_exterior.py"
+        ],
         "blends": [
           "tools/blender/blend/r66.blend"
         ]
@@ -79,16 +131,33 @@
       "exported_files": [
         "native/models/r66.glb"
       ],
+      "glb_bytes": 11689160,
+      "mesh_objects": 80,
+      "materials": 15,
       "pbr_maps": {
         "resolution": "2048x1024",
+        "detail_resolutions": {
+          "hull": "2048x1024",
+          "cockpit_struct": "2048x1024",
+          "cockpit_panels_albedo": "2048x1024",
+          "cockpit_panels_nrm_orm_em": "1024x512",
+          "trim": "1024x1024",
+          "hardware": "1024x512",
+          "main_rotor": "512x512",
+          "tail_rotor": "512x256"
+        },
+        "embedded_images": 22,
+        "raw_texels": 22151168,
+        "vram_rgba8_mb": 112.67,
         "channels": [
           "albedo",
           "normal",
-          "orm"
+          "orm",
+          "emission"
         ]
       },
       "tri_counts": {
-        "native/models/r66.glb": 18870
+        "native/models/r66.glb": 60548
       }
     },
     {
@@ -96,11 +165,18 @@
       "category": "helicopter",
       "name": "Bell 407GXi",
       "reference_url": "https://commons.wikimedia.org/wiki/File:Bell_407_(D-HBEN).jpg",
-      "reference_notes": "Streamlined long-nose utility fuselage with large wrap-around upper/chin windows and two side cabin doors with multi-pane glass, metallic sky-blue upper hull and darker royal-blue lower belly/tailboom divided by crisp white/red cheat-lines, '407' emblem and 'D-HBEN' tailboom registration, prominent contoured upper engine cowling with side intake scoops, square cooling screen array, and single upturned dorsal exhaust stack, 4-blade composite main rotor with wide hub cap, horizontal stabilizer with twin endplate vertical fins, ventral tail fin, and high tubular skids.",
-      "texture_provenance": "Color palette and markings derived from Wikimedia Commons CC BY-SA 4.0 reference (D-HBEN); fuselage panel seams, louver grills, and glossy clearcoat PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "reference_notes": "Streamlined long-nose utility fuselage with true BOOLEAN (EXACT) wrap-around windscreen, lower chin windows, overhead skylights, and 4 multi-pane door cutouts, opaque B407_InteriorHull, B407_FrameJambs, and clearcoat glazing; metallic sky-blue upper hull / royal-blue lower belly split by white/red cheat-lines, '407' emblem and 'D-HBEN' registration, contoured Rolls-Royce 250-C47E cowling with side scoops, cooling screen array & upturned dorsal exhaust, 4-blade composite main rotor, endplate stabilizers, and high tubular skids; executive VIP club cabin in Blender (front leather chairs, 2 rear-facing club chairs, center refreshment console, 3 rear chairs), dual curved cyclics, Garmin G1000H NXi dual 10.4-inch GDU 1050H glass cockpit (mMfdL/mMfdR) + ESI-500 standby + GTC 570H pedestal across 2 UPDATE_ONCE SubViewports via west_glass_panel.gdshader, and warm amber (#ffae60) night lighting.",
+      "texture_provenance": "Color palette and markings derived from Wikimedia Commons CC BY-SA 4.0 reference (D-HBEN); weathered fuselage panel seams, louver grilles, exhaust soot, VIP interior trim, and cockpit panel+emission PBR maps synthesized via heli_weathered_tex.py with safe non-overlapping Cycles AO baked in Blender 4.2.23 LTS pipeline (MIT).",
       "blender_source": {
         "blend": "tools/blender/blend/bell407.blend",
         "script": "tools/blender/build_bell407.py",
+        "scripts": [
+          "tools/blender/build_bell407.py",
+          "tools/blender/heli_weathered_tex.py",
+          "tools/blender/cockpit_common.py",
+          "tools/blender/bell407_cockpit.py",
+          "tools/blender/bell407_exterior.py"
+        ],
         "blends": [
           "tools/blender/blend/bell407.blend"
         ]
@@ -108,16 +184,31 @@
       "exported_files": [
         "native/models/bell407.glb"
       ],
+      "glb_bytes": 12264784,
+      "mesh_objects": 159,
+      "materials": 17,
       "pbr_maps": {
         "resolution": "2048x1024",
+        "detail_resolutions": {
+          "hull": "2048x1024",
+          "interior": "2048x1024",
+          "cockpit_panels_albedo": "2048x1024",
+          "cockpit_panels_nrm_orm_em": "1024x512",
+          "trim": "1024x1024",
+          "hardware_rotor": "512x512"
+        },
+        "embedded_images": 19,
+        "raw_texels": 20971520,
+        "vram_rgba8_mb": 106.67,
         "channels": [
           "albedo",
           "normal",
-          "orm"
+          "orm",
+          "emission"
         ]
       },
       "tri_counts": {
-        "native/models/bell407.glb": 20590
+        "native/models/bell407.glb": 57000
       }
     },
     {
@@ -125,11 +216,18 @@
       "category": "helicopter",
       "name": "Airbus H135",
       "reference_url": "https://commons.wikimedia.org/wiki/File:EC-135_SP-HXX_HEMS.JPG",
-      "reference_notes": "Modern smooth-contoured twin-engine HEMS fuselage with steeply raked black nose cone housing pitot/sensor probes, large frameless-look panoramic cockpit canopy, side sliding cabin doors with square and tall rear windows, bright rescue yellow livery with dynamic sweeping red chevrons, dark blue belly stripe, 'HEMS' and 'SP-HXX' markings, black/dark-grey upper Arrius twin-engine cowling with slanted side exhausts, bearingless 4-blade main rotor with red/yellow tip stripes, and iconic shrouded 10-blade Fenestron tail fan with endplate stabilizers and ventral fin.",
-      "texture_provenance": "HEMS livery palette and markings derived from Wikimedia Commons Attribution reference (SP-HXX); composite panel seams, Fenestron shroud detailing, and clearcoat PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "reference_notes": "Modern smooth-contoured twin-engine HEMS fuselage with true BOOLEAN (EXACT) panoramic windscreen, lower chin, overhead skylight, front crew door, and sliding HEMS cabin door cutouts, opaque H135_InteriorHull, H135_FrameJambs, and clearcoat glazing; steeply raked glossy black nose cone with pitot/sensor probes, bright rescue yellow livery with red chevrons, dark blue belly stripe, 'HEMS' and 'SP-HXX' markings, Safran Arrius 2B2+ twin-engine cowling with slanted side exhausts, bearingless 4-blade CW main rotor, shrouded 10-blade Fenestron tail fan, and fixed skids with bear-paws; HEMS multi-role cabin in Blender (front crew seats, rear-facing medic seat, starboard medical rack with twin oxygen cylinders & vitals monitor, clamshell aft partition), Airbus Helionix 3-screen glass cockpit (mMfdL/mMfdC/mMfdR) + APMS pedestal + tilted overhead electrical/rotor-brake console across 3 UPDATE_ONCE SubViewports via west_glass_panel.gdshader, and warm amber (#ffae60) night lighting.",
+      "texture_provenance": "HEMS livery palette and markings derived from Wikimedia Commons Attribution reference (SP-HXX); weathered composite panel seams, Fenestron shroud detailing, HEMS interior trim, and cockpit panel+emission PBR maps synthesized via heli_weathered_tex.py with safe non-overlapping Cycles AO baked in Blender 4.2.23 LTS pipeline (MIT).",
       "blender_source": {
         "blend": "tools/blender/blend/h135.blend",
         "script": "tools/blender/build_h135.py",
+        "scripts": [
+          "tools/blender/build_h135.py",
+          "tools/blender/heli_weathered_tex.py",
+          "tools/blender/cockpit_common.py",
+          "tools/blender/h135_cockpit.py",
+          "tools/blender/h135_exterior.py"
+        ],
         "blends": [
           "tools/blender/blend/h135.blend"
         ]
@@ -137,16 +235,31 @@
       "exported_files": [
         "native/models/h135.glb"
       ],
+      "glb_bytes": 12863208,
+      "mesh_objects": 201,
+      "materials": 19,
       "pbr_maps": {
         "resolution": "2048x1024",
+        "detail_resolutions": {
+          "hull": "2048x1024",
+          "interior": "2048x1024",
+          "cockpit_panels_albedo": "2048x1024",
+          "cockpit_panels_nrm_orm_em": "1024x512",
+          "trim": "1024x1024",
+          "hardware_rotors": "512x512"
+        },
+        "embedded_images": 22,
+        "raw_texels": 21757952,
+        "vram_rgba8_mb": 110.67,
         "channels": [
           "albedo",
           "normal",
-          "orm"
+          "orm",
+          "emission"
         ]
       },
       "tri_counts": {
-        "native/models/h135.glb": 24514
+        "native/models/h135.glb": 64084
       }
     },
     {
@@ -170,6 +283,9 @@
       "exported_files": [
         "native/models/mi8.glb"
       ],
+      "glb_bytes": 15293928,
+      "mesh_objects": 86,
+      "materials": 14,
       "pbr_maps": {
         "resolution": "2048x1024",
         "detail_resolutions": {
@@ -182,6 +298,7 @@
         },
         "embedded_images": 27,
         "raw_texels": 19070976,
+        "vram_rgba8_mb": 97.0,
         "channels": [
           "albedo",
           "normal",
@@ -216,6 +333,9 @@
       "exported_files": [
         "native/models/mi24.glb"
       ],
+      "glb_bytes": 21573792,
+      "mesh_objects": 123,
+      "materials": 20,
       "pbr_maps": {
         "resolution": "4096x2048",
         "detail_resolutions": {
@@ -229,6 +349,7 @@
         },
         "embedded_images": 19,
         "raw_texels": 31391744,
+        "vram_rgba8_mb": 159.67,
         "channels": [
           "albedo",
           "normal",
@@ -245,14 +366,15 @@
       "category": "helicopter",
       "name": "Mil Mi-35M",
       "reference_url": "https://commons.wikimedia.org/wiki/File:Mi-35M_(1).jpg",
-      "reference_notes": "Modernized Hind-E with sculpted beveled fuselage in weathered dark charcoal/slate Russian Aerospace Forces low-visibility tactical finish, red star, yellow bort '54' and 'RF-95591' tailboom markings, shortened cropped stub wings (2 pylons per wing, Ataka racks + B-8V20 rocket pods, no wingtip rails), chin-mounted NPPU-23 twin-barrel GSh-23L 23mm cannon turret, large cylindrical OPS-24N gyro-stabilized EO/FLIR ball, prominent rectangular EVU IR exhaust suppressors aft of twin engine nacelles, fixed non-retractable tricycle landing gear, 5-blade composite main rotor, X-configured 4-blade tail rotor, gunner tub, and rear troop cabin; dedicated modernized dark matte grey/charcoal (#1e2228) cockpit with physically stepped matte anodized-black (#111418, zero turquoise) subpanels, dual MFI-10-6M glass multi-function displays with tactile OSB softkeys & rotary knobs, backup standby gauges, lived-in clutter, and calibrated NVG-compatible emerald-green (#3ee07a) night lighting.",
-      "texture_provenance": "Charcoal tactical finish, yellow bort '54', 'RF-95591', and red star markings derived from Wikimedia Commons CC BY-SA 4.0 reference (Mi-35M); weathered panel seams, flush rivets, edge chipping, directional soot, and 4K/2K dark-charcoal/anodized-black glass-cockpit PBR+emission maps synthesized via heli_weathered_tex.py with safe Cycles AO baked onto mi35_exterior_hull, mi35_cockpit_struct, and mi35_cockpit_panels in Blender 4.2.23 LTS pipeline (MIT).",
+      "reference_notes": "Modernized Hind-E with sculpted beveled fuselage in weathered dark charcoal/slate Russian Aerospace Forces low-visibility tactical finish, red star, yellow bort '54' and 'RF-95591' tailboom markings, shortened cropped stub wings (2 pylons per wing, Ataka racks + B-8V20 rocket pods, no wingtip rails), chin-mounted NPPU-23 twin-barrel GSh-23L 23mm cannon turret, large cylindrical OPS-24N gyro-stabilized EO/FLIR ball, prominent rectangular EVU IR exhaust suppressors aft of twin engine nacelles, full retractable tricycle landing gear with carved nose/main wheel wells, textured bay liners, smoothstep-sequenced hinged gear doors (Mi35_GearDoor_Nose/Left/Right), 5-blade composite main rotor, X-configured 4-blade tail rotor, gunner tub, and rear troop cabin; dedicated modernized dark matte grey/charcoal (#1e2228) cockpit with physically stepped matte anodized-black (#111418, zero turquoise) subpanels, dual MFI-10-6M glass multi-function displays with tactile OSB softkeys & rotary knobs, lower-left ШАССИ retractable gear sub-panel (mGear) with animated Mi35_GearLever and wheel-lock lamps, backup standby gauges, lived-in clutter, and calibrated NVG-compatible emerald-green (#3ee07a) night lighting.",
+      "texture_provenance": "Charcoal tactical finish, yellow bort '54', 'RF-95591', and red star markings derived from Wikimedia Commons CC BY-SA 4.0 reference (Mi-35M); weathered panel seams, flush rivets, edge chipping, directional soot, retractable gear bay/door liners, and 4K/2K dark-charcoal/anodized-black glass-cockpit PBR+emission maps synthesized via heli_weathered_tex.py with safe Cycles AO baked onto mi35_exterior_hull, mi35_cockpit_struct, and mi35_cockpit_panels in Blender 4.2.23 LTS pipeline (MIT).",
       "blender_source": {
         "blend": "tools/blender/blend/mi35.blend",
         "script": "tools/blender/build_mi35.py",
         "scripts": [
           "tools/blender/build_mi35.py",
           "tools/blender/heli_weathered_tex.py",
+          "tools/blender/cockpit_common.py",
           "tools/blender/mi35_cockpit.py",
           "tools/blender/mi35_exterior.py"
         ],
@@ -263,6 +385,9 @@
       "exported_files": [
         "native/models/mi35.glb"
       ],
+      "glb_bytes": 15402148,
+      "mesh_objects": 124,
+      "materials": 21,
       "pbr_maps": {
         "resolution": "4096x2048",
         "detail_resolutions": {
@@ -276,6 +401,7 @@
         },
         "embedded_images": 19,
         "raw_texels": 31391744,
+        "vram_rgba8_mb": 159.67,
         "channels": [
           "albedo",
           "normal",
@@ -284,7 +410,7 @@
         ]
       },
       "tri_counts": {
-        "native/models/mi35.glb": 95306
+        "native/models/mi35.glb": 97554
       }
     },
     {
@@ -292,11 +418,18 @@
       "category": "helicopter",
       "name": "Boeing AH-64D Apache Longbow",
       "reference_url": "https://commons.wikimedia.org/wiki/File:AH-64D_Apache_Longbow.jpg",
-      "reference_notes": "Chiseled multi-chine flat-plate armored attack helicopter in matte CARC Helo Drab olive-brown, stepped flat-pane tandem canopy (CPG forward, raised Pilot aft) with wire-strike cutters, chunky trapezoidal EFAB avionics sponsons with louvered access bays, bulbous nose-mounted M-TADS/PNVS 'Arrowhead' sensor turret, under-chin M230 30mm chain gun, high-mounted twin T700 nacelles with Black Hole IR exhaust suppressors, stub wings carrying M261 19-tube Hydra rocket pods and M299 quad AGM-114 Hellfire racks, AN/APG-78 Longbow mast radome atop 4-blade rotor, 4-blade X-scissor tail rotor, and trailing-arm main gear + tailwheel.",
-      "texture_provenance": "CARC Helo Drab color and US Army stencil cues derived from Wikimedia Commons Public Domain reference (AH-64D); flat-plate rivet rows, louver grilles, and matte CARC PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "reference_notes": "Chiseled multi-chine flat-plate armored attack helicopter in matte CARC Helo Drab olive-brown with true BOOLEAN (EXACT) flat-pane tandem canopy cutouts, opaque inward-facing AH64_InteriorHull, AH64_FrameJambs, wire-strike cutters, and clearcoat glazing; chunky trapezoidal EFAB avionics sponsons with louvered access bays, bulbous nose-mounted M-TADS/PNVS 'Arrowhead' sensor turret, under-chin M230 30mm chain gun, high-mounted twin T700 nacelles with Black Hole IR exhaust suppressors, stub wings carrying M261 19-tube Hydra rocket pods and M299 quad AGM-114 Hellfire racks, AN/APG-78 Longbow mast radome atop 4-blade rotor, 4-blade X-scissor tail rotor, and trailing-arm main gear + tailwheel; tandem CPG/Pilot armored cockpit in Blender with crashworthy bucket chairs, blast shield divider, dual green-phosphor MPDs (mMfdL/mMfdR) + EUFD + standby dials (front_vp) and left/right/overhead consoles across 4 UPDATE_ONCE SubViewports via west_glass_panel.gdshader, dual T700 power levers, IHADSS boresight combiner, and NVG emerald-green (#3ee07a) night lighting.",
+      "texture_provenance": "CARC Helo Drab color and US Army stencil cues derived from Wikimedia Commons Public Domain reference (AH-64D); weathered flat-plate rivets, louver grilles, edge chipping, exhaust soot, armored interior tub, and cockpit panel+emission PBR maps synthesized via heli_weathered_tex.py with safe non-overlapping Cycles AO baked in Blender 4.2.23 LTS pipeline (MIT).",
       "blender_source": {
         "blend": "tools/blender/blend/ah64.blend",
         "script": "tools/blender/build_ah64.py",
+        "scripts": [
+          "tools/blender/build_ah64.py",
+          "tools/blender/heli_weathered_tex.py",
+          "tools/blender/cockpit_common.py",
+          "tools/blender/ah64_cockpit.py",
+          "tools/blender/ah64_exterior.py"
+        ],
         "blends": [
           "tools/blender/blend/ah64.blend"
         ]
@@ -304,16 +437,31 @@
       "exported_files": [
         "native/models/ah64.glb"
       ],
+      "glb_bytes": 9736456,
+      "mesh_objects": 74,
+      "materials": 18,
       "pbr_maps": {
         "resolution": "2048x1024",
+        "detail_resolutions": {
+          "hull": "2048x1024",
+          "cockpit_panels_albedo": "2048x1024",
+          "cockpit_panels_nrm_orm_em": "1024x512",
+          "trim_interior": "1024x1024",
+          "hardware_rotor": "512x512",
+          "tire": "256x256"
+        },
+        "embedded_images": 22,
+        "raw_texels": 18022400,
+        "vram_rgba8_mb": 91.67,
         "channels": [
           "albedo",
           "normal",
-          "orm"
+          "orm",
+          "emission"
         ]
       },
       "tri_counts": {
-        "native/models/ah64.glb": 19578
+        "native/models/ah64.glb": 49561
       }
     },
     {
@@ -321,11 +469,18 @@
       "category": "helicopter",
       "name": "Bell AH-1W SuperCobra",
       "reference_url": "https://commons.wikimedia.org/wiki/File:AH-1W_Super_Cobra_assigned_to_HMLA_167.jpg",
-      "reference_notes": "Extremely narrow (~1.0 m wide) flat-sided tandem gunship fuselage in USMC two-tone tactical light/medium ghost grey with low-vis 'MARINES' and '45' markings, angular flat-pane tandem canopy, snub nose housing M65/NTS EO turret and chin M197 20mm 3-barrel Gatling turret, wide-spaced twin T700 turbine nacelles on upper deck with upturned IR exhaust ducts and red/black squadron check marking, stub wings with 19-tube Hydra pods, 2-blade wide-chord teetering main rotor on tall mast, swept tailfin with 2-blade tail rotor, and compact low tubular skids.",
-      "texture_provenance": "USMC ghost grey camouflage and low-vis stencil cues derived from Wikimedia Commons Public Domain reference (HMLA-167 AH-1W); panel seams, rivets, and satin/matte PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "reference_notes": "Extremely narrow (~0.99 m wide) flat-sided tandem gunship fuselage in USMC two-tone tactical light/medium ghost grey with low-vis 'MARINES' and '45' markings, true BOOLEAN (EXACT) flat-pane armored tandem canopy cutouts, opaque inward-facing AH1_InteriorHull, AH1_FrameJambs, and clearcoat glazing; snub nose housing M65/NTS EO turret and chin M197 20mm 3-barrel Gatling turret, wide-spaced twin T700 turbine nacelles on upper deck with upturned IR exhaust ducts and red/black squadron check marking, AN/ALQ-144 jammer, stub wings with Hydra pods & Hellfire/TOW rails, 2-blade wide-chord teetering main rotor, swept tailfin with starboard 2-blade tail rotor, and compact low tubular skids; narrow ~0.76 m tandem CPG/Pilot armored cockpit in Blender with dense analog tactical panel + lower-right NTS/WPN CRT MFD (mMfdR) + reflector HUD combiner (front_vp) and slim left/right/overhead consoles across 4 UPDATE_ONCE SubViewports via west_glass_panel.gdshader, and NVG emerald-green (#3ee07a) night lighting.",
+      "texture_provenance": "USMC ghost grey camouflage and low-vis stencil cues derived from Wikimedia Commons Public Domain reference (HMLA-167 AH-1W); weathered panel seams, flush rivets, exhaust soot, armored interior tub, and cockpit panel+emission PBR maps synthesized via heli_weathered_tex.py with safe non-overlapping Cycles AO baked in Blender 4.2.23 LTS pipeline (MIT).",
       "blender_source": {
         "blend": "tools/blender/blend/ah1.blend",
         "script": "tools/blender/build_ah1.py",
+        "scripts": [
+          "tools/blender/build_ah1.py",
+          "tools/blender/heli_weathered_tex.py",
+          "tools/blender/cockpit_common.py",
+          "tools/blender/ah1_cockpit.py",
+          "tools/blender/ah1_exterior.py"
+        ],
         "blends": [
           "tools/blender/blend/ah1.blend"
         ]
@@ -333,16 +488,30 @@
       "exported_files": [
         "native/models/ah1.glb"
       ],
+      "glb_bytes": 13761376,
+      "mesh_objects": 104,
+      "materials": 20,
       "pbr_maps": {
-        "resolution": "2048x1024",
+        "resolution": "2048x2048",
+        "detail_resolutions": {
+          "cockpit_panels_albedo": "2048x2048",
+          "cockpit_panels_nrm_orm_em": "1024x1024",
+          "hull": "2048x1024",
+          "trim_interior": "1024x1024",
+          "hardware_rotor": "512x512"
+        },
+        "embedded_images": 19,
+        "raw_texels": 21495808,
+        "vram_rgba8_mb": 109.33,
         "channels": [
           "albedo",
           "normal",
-          "orm"
+          "orm",
+          "emission"
         ]
       },
       "tri_counts": {
-        "native/models/ah1.glb": 13460
+        "native/models/ah1.glb": 48938
       }
     },
     {

@@ -103,7 +103,8 @@ func reset() -> void:
 				break
 		S.merge({eng = [{ng = 0.0, running = false, start = false, st = 0.0, egt = 15.0, oil = 0.0, p = 0.0}, {ng = 0.0, running = false, start = false, st = 0.0, egt = 15.0, oil = 0.0, p = 0.0}],
 			apu = {n = 0.0, on = false, start = false, egt = 15.0, air = 0.0}, cond = [0, 0], fcock = [false, false],
-			svc = false, pL = false, pR = false, genL = false, genR = false, hyd = false, sel = 0, pbrake = has_wheels, beacon = false, fuel = 1800.0, hydP = 0.0, hydB = 0.0, mgbP = 0.0, mgbT = 15.0, volts = 0.0, apuReq = false}, true)
+			svc = false, pL = false, pR = false, genL = false, genR = false, hyd = false, sel = 0, pbrake = has_wheels, beacon = false, fuel = 1800.0, hydP = 0.0, hydB = 0.0, mgbP = 0.0, mgbT = 15.0, volts = 0.0, apuReq = false,
+			gear = false, gear_pos = 0.0, gear_manual = false}, true)
 	C.merge({cx = 0.0, cy = 0.0, tx = 0.0, ty = 0.0, coll = 0.0, ped = 0.0}, true)
 	for c in CPTS: c.anc = null
 
@@ -428,6 +429,11 @@ func step(dt: float) -> void:
 	q = (q * Quaternion(w.x * dt / 2, w.y * dt / 2, w.z * dt / 2, 1)).normalized()
 	if MI8:
 		S.low = S.elec and r < .88 and (S.eng[0].running or S.eng[1].running or (not touch and r > .25))
+		if bool(SPEC.get("retract_gear", false)):
+			var want_g := (1.0 if bool(S.get("gear", false)) else 0.0) if bool(S.get("gear_manual", false)) else (1.0 if (agl > 6.0 and not touch) else 0.0)
+			if not bool(S.get("gear_manual", false)):
+				S["gear"] = (want_g > 0.5)
+			S["gear_pos"] = move_toward(float(S.get("gear_pos", 0.0)), want_g, dt * 0.45)
 	else:
 		S.low = S.elec and r < .97 and (C.coll > .03 or (fail.eng_out and not touch and r > .25))
 

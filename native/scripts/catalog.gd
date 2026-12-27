@@ -99,6 +99,47 @@ static func _tailor_turbine_tooltips(out: Dictionary, sim: Sim) -> void:
 		_tailor_mi24_tooltips(out, sim)
 	elif sim.AIR == "mi35":
 		_tailor_mi35_tooltips(out, sim)
+	elif sim.AIR == "r66":
+		out.mMfdL = {
+			n = "GARMIN G500H TXi MFD",
+			d = "Left dual-pane Garmin G500H TXi primary/multi-function glass display on the R66 Turbine. Click (or right-click) to cycle pages: PFD / AI, HSI / NAV, RR300 ENG / SYS, TRAFFIC / MAP."
+		}
+	elif sim.AIR == "bell407":
+		out.mMfdL = {
+			n = "G1000H NXi — LEFT GDU (PFD)",
+			d = "Left 10.4-inch Garmin G1000H NXi GDU 1050H display. Click (or right-click) to cycle pages: PFD / SVT, HSI / NAV, 250-C47E EIS / SYS, MOVING MAP."
+		}
+		out.mMfdR = {
+			n = "G1000H NXi — RIGHT GDU (MFD)",
+			d = "Right 10.4-inch Garmin G1000H NXi GDU 1050H display. Click (or right-click) to cycle pages: PFD / SVT, HSI / NAV, 250-C47E EIS / SYS, MOVING MAP."
+		}
+	elif sim.AIR == "h135":
+		out.mMfdL = {
+			n = "HELIONIX FND/MFD — LEFT",
+			d = "Left Airbus Helionix wide-screen flight/navigation display on the H135. Click (or right-click) to cycle pages: FND / PFD, NAVD / MAP, VEMD / FLI, HEMS / SYS."
+		}
+		out.mMfdC = {
+			n = "HELIONIX FND/MFD — CENTER",
+			d = "Center Airbus Helionix flight/vehicle monitoring display on the H135. Click (or right-click) to cycle pages: FND / PFD, NAVD / MAP, VEMD / FLI, HEMS / SYS."
+		}
+		out.mMfdR = {
+			n = "HELIONIX FND/MFD — RIGHT",
+			d = "Right Airbus Helionix mission/navigation display on the H135. Click (or right-click) to cycle pages: FND / PFD, NAVD / MAP, VEMD / FLI, HEMS / SYS."
+		}
+	elif sim.AIR == "ah64":
+		out.mMfdL = {
+			n = "L-MPD (LEFT MULTI-PURPOSE DISPLAY)",
+			d = "Apache left green-phosphor MPD. Click (or right-click) to cycle pages: FLT / IHADSS, TSD / NAV, ENG / T700, FCR / WPN."
+		}
+		out.mMfdR = {
+			n = "R-MPD (RIGHT MULTI-PURPOSE DISPLAY)",
+			d = "Apache right green-phosphor MPD. Click (or right-click) to cycle pages: FLT / IHADSS, TSD / NAV, ENG / T700, FCR / WPN."
+		}
+	elif sim.AIR == "ah1":
+		out.mMfdR = {
+			n = "NTS / WPN CRT MFD",
+			d = "AH-1W SuperCobra lower-right tactical Night Targeting System & weapons CRT display. Click (or right-click) to cycle pages: NTS / FLIR, WPN / STORES, T700 / ENG, HSI / NAV."
+		}
 
 static func _tailor_mi24_tooltips(out: Dictionary, sim: Sim) -> void:
 	for copilot_id in ["mAsi2", "mAi2", "mAlt2", "mNr2", "mHsi2", "mVsi2"]:
@@ -227,9 +268,12 @@ static func _tailor_mi24_tooltips(out: Dictionary, sim: Sim) -> void:
 
 static func _tailor_mi35_tooltips(out: Dictionary, sim: Sim) -> void:
 	_tailor_mi24_tooltips(out, sim)
-	out.erase("mGear")
 	out.erase("mGear_sw")
 	out.erase("mpR")
+	out.mGear = {
+		n = "LANDING GEAR (ШАССИ)",
+		d = "Lower-left gear sub-panel showing Mi-35M retractable tricycle landing gear lever (УБРАНО / ВЫПУЩЕНО) and wheel lock lamps (НОС, ЛЕВ, ПР). Click to retract/extend; automatically retracts above 6 m AGL unless overridden."
+	}
 	out.mMfdL = {
 		n = "MFI-10-6M MFD — LEFT (МФИ-Л)",
 		d = "Left 10-inch NVG-compatible glass Multi-Function Display. Click (or right-click) to cycle pages: PFD/ADI (КПП), HSI/NAV (НПП), VK-2500 Engine/Systems (ДВИГ), OPS-24N EO/FLIR & Weapons (ВООР)."
@@ -268,7 +312,7 @@ static func _tailor_mi35_tooltips(out: Dictionary, sim: Sim) -> void:
 	}
 	out.mpbrake = {
 		n = "PARKING BRAKE (СТОЯН ТОРМОЗ)",
-		d = "Right console front-inner lip. Locks the Mi-35M fixed heavy tricycle landing-gear wheels when parked. Release before taxi or lift-off."
+		d = "Right console front-inner lip. Locks the Mi-35M retractable tricycle landing-gear wheels when parked. Release before taxi or lift-off."
 	}
 	out.mhyd = {
 		n = "HYDRAULICS — MAIN (ВЕРХНИЙ ПУЛЬТ — ГИДРО ОСН)",
@@ -302,20 +346,46 @@ static func build(sim: Sim) -> Dictionary:
 			cyc = func(): return "fwd %d %%, right %d %%" % [roundi(sim.C.cy * 100), roundi(sim.C.cx * 100)], ped = func(): return "%d %% (− = left)" % roundi(sim.C.ped * 100),
 			ann = func(): return "powered" if sim.S.elec else "no power"}
 		for k in g: out[k].g = g[k]
-		if sim.AIR == "mi35":
-			if not S.has("mfd_l_page"): S["mfd_l_page"] = 0
-			if not S.has("mfd_r_page"): S["mfd_r_page"] = 2
-			var page_names := ["PFD / ADI", "HSI / NAV", "VK-2500 / SYS", "OPS-24N / WPN"]
-			out.mMfdL.a = func(b := false): S["mfd_l_page"] = posmod(int(S.get("mfd_l_page", 0)) + (-1 if b else 1), 4)
-			out.mMfdL.g = func(): return page_names[posmod(int(sim.S.get("mfd_l_page", 0)), 4)]
-			out.mMfdR.a = func(b := false): S["mfd_r_page"] = posmod(int(S.get("mfd_r_page", 2)) + (-1 if b else 1), 4)
-			out.mMfdR.g = func(): return page_names[posmod(int(sim.S.get("mfd_r_page", 2)), 4)]
+		if bool(sim.SPEC.get("retract_gear", false)) and out.has("mGear"):
+			out.mGear.a = func(_b := false):
+				S["gear_manual"] = true
+				S["gear"] = not bool(S.get("gear", false))
+			out.mGear.g = func():
+				var gp := float(sim.S.get("gear_pos", 1.0 if bool(sim.S.get("gear", false)) else 0.0))
+				if gp > 0.90: return "RETRACTED (УБРАНО)"
+				if gp < 0.10: return "DOWN & LOCKED (ВЫПУЩЕНО)"
+				return "IN TRANSIT (%d%%)" % roundi(gp * 100.0)
+		var mfd_pages_by_air := {
+			"mi35": ["PFD / ADI", "HSI / NAV", "VK-2500 / SYS", "OPS-24N / WPN"],
+			"r66": ["PFD / AI", "HSI / NAV", "RR300 ENG / SYS", "TRAFFIC / MAP"],
+			"bell407": ["PFD / SVT", "HSI / NAV", "250-C47E EIS", "MOVING MAP"],
+			"h135": ["FND / PFD", "NAVD / MAP", "VEMD / FLI", "HEMS / SYS"],
+			"ah64": ["FLT / IHADSS", "TSD / NAV", "ENG / T700", "FCR / WPN"],
+			"ah1": ["NTS / FLIR", "WPN / STORES", "T700 / ENG", "HSI / NAV"],
+		}
+		if mfd_pages_by_air.has(sim.AIR):
+			var page_names: Array = mfd_pages_by_air[sim.AIR]
+			var n_pages := page_names.size()
+			if out.has("mMfdL"):
+				if not S.has("mfd_l_page"): S["mfd_l_page"] = 0
+				out.mMfdL.a = func(b := false): S["mfd_l_page"] = posmod(int(S.get("mfd_l_page", 0)) + (-1 if b else 1), n_pages)
+				out.mMfdL.g = func(): return page_names[posmod(int(sim.S.get("mfd_l_page", 0)), n_pages)]
+			if out.has("mMfdC"):
+				if not S.has("mfd_c_page"): S["mfd_c_page"] = 1
+				out.mMfdC.a = func(b := false): S["mfd_c_page"] = posmod(int(S.get("mfd_c_page", 1)) + (-1 if b else 1), n_pages)
+				out.mMfdC.g = func(): return page_names[posmod(int(sim.S.get("mfd_c_page", 1)), n_pages)]
+			if out.has("mMfdR"):
+				var r_def := 0 if sim.AIR == "ah1" else (1 if sim.AIR in ["bell407", "ah64"] else 2)
+				if not S.has("mfd_r_page"): S["mfd_r_page"] = r_def
+				out.mMfdR.a = func(b := false): S["mfd_r_page"] = posmod(int(S.get("mfd_r_page", r_def)) + (-1 if b else 1), n_pages)
+				out.mMfdR.g = func(): return page_names[posmod(int(sim.S.get("mfd_r_page", r_def)), n_pages)]
 	else:
 		var src: Dictionary = T.ctrl8
 		for id in src: out[id] = {n = src[id].n, d = src[id].d}
-		for id in T.g8names:
-			var base: String = id.trim_suffix("2")
-			if not out.has(id): out[id] = {n = T.g8names[id], d = T.guide8.get(base, "")}
+		if sim.IS_SOVIET:
+			for id in T.g8names:
+				var base: String = id.trim_suffix("2")
+				if not out.has(id): out[id] = {n = T.g8names[id], d = T.guide8.get(base, "")}
 		out["dome"] = {n = "Cockpit Dome Light", d = "Interior cockpit flood/dome light for illuminating instruments, consoles, and switches at night."}
 		_tailor_turbine_tooltips(out, sim)
 		var tg := func(k: String): return func(_b := false): S[k] = not S[k]
@@ -347,14 +417,49 @@ static func build(sim: Sim) -> Dictionary:
 			twist = func(): return "%d %% open" % roundi(sim.S.twist * 100), cyc = func(): return "fwd %d %%, right %d %%" % [roundi(sim.C.cy * 100), roundi(sim.C.cx * 100)],
 			ped = func(): return "%d %% (+ = right)" % roundi(sim.C.ped * 100), mAnn = func(): return "powered" if sim.S.elec else "no power"}
 		for k in g: out[k].g = g[k]
-		if sim.AIR == "mi35":
-			if not S.has("mfd_l_page"): S["mfd_l_page"] = 0
-			if not S.has("mfd_r_page"): S["mfd_r_page"] = 2
-			var page_names := ["PFD / ADI", "HSI / NAV", "VK-2500 / SYS", "OPS-24N / WPN"]
-			out.mMfdL.a = func(b := false): S["mfd_l_page"] = posmod(int(S.get("mfd_l_page", 0)) + (-1 if b else 1), 4)
-			out.mMfdL.g = func(): return page_names[posmod(int(sim.S.get("mfd_l_page", 0)), 4)]
-			out.mMfdR.a = func(b := false): S["mfd_r_page"] = posmod(int(S.get("mfd_r_page", 2)) + (-1 if b else 1), 4)
-			out.mMfdR.g = func(): return page_names[posmod(int(sim.S.get("mfd_r_page", 2)), 4)]
+		if bool(sim.SPEC.get("retract_gear", false)) and out.has("mGear"):
+			out.mGear.a = func(_b := false):
+				S["gear_manual"] = true
+				S["gear"] = not bool(S.get("gear", false))
+			out.mGear.g = func():
+				var gp := float(sim.S.get("gear_pos", 1.0 if bool(sim.S.get("gear", false)) else 0.0))
+				if gp > 0.90: return "RETRACTED (УБРАНО)"
+				if gp < 0.10: return "DOWN & LOCKED (ВЫПУЩЕНО)"
+				return "IN TRANSIT (%d%%)" % roundi(gp * 100.0)
+		var mfd_pages_by_air := {
+			"mi35": ["PFD / ADI", "HSI / NAV", "VK-2500 / SYS", "OPS-24N / WPN"],
+			"r66": ["PFD / AI", "HSI / NAV", "RR300 ENG / SYS", "TRAFFIC / MAP"],
+			"bell407": ["PFD / SVT", "HSI / NAV", "250-C47E EIS", "MOVING MAP"],
+			"h135": ["FND / PFD", "NAVD / MAP", "VEMD / FLI", "HEMS / SYS"],
+			"ah64": ["FLT / IHADSS", "TSD / NAV", "ENG / T700", "FCR / WPN"],
+			"ah1": ["NTS / FLIR", "WPN / STORES", "T700 / ENG", "HSI / NAV"],
+		}
+		if mfd_pages_by_air.has(sim.AIR):
+			var page_names: Array = mfd_pages_by_air[sim.AIR]
+			var n_pages := page_names.size()
+			if out.has("mMfdL"):
+				if not S.has("mfd_l_page"): S["mfd_l_page"] = 0
+				out.mMfdL.a = func(b := false): S["mfd_l_page"] = posmod(int(S.get("mfd_l_page", 0)) + (-1 if b else 1), n_pages)
+				out.mMfdL.g = func(): return page_names[posmod(int(sim.S.get("mfd_l_page", 0)), n_pages)]
+			if out.has("mMfdC"):
+				if not S.has("mfd_c_page"): S["mfd_c_page"] = 1
+				out.mMfdC.a = func(b := false): S["mfd_c_page"] = posmod(int(S.get("mfd_c_page", 1)) + (-1 if b else 1), n_pages)
+				out.mMfdC.g = func(): return page_names[posmod(int(sim.S.get("mfd_c_page", 1)), n_pages)]
+			if out.has("mMfdR"):
+				var r_def := 0 if sim.AIR == "ah1" else (1 if sim.AIR in ["bell407", "ah64"] else 2)
+				if not S.has("mfd_r_page"): S["mfd_r_page"] = r_def
+				out.mMfdR.a = func(b := false): S["mfd_r_page"] = posmod(int(S.get("mfd_r_page", r_def)) + (-1 if b else 1), n_pages)
+				out.mMfdR.g = func(): return page_names[posmod(int(sim.S.get("mfd_r_page", r_def)), n_pages)]
+		if not sim.IS_TWIN:
+			for k in ["mgenR", "mpL", "mfcR", "mapuS", "mapuX", "msel", "mabort", "mcondR"]:
+				out.erase(k)
+		var has_wheels := false
+		for cp in sim.CPTS:
+			if str(cp.t) == "w":
+				has_wheels = true
+				break
+		if not has_wheels:
+			out.erase("mpbrake")
 	return out
 
 static func lessons(sim: Sim, ht: Callable) -> Dictionary:

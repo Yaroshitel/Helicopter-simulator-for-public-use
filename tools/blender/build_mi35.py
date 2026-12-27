@@ -259,12 +259,14 @@ def _generate_cockpit_panel_atlas(tex_dir: str) -> tuple[str, str, str, str]:
     W.draw_vector_text(alb, "РАСТОРМ", *p2(0.170, 0.040), 9.0, color=stencil_rgb, em_img=em)
     W.draw_vector_text(alb, "ТОРМОЗ", *p2(0.170, -0.054), 10.0, color=(0.95, 0.45, 0.42), em_img=em)
 
-    # ---- E. ARMAMENT / IFF SUBPANEL (NO GEAR!) ----
-    p2, m2px, sx, _ = make_mapper("arm_panel", 0.16, 0.15)
-    paint_krinkle_subplate(m2px(-0.072, 0.066, 0.144, 0.132), "ВООРУЖ · ПРНК", title_h=13.0)
-    paint_switch_esc(p2, sx, -0.038, 0.004, "ГЛАВН", "БОЕВ", "НЕЙТР", True, 11.0)
-    paint_ctrl_ring(p2, sx, 0.042, 0.022, 0.016, "РЕЖИМ", stencil_dim, 10.0)
-    paint_switch_esc(p2, sx, 0.042, -0.032, "НВГ", "ВКЛ", "ОТКЛ", False, 10.0)
+    # ---- E. LANDING GEAR SUBPANEL ----
+    p2, m2px, sx, _ = make_mapper("gear", 0.16, 0.15)
+    paint_krinkle_subplate(m2px(-0.072, 0.066, 0.144, 0.132), "ШАССИ", title_h=14.0)
+    W.draw_vector_text(alb, "УБРАНО", *p2(-0.038, 0.048), 10.0, color=stencil_rgb, em_img=em)
+    W.draw_vector_text(alb, "ВЫПУЩЕНО", *p2(-0.038, -0.034), 10.0, color=stencil_rgb, em_img=em)
+    for lx, lbl in ((0.012, "НОС"), (0.036, "ЛЕВ"), (0.060, "ПР")):
+        W.draw_vector_text(alb, lbl, *p2(lx, 0.042), 10.0, color=stencil_rgb, em_img=em)
+    paint_switch_esc(p2, sx, 0.042, -0.032, "КРАН", "ОСНОВН", "ДУБЛИР", True, 11.0)
 
     # ---- F. CHEEK, PEDESTAL, QUADRANT, PLACARDS ----
     p2, m2px, _, _ = make_mapper("cheek", 0.115, 0.140)

@@ -1,6 +1,7 @@
-"""Builds the sculpted, beveled Mil Mi-35M Hind-E exterior, fixed tricycle gear,
-cropped stub wings, EVU suppressors, NPPU-23 twin chin turret, OPS-24N EO/FLIR ball,
-5-blade composite rotor, 4-blade X-scissor tail rotor, gunner cockpit, and troop cabin."""
+"""Builds the sculpted, beveled Mil Mi-35M Hind-E exterior, retractable tricycle gear
+with carved wheel wells and hinged doors, cropped stub wings, EVU suppressors,
+NPPU-23 twin chin turret, OPS-24N EO/FLIR ball, 5-blade composite rotor,
+4-blade X-scissor tail rotor, gunner cockpit, and troop cabin."""
 
 from __future__ import annotations
 
@@ -105,7 +106,7 @@ def _bm_add_tube(bm: bmesh.types.BMesh, points, radius: float, segs: int = 10, c
     _bm_merge(bm, tmp, mat_idx=mat_idx)
 
 
-def _bm_add_loft_stations(bm: bmesh.types.BMesh, stations, cap_ends: bool = True, open_top_y=None, bevel_width: float = 0.0, mat_idx: int = 0) -> None:
+def _bm_add_loft_stations(bm: bmesh.types.BMesh, stations, cap_ends: bool = True, open_top_y=None, bevel_width: float = 0.0, mat_idx: int = 0, open_top_mat_idx: int | None = None) -> None:
     ordered = stations if stations[0][0] <= stations[-1][0] else list(reversed(stations))
     n_st = len(ordered)
     rings_pts = []
@@ -122,24 +123,32 @@ def _bm_add_loft_stations(bm: bmesh.types.BMesh, stations, cap_ends: bool = True
         carve_top = open_top_y is not None and (open_top_y[0] <= ym <= open_top_y[1])
         r0, r1 = v_rings[i], v_rings[i + 1]
         for j in range(n_rad):
-            if carve_top and (j == 0 or j == n_rad - 1):
+            is_top = carve_top and (j == 0 or j == n_rad - 1)
+            if is_top and open_top_mat_idx is None:
                 continue
             jn = (j + 1) % n_rad
             try:
-                tmp.faces.new((r0[j], r1[j], r1[jn], r0[jn]))
+                nf = tmp.faces.new((r0[j], r1[j], r1[jn], r0[jn]))
+                nf.material_index = open_top_mat_idx if is_top else mat_idx
             except ValueError:
                 pass
     if cap_ends:
         for idx in (0, n_st - 1):
             try:
                 verts_cap = list(reversed(v_rings[idx])) if idx == 0 else list(v_rings[idx])
-                tmp.faces.new(verts_cap)
+                nf = tmp.faces.new(verts_cap)
+                nf.material_index = mat_idx
             except ValueError:
                 pass
     bmesh.ops.remove_doubles(tmp, verts=tmp.verts, dist=0.0004)
     if bevel_width > 0.0:
         tmp.normal_update()
-        bevel_edges = [e for e in tmp.edges if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(18.0)]
+        bevel_edges = [
+            e for e in tmp.edges
+            if len(e.link_faces) == 2
+            and e.calc_face_angle(0.0) > math.radians(18.0)
+            and (open_top_mat_idx is None or all(f.material_index != open_top_mat_idx for f in e.link_faces))
+        ]
         if bevel_edges:
             bmesh.ops.bevel(tmp, geom=bevel_edges, offset=bevel_width, segments=2, affect='EDGES', clamp_overlap=True)
     _bm_merge(bm, tmp, mat_idx=mat_idx)
@@ -176,8 +185,9 @@ def _bm_add_airfoil(bm: bmesh.types.BMesh, root_le, root_chord: float, tip_le, t
     _bm_merge(bm, tmp, mat_idx=mat_idx)
 
 
-def _bm_to_obj(name: str, bm: bmesh.types.BMesh, mats, parent=None, loc=(0, 0, 0), rot=(0, 0, 0), smooth: bool = True, split_angle: float = 34.0, uv_scale: float = 0.5) -> bpy.types.Object:
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+def _bm_to_obj(name: str, bm: bmesh.types.BMesh, mats, parent=None, loc=(0, 0, 0), rot=(0, 0, 0), smooth: bool = True, split_angle: float = 34.0, uv_scale: float = 0.5, recalc_normals: bool = True) -> bpy.types.Object:
+    if recalc_normals:
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     H.ensure_box_uvs_bmesh(bm, scale=uv_scale)
     if smooth and split_angle > 0.0:
         H._apply_edge_split(bm, split_angle)
@@ -326,24 +336,78 @@ def build_mi35_exterior(mats: dict) -> dict:
         (7.02,  [(0.0, 1.54), (0.24, 1.52), (0.30, 1.41), (0.26, 1.32), (0.18, 1.24), (0.0, 1.23)]),
         (7.24,  [(0.0, 1.40), (0.07, 1.39), (0.09, 1.36), (0.07, 1.32), (0.04, 1.29), (0.0, 1.28)]),
     ]
-    _bm_add_loft_stations(bm_hull, hull_st, cap_ends=True, open_top_y=(2.52, 6.58), bevel_width=0.015, mat_idx=0)
+    _bm_add_loft_stations(bm_hull, hull_st, cap_ends=True, open_top_y=(2.52, 6.58), bevel_width=0.015, mat_idx=0, open_top_mat_idx=5)
 
+    hull_obj = _bm_to_obj("Mi35_MainHull", bm_hull, [mat_hull, mat_dark, mat_steel, mat_soot, mat_struct, mat_struct], parent=fus, smooth=True, split_angle=0.0)
+
+    # Carve 3 recessed wheel wells (nose_well + port/starboard main_wells) via EXACT BOOLEAN on watertight hull_st
+    bm_cut = bmesh.new()
+    # nose_well: x in [-0.26, +0.26], y in [3.55, 4.68], z in [0.95, 1.48] (cut from z=0.68 up to 1.48)
+    _bm_add_box(bm_cut, 0.52, 1.13, 0.80, loc=(0.0, 4.115, 1.08), mat_idx=0)
+    # main_wells: x in [±0.08, ±0.92], y in [-0.85, -0.05], z in [0.89, 1.44] (cut from z=0.72 up to 1.44)
+    for sd in (-1.0, 1.0):
+        _bm_add_box(bm_cut, 0.84, 0.80, 0.72, loc=(sd * 0.50, -0.45, 1.08), mat_idx=0)
+    cut_obj = _bm_to_obj("__Mi35_WellCutters", bm_cut, mat_struct, parent=None, smooth=False, split_angle=0.0)
+
+    mod_well = hull_obj.modifiers.new(name="GearWells", type='BOOLEAN')
+    mod_well.operation = 'DIFFERENCE'
+    mod_well.solver = 'EXACT'
+    mod_well.object = cut_obj
+    bpy.context.view_layer.objects.active = hull_obj
+    bpy.ops.object.modifier_apply(modifier=mod_well.name)
+    bpy.data.objects.remove(cut_obj, do_unlink=True)
+
+    # Extract boolean-created interior well faces into opaque textured Mi35_GearBayLiners (CULL_BACK),
+    # open the cockpit top (mat_idx == 5), merge exterior greebles, and finalize edge-split cleanly.
+    bm_post = bmesh.new()
+    bm_post.from_mesh(hull_obj.data)
+
+    open_faces = [f for f in bm_post.faces if f.material_index == 5]
+    if open_faces:
+        bmesh.ops.delete(bm_post, geom=open_faces, context='FACES')
+
+    bm_liner = bmesh.new()
+    liner_faces = [f for f in bm_post.faces if f.material_index == 4]
+    if liner_faces:
+        vmap_l = {}
+        for f in liner_faces:
+            vs = []
+            for v in f.verts:
+                nv = vmap_l.get(v)
+                if nv is None:
+                    nv = bm_liner.verts.new(v.co)
+                    vmap_l[v] = nv
+                vs.append(nv)
+            try:
+                bm_liner.faces.new(vs)
+            except ValueError:
+                pass
+        bmesh.ops.delete(bm_post, geom=liner_faces, context='FACES')
+        loose_v = [v for v in bm_post.verts if not v.link_faces]
+        if loose_v:
+            bmesh.ops.delete(bm_post, geom=loose_v, context='VERTS')
+        # Keep main well liner bottom strictly above the belly & closed gear doors (z >= 0.892)
+        for v in bm_liner.verts:
+            if v.co.y < 1.0 and v.co.z < 0.892:
+                v.co.z = 0.892
+
+    bm_greebles = bmesh.new()
     # Armored side cheek plates, split clamshell cabin doors, step rails & recessed porthole frames
     for sd in (-1.0, 1.0):
-        _bm_add_box(bm_hull, 0.032, 1.85, 0.32, loc=(sd * 0.69, 3.65, 2.00), rot=(0.0, sd * 0.14, -sd * 0.06), bevel=0.009, mat_idx=0)
-        _bm_add_box(bm_hull, 0.028, 1.32, 0.26, loc=(sd * 0.52, 5.50, 1.66), rot=(0.0, sd * 0.14, -sd * 0.12), bevel=0.008, mat_idx=0)
-        _bm_add_box(bm_hull, 0.038, 1.68, 0.055, loc=(sd * 1.00, 0.20, 1.56), bevel=0.008, mat_idx=0)
-        _bm_add_box(bm_hull, 0.038, 1.68, 0.045, loc=(sd * 1.00, 0.20, 2.30), bevel=0.008, mat_idx=0)
-        _bm_add_box(bm_hull, 0.038, 0.050, 0.76, loc=(sd * 1.00, -0.62, 1.93), bevel=0.008, mat_idx=0)
-        _bm_add_box(bm_hull, 0.038, 0.050, 0.76, loc=(sd * 1.00, 1.02, 1.93), bevel=0.008, mat_idx=0)
-        _bm_add_box(bm_hull, 0.042, 0.14, 0.035, loc=(sd * 1.01, 0.52, 1.66), bevel=0.005, mat_idx=2)
-        _bm_add_box(bm_hull, 0.15, 0.76, 0.036, loc=(sd * 0.96, 0.25, 1.08), bevel=0.006, mat_idx=1)
-        _bm_add_tube(bm_hull, [(sd * 0.98, -0.10, 1.08), (sd * 1.03, -0.10, 0.90), (sd * 1.03, 0.60, 0.90), (sd * 0.98, 0.60, 1.08)], 0.013, 8, mat_idx=2)
+        _bm_add_box(bm_greebles, 0.032, 1.85, 0.32, loc=(sd * 0.69, 3.65, 2.00), rot=(0.0, sd * 0.14, -sd * 0.06), bevel=0.009, mat_idx=0)
+        _bm_add_box(bm_greebles, 0.028, 1.32, 0.26, loc=(sd * 0.52, 5.50, 1.66), rot=(0.0, sd * 0.14, -sd * 0.12), bevel=0.008, mat_idx=0)
+        _bm_add_box(bm_greebles, 0.038, 1.68, 0.055, loc=(sd * 1.00, 0.20, 1.56), bevel=0.008, mat_idx=0)
+        _bm_add_box(bm_greebles, 0.038, 1.68, 0.045, loc=(sd * 1.00, 0.20, 2.30), bevel=0.008, mat_idx=0)
+        _bm_add_box(bm_greebles, 0.038, 0.050, 0.76, loc=(sd * 1.00, -0.62, 1.93), bevel=0.008, mat_idx=0)
+        _bm_add_box(bm_greebles, 0.038, 0.050, 0.76, loc=(sd * 1.00, 1.02, 1.93), bevel=0.008, mat_idx=0)
+        _bm_add_box(bm_greebles, 0.042, 0.14, 0.035, loc=(sd * 1.01, 0.52, 1.66), bevel=0.005, mat_idx=2)
+        _bm_add_box(bm_greebles, 0.15, 0.76, 0.036, loc=(sd * 0.96, 0.25, 1.08), bevel=0.006, mat_idx=1)
+        _bm_add_tube(bm_greebles, [(sd * 0.98, -0.10, 1.08), (sd * 1.03, -0.10, 0.90), (sd * 1.03, 0.60, 0.90), (sd * 0.98, 0.60, 1.08)], 0.013, 8, mat_idx=2)
         for yp in (-0.85, 0.15, 1.15):
-            _bm_add_box(bm_hull, 0.042, 0.44, 0.045, loc=(sd * 0.995, yp, 2.13), bevel=0.006, mat_idx=0)
-            _bm_add_box(bm_hull, 0.042, 0.44, 0.045, loc=(sd * 0.995, yp, 1.79), bevel=0.006, mat_idx=0)
-            _bm_add_box(bm_hull, 0.042, 0.045, 0.34, loc=(sd * 0.995, yp - 0.195, 1.96), bevel=0.006, mat_idx=0)
-            _bm_add_box(bm_hull, 0.042, 0.045, 0.34, loc=(sd * 0.995, yp + 0.195, 1.96), bevel=0.006, mat_idx=0)
+            _bm_add_box(bm_greebles, 0.042, 0.44, 0.045, loc=(sd * 0.995, yp, 2.13), bevel=0.006, mat_idx=0)
+            _bm_add_box(bm_greebles, 0.042, 0.44, 0.045, loc=(sd * 0.995, yp, 1.79), bevel=0.006, mat_idx=0)
+            _bm_add_box(bm_greebles, 0.042, 0.045, 0.34, loc=(sd * 0.995, yp - 0.195, 1.96), bevel=0.006, mat_idx=0)
+            _bm_add_box(bm_greebles, 0.042, 0.045, 0.34, loc=(sd * 0.995, yp + 0.195, 1.96), bevel=0.006, mat_idx=0)
 
     # Twin Klimov VK-2500 Engine Doghouse
     eng_st = [
@@ -356,49 +420,71 @@ def build_mi35_exterior(mats: dict) -> dict:
         (2.38,  [(0.0, 3.50), (0.58, 3.46), (0.80, 3.16), (0.72, 2.84), (0.0, 2.84)]),
         (2.68,  [(0.0, 3.22), (0.48, 3.20), (0.60, 3.04), (0.52, 2.88), (0.0, 2.88)]),
     ]
-    _bm_add_loft_stations(bm_hull, eng_st, cap_ends=True, bevel_width=0.014, mat_idx=0)
+    _bm_add_loft_stations(bm_greebles, eng_st, cap_ends=True, bevel_width=0.014, mat_idx=0)
 
     # Twin bulbous PZU dust-separator domes, splitter vanes, intake collars & cooling louvers
     for sd in (-1.0, 1.0):
         cx = sd * 0.44
-        _bm_add_cyl(bm_hull, 0.37, 0.39, 0.28, 24, loc=(cx, 2.54, 3.26), rot=(math.pi / 2, 0, 0), bevel_ends=0.01, mat_idx=2)
-        _bm_add_cyl(bm_hull, 0.31, 0.31, 0.08, 22, loc=(cx, 2.66, 3.26), rot=(math.pi / 2, 0, 0), mat_idx=1)
-        _bm_add_sphere(bm_hull, 0.35, 24, 14, scale=(1.0, 0.68, 1.0), loc=(cx, 2.76, 3.26), mat_idx=0)
-        _bm_add_cyl(bm_hull, 0.365, 0.365, 0.045, 24, loc=(cx, 2.72, 3.26), rot=(math.pi / 2, 0, 0), cap=False, mat_idx=2)
-        _bm_add_box(bm_hull, 0.025, 0.14, 0.42, loc=(cx, 2.80, 3.26), bevel=0.005, mat_idx=1)
-        _bm_add_box(bm_hull, 0.42, 0.14, 0.025, loc=(cx, 2.80, 3.26), bevel=0.005, mat_idx=1)
+        _bm_add_cyl(bm_greebles, 0.37, 0.39, 0.28, 24, loc=(cx, 2.54, 3.26), rot=(math.pi / 2, 0, 0), bevel_ends=0.01, mat_idx=2)
+        _bm_add_cyl(bm_greebles, 0.31, 0.31, 0.08, 22, loc=(cx, 2.66, 3.26), rot=(math.pi / 2, 0, 0), mat_idx=1)
+        _bm_add_sphere(bm_greebles, 0.35, 24, 14, scale=(1.0, 0.68, 1.0), loc=(cx, 2.76, 3.26), mat_idx=0)
+        _bm_add_cyl(bm_greebles, 0.365, 0.365, 0.045, 24, loc=(cx, 2.72, 3.26), rot=(math.pi / 2, 0, 0), cap=False, mat_idx=2)
+        _bm_add_box(bm_greebles, 0.025, 0.14, 0.42, loc=(cx, 2.80, 3.26), bevel=0.005, mat_idx=1)
+        _bm_add_box(bm_greebles, 0.42, 0.14, 0.025, loc=(cx, 2.80, 3.26), bevel=0.005, mat_idx=1)
         lx, ly, lz = sd * 0.94, 1.45, 3.26
-        _bm_add_box(bm_hull, 0.03, 0.80, 0.34, loc=(lx - sd * 0.01, ly, lz), bevel=0.005, mat_idx=1)
+        _bm_add_box(bm_greebles, 0.03, 0.80, 0.34, loc=(lx - sd * 0.01, ly, lz), bevel=0.005, mat_idx=1)
         for k in range(7):
             yy = ly - 0.32 + k * (0.64 / 6.0)
-            _bm_add_box(bm_hull, 0.045, 0.016, 0.28, loc=(lx + sd * 0.012, yy, lz), rot=(0, 0, sd * 0.42), mat_idx=0)
+            _bm_add_box(bm_greebles, 0.045, 0.016, 0.28, loc=(lx + sd * 0.012, yy, lz), rot=(0, 0, sd * 0.42), mat_idx=0)
 
     # Dorsal VR-24 oil cooler fairing + recessed fan grille
-    _bm_add_box(bm_hull, 0.62, 0.96, 0.44, loc=(0.0, -1.25, 3.72), bevel=0.024, mat_idx=0)
-    _bm_add_box(bm_hull, 0.50, 0.06, 0.32, loc=(0.0, -0.77, 3.72), bevel=0.006, mat_idx=1)
+    _bm_add_box(bm_greebles, 0.62, 0.96, 0.44, loc=(0.0, -1.25, 3.72), bevel=0.024, mat_idx=0)
+    _bm_add_box(bm_greebles, 0.50, 0.06, 0.32, loc=(0.0, -0.77, 3.72), bevel=0.006, mat_idx=1)
     for k in range(5):
-        _bm_add_box(bm_hull, 0.46, 0.02, 0.016, loc=(0.0, -0.74, 3.60 + k * 0.06), mat_idx=2)
+        _bm_add_box(bm_greebles, 0.46, 0.02, 0.016, loc=(0.0, -0.74, 3.60 + k * 0.06), mat_idx=2)
 
     # Signature Large Angular Baffled EVU IR Exhaust Suppressors on both flanks (Mi-35M hallmark!)
     for sd in (-1.0, 1.0):
-        _bm_add_box(bm_hull, 0.44, 1.56, 0.50, loc=(sd * 1.08, 0.04, 3.16), bevel=0.028, mat_idx=3)
-        _bm_add_box(bm_hull, 0.06, 1.18, 0.38, loc=(sd * 1.29, 0.00, 3.16), bevel=0.008, mat_idx=1)
+        _bm_add_box(bm_greebles, 0.44, 1.56, 0.50, loc=(sd * 1.08, 0.04, 3.16), bevel=0.028, mat_idx=3)
+        _bm_add_box(bm_greebles, 0.06, 1.18, 0.38, loc=(sd * 1.29, 0.00, 3.16), bevel=0.008, mat_idx=1)
         for k in range(7):
-            _bm_add_box(bm_hull, 0.055, 0.022, 0.32, loc=(sd * 1.32, -0.48 + k * 0.16, 3.16), rot=(0, 0, sd * 0.46), mat_idx=3)
-        _bm_add_box(bm_hull, 0.28, 0.44, 0.38, loc=(sd * 1.24, -0.60, 3.14), bevel=0.015, mat_idx=1)
+            _bm_add_box(bm_greebles, 0.055, 0.022, 0.32, loc=(sd * 1.32, -0.48 + k * 0.16, 3.16), rot=(0, 0, sd * 0.46), mat_idx=3)
+        _bm_add_box(bm_greebles, 0.28, 0.44, 0.38, loc=(sd * 1.24, -0.60, 3.14), bevel=0.015, mat_idx=1)
 
     # Lower black chin radome + port nose sensor box + port cheek landing light + Vitebsk L370 DIRCM pods + pitot boom
-    _bm_add_sphere(bm_hull, 0.22, 18, 12, scale=(0.95, 1.25, 0.72), loc=(0.0, 6.26, 0.94), mat_idx=1)
-    _bm_add_box(bm_hull, 0.24, 0.40, 0.20, loc=(-0.34, 5.62, 1.15), bevel=0.03, mat_idx=1)
-    _bm_add_cyl(bm_hull, 0.105, 0.115, 0.09, 18, loc=(-0.585, 5.20, 1.23), rot=(math.pi / 2 + 0.18, 0, -0.16), mat_idx=2)
+    _bm_add_sphere(bm_greebles, 0.22, 18, 12, scale=(0.95, 1.25, 0.72), loc=(0.0, 6.26, 0.94), mat_idx=1)
+    _bm_add_box(bm_greebles, 0.24, 0.40, 0.20, loc=(-0.34, 5.62, 1.15), bevel=0.03, mat_idx=1)
+    _bm_add_cyl(bm_greebles, 0.105, 0.115, 0.09, 18, loc=(-0.585, 5.20, 1.23), rot=(math.pi / 2 + 0.18, 0, -0.16), mat_idx=2)
     for sd in (-1.0, 1.0):
-        _bm_add_cyl(bm_hull, 0.10, 0.12, 0.18, 12, loc=(sd * 0.58, -1.95, 1.12), mat_idx=1)
-        _bm_add_sphere(bm_hull, 0.14, 16, 10, loc=(sd * 0.58, -1.95, 0.98), mat_idx=0)
-    _bm_add_cyl(bm_hull, 0.012, 0.022, 1.30, 10, loc=(0.35, 7.04, 1.60), rot=(math.pi / 2 + 0.14, 0, -0.06), mat_idx=2)
-    _bm_add_box(bm_hull, 0.16, 0.08, 0.010, loc=(0.38, 7.54, 1.70), bevel=0.002, mat_idx=2)
-    _bm_add_box(bm_hull, 0.010, 0.08, 0.16, loc=(0.38, 7.54, 1.70), bevel=0.002, mat_idx=2)
+        _bm_add_cyl(bm_greebles, 0.10, 0.12, 0.18, 12, loc=(sd * 0.58, -1.95, 1.12), mat_idx=1)
+        _bm_add_sphere(bm_greebles, 0.14, 16, 10, loc=(sd * 0.58, -1.95, 0.98), mat_idx=0)
+    _bm_add_cyl(bm_greebles, 0.012, 0.022, 1.30, 10, loc=(0.35, 7.04, 1.60), rot=(math.pi / 2 + 0.14, 0, -0.06), mat_idx=2)
+    _bm_add_box(bm_greebles, 0.16, 0.08, 0.010, loc=(0.38, 7.54, 1.70), bevel=0.002, mat_idx=2)
+    _bm_add_box(bm_greebles, 0.010, 0.08, 0.16, loc=(0.38, 7.54, 1.70), bevel=0.002, mat_idx=2)
 
-    hull_obj = _bm_to_obj("Mi35_MainHull", bm_hull, [mat_hull, mat_dark, mat_steel, mat_soot], parent=fus, smooth=True, split_angle=32.0)
+    # Sleek upper gear trunnion fairings on port/starboard flanks (y=-0.45)
+    for sd in (-1.0, 1.0):
+        _bm_add_tube(bm_greebles, [(sd * 0.92, -0.45, 1.16), (sd * 1.13, -0.45, 0.86)], 0.058, 12, mat_idx=1)
+
+    bmesh.ops.recalc_face_normals(bm_greebles, faces=bm_greebles.faces)
+    _bm_merge(bm_post, bm_greebles, mat_idx=0)
+
+    H._apply_edge_split(bm_post, 32.0)
+    bm_post.to_mesh(hull_obj.data)
+    bm_post.free()
+    hull_obj.data.materials.pop(index=5)
+    hull_obj.data.materials.pop(index=4)
+    if len(hull_obj.data.polygons) > 0:
+        hull_obj.data.polygons.foreach_set("use_smooth", [True] * len(hull_obj.data.polygons))
+    hull_obj.data.update()
+
+    # Build/ensure opaque textured bay liners covering all 3 wells (CULL_BACK, inward-facing normals)
+    if len(bm_liner.faces) == 0:
+        _bm_add_box(bm_liner, 0.52, 1.13, 0.50, loc=(0.0, 4.115, 1.23), mat_idx=0)
+        for sd in (-1.0, 1.0):
+            _bm_add_box(bm_liner, 0.84, 0.80, 0.545, loc=(sd * 0.50, -0.45, 1.1675), mat_idx=0)
+        bmesh.ops.reverse_faces(bm_liner, faces=bm_liner.faces[:])
+    liner_obj = _bm_to_obj("Mi35_GearBayLiners", bm_liner, mat_struct, parent=fus, smooth=False, split_angle=0.0, recalc_normals=False)
 
     def _is_hull_belly(f):
         c = f.calc_center_median()
@@ -614,36 +700,52 @@ def build_mi35_exterior(mats: dict) -> dict:
     _bm_to_obj("Mi35_TurretBarrels", bm_tb, [mat_steel, mat_dark], parent=tpitch, loc=(0.0, 0.20, -0.02))
 
     # =========================================================================
-    # 5. FIXED NON-RETRACTABLE HEAVY TRICYCLE LANDING GEAR (Z=0 GROUND CONTACT!)
+    # 5. RETRACTABLE TRICYCLE LANDING GEAR + HINGED GEAR DOORS (Z=0 CONTACT!)
     # =========================================================================
-    gear = H.make_empty("LandingGear")
-    bm_gear_s = bmesh.new()
-    bm_gear_w = bmesh.new()
+    # Hinged gear doors in OPEN (gear-down) pose clearing Z = 0 by >= 0.12m
+    bm_gdn = bmesh.new()
+    _bm_add_box(bm_gdn, 0.50, 0.028, 0.85, loc=(0.0, 0.0, -0.425), bevel=0.005, mat_idx=0)
+    gdn_obj = _bm_to_obj("Mi35_GearDoor_Nose", bm_gdn, mat_hull, parent=fus, loc=(0.0, 4.58, 0.98))
+    _assign_uv_rect_by_filter(gdn_obj, 0.74, 0.02, 0.82, 0.24)
 
-    # Fixed Nose Gear (twin wheels r=0.25 at z=0.25 -> Z=0 contact!)
-    _bm_add_tube(bm_gear_s, [(0.0, 4.45, 1.02), (0.0, 4.45, 0.52)], 0.072, 14, mat_idx=0)
-    _bm_add_tube(bm_gear_s, [(0.0, 4.45, 0.56), (0.0, 4.45, 0.25)], 0.048, 14, mat_idx=1)
-    _bm_add_tube(bm_gear_s, [(0.0, 4.95, 0.96), (0.0, 4.45, 0.44)], 0.042, 10, mat_idx=2)
-    _bm_add_tube(bm_gear_s, [(0.0, 4.45, 0.62), (0.0, 4.30, 0.44), (0.0, 4.45, 0.34)], 0.016, 8, mat_idx=2)
-    _bm_add_tube(bm_gear_s, [(-0.18, 4.45, 0.25), (0.18, 4.45, 0.25)], 0.034, 10, mat_idx=1)
-    for dx in (-0.16, 0.16):
-        _bm_add_cyl(bm_gear_w, 0.25, 0.25, 0.11, 24, loc=(dx, 4.45, 0.25), rot=(0, math.pi / 2, 0), bevel_ends=0.020, mat_idx=0)
-        _bm_add_cyl(bm_gear_w, 0.140, 0.140, 0.13, 18, loc=(dx, 4.45, 0.25), rot=(0, math.pi / 2, 0), mat_idx=1)
-        _bm_add_cyl(bm_gear_w, 0.068, 0.068, 0.15, 12, loc=(dx, 4.45, 0.25), rot=(0, math.pi / 2, 0), mat_idx=2)
+    for tag, sd, u_span in (("Mi35_GearDoor_Left", -1.0, (0.83, 0.90)), ("Mi35_GearDoor_Right", 1.0, (0.91, 0.98))):
+        bm_gd = bmesh.new()
+        _bm_add_box(bm_gd, 0.028, 0.78, 0.75, loc=(0.0, 0.0, -0.375), bevel=0.006, mat_idx=0)
+        gd_obj = _bm_to_obj(tag, bm_gd, mat_hull, parent=fus, loc=(sd * 0.92, -0.45, 0.88))
+        _assign_uv_rect_by_filter(gd_obj, u_span[0], 0.02, u_span[1], 0.24)
 
-    # Fixed Main Gear (wheels r=0.39 at z=0.39 -> Z=0 contact!)
-    for sd in (-1.0, 1.0):
-        _bm_add_tube(bm_gear_s, [(sd * 0.96, -0.45, 1.18), (sd * 1.32, -0.45, 0.72)], 0.078, 14, mat_idx=0)
-        _bm_add_tube(bm_gear_s, [(sd * 1.28, -0.45, 0.78), (sd * 1.56, -0.45, 0.39)], 0.052, 14, mat_idx=1)
-        _bm_add_tube(bm_gear_s, [(sd * 0.96, 0.18, 0.96), (sd * 1.54, -0.45, 0.39)], 0.048, 10, mat_idx=2)
-        _bm_add_tube(bm_gear_s, [(sd * 0.96, -1.08, 0.96), (sd * 1.54, -0.45, 0.39)], 0.048, 10, mat_idx=2)
-        _bm_add_tube(bm_gear_s, [(sd * 1.26, -0.45, 0.74), (sd * 1.26, -0.62, 0.56), (sd * 1.44, -0.45, 0.48)], 0.016, 8, mat_idx=2)
-        _bm_add_cyl(bm_gear_w, 0.39, 0.39, 0.22, 28, loc=(sd * 1.66, -0.45, 0.39), rot=(0, math.pi / 2, 0), bevel_ends=0.028, mat_idx=0)
-        _bm_add_cyl(bm_gear_w, 0.215, 0.215, 0.25, 18, loc=(sd * 1.66, -0.45, 0.39), rot=(0, math.pi / 2, 0), mat_idx=1)
-        _bm_add_cyl(bm_gear_w, 0.110, 0.110, 0.28, 14, loc=(sd * 1.66, -0.45, 0.39), rot=(0, math.pi / 2, 0), mat_idx=2)
+    # Articulated Nose Gear (pivot (0, 4.45, 0.98), twin wheels r=0.24 at local z=-0.74 -> Z=0 contact!)
+    gear_nose = H.make_empty("GearNose", loc=(0.0, 4.45, 0.98))
+    bm_gn_s = bmesh.new()
+    _bm_add_tube(bm_gn_s, [(0.0, 0.0, 0.0), (0.0, 0.0, -0.46)], 0.068, 14, mat_idx=0)
+    _bm_add_tube(bm_gn_s, [(0.0, 0.0, -0.40), (0.0, 0.0, -0.74)], 0.046, 14, mat_idx=1)
+    _bm_add_tube(bm_gn_s, [(0.0, 0.0, -0.38), (0.0, -0.15, -0.52), (0.0, 0.0, -0.62)], 0.016, 8, mat_idx=2)
+    _bm_add_tube(bm_gn_s, [(-0.18, 0.0, -0.74), (0.18, 0.0, -0.74)], 0.034, 10, mat_idx=1)
+    _bm_to_obj("Mi35_NoseStrut", bm_gn_s, [mat_trim, mat_steel, mat_dark], parent=gear_nose)
 
-    _bm_to_obj("Mi35_FixedGearStruts", bm_gear_s, [mat_trim, mat_steel, mat_dark], parent=gear)
-    _bm_to_obj("Mi35_FixedGearWheels", bm_gear_w, [mat_tire, mat_steel, mat_dark], parent=gear)
+    bm_gn_w = bmesh.new()
+    for dx in (-0.15, 0.15):
+        _bm_add_cyl(bm_gn_w, 0.24, 0.24, 0.10, 24, loc=(dx, 0.0, -0.74), rot=(0, math.pi / 2, 0), bevel_ends=0.018, mat_idx=0)
+        _bm_add_cyl(bm_gn_w, 0.135, 0.135, 0.12, 18, loc=(dx, 0.0, -0.74), rot=(0, math.pi / 2, 0), mat_idx=1)
+        _bm_add_cyl(bm_gn_w, 0.065, 0.065, 0.14, 12, loc=(dx, 0.0, -0.74), rot=(0, math.pi / 2, 0), mat_idx=2)
+    _bm_to_obj("Mi35_NoseWheels", bm_gn_w, [mat_tire, mat_steel, mat_dark], parent=gear_nose)
+
+    # Articulated Main Left & Right Gear (pivot (±1.10, -0.45, 1.15), wheel r=0.39 at local (±0.56, 0, -0.76) -> Z=0 contact!)
+    for tag, sd in (("GearLeft", -1.0), ("GearRight", 1.0)):
+        gl = H.make_empty(tag, loc=(sd * 1.10, -0.45, 1.15))
+        bm_gs = bmesh.new()
+        _bm_add_tube(bm_gs, [(sd * 0.03, 0.0, -0.30), (sd * 0.28, 0.0, -0.48)], 0.072, 14, mat_idx=0)
+        _bm_add_tube(bm_gs, [(sd * 0.24, 0.0, -0.42), (sd * 0.48, 0.0, -0.76)], 0.050, 14, mat_idx=1)
+        _bm_add_tube(bm_gs, [(sd * 0.03, 0.34, -0.30), (sd * 0.46, 0.0, -0.76)], 0.042, 10, mat_idx=2)
+        _bm_add_tube(bm_gs, [(sd * 0.03, -0.34, -0.30), (sd * 0.46, 0.0, -0.76)], 0.042, 10, mat_idx=2)
+        _bm_add_tube(bm_gs, [(sd * 0.24, 0.0, -0.40), (sd * 0.24, -0.17, -0.58), (sd * 0.40, 0.0, -0.66)], 0.016, 8, mat_idx=2)
+        _bm_to_obj(tag + "_Strut", bm_gs, [mat_trim, mat_steel, mat_dark], parent=gl)
+
+        bm_gw = bmesh.new()
+        _bm_add_cyl(bm_gw, 0.39, 0.39, 0.22, 28, loc=(sd * 0.56, 0.0, -0.76), rot=(0, math.pi / 2, 0), bevel_ends=0.026, mat_idx=0)
+        _bm_add_cyl(bm_gw, 0.215, 0.215, 0.24, 18, loc=(sd * 0.56, 0.0, -0.76), rot=(0, math.pi / 2, 0), mat_idx=1)
+        _bm_add_cyl(bm_gw, 0.110, 0.110, 0.26, 14, loc=(sd * 0.56, 0.0, -0.76), rot=(0, math.pi / 2, 0), mat_idx=2)
+        _bm_to_obj(tag + "_Wheel", bm_gw, [mat_tire, mat_steel, mat_dark], parent=gl)
 
     # =========================================================================
     # 6. 5-BLADE COMPOSITE SWEPT-TIP MAIN ROTOR & 4-BLADE X-SCISSOR TAIL ROTOR
@@ -839,6 +941,7 @@ def build_mi35_exterior(mats: dict) -> dict:
         bench_objs.append(b_obj)
 
     ext_struct_jobs = [
+        (liner_obj, 0, "charcoal"),
         (gun_obj, 0, "charcoal"),
         (gun_obj, 1, "vinyl"),
         (gun_obj, 2, "tread"),
