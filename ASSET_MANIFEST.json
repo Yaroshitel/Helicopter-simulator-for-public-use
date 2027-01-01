@@ -95,12 +95,17 @@
       "id": "bell407",
       "category": "helicopter",
       "name": "Bell 407GXi",
-      "reference_url": "https://commons.wikimedia.org/wiki/File:Bell_407_(D-HBEN).jpg",
-      "reference_notes": "Streamlined long-nose utility fuselage with large wrap-around upper/chin windows and two side cabin doors with multi-pane glass, metallic sky-blue upper hull and darker royal-blue lower belly/tailboom divided by crisp white/red cheat-lines, '407' emblem and 'D-HBEN' tailboom registration, prominent contoured upper engine cowling with side intake scoops, square cooling screen array, and single upturned dorsal exhaust stack, 4-blade composite main rotor with wide hub cap, horizontal stabilizer with twin endplate vertical fins, ventral tail fin, and high tubular skids.",
-      "texture_provenance": "Color palette and markings derived from Wikimedia Commons CC BY-SA 4.0 reference (D-HBEN); fuselage panel seams, louver grills, and glossy clearcoat PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "reference_url": "https://github.com/FGMEMBERS/bell407",
+      "license": "GPL-2.0 (exterior mesh & base livery derived from FGUK/FGMEMBERS bell407; interactive Godot cockpit MIT)",
+      "reference_notes": "Human-modeled FlightGear Bell 407 exterior (Models/Bell407.ac + Niagara executive cobalt/rainbow livery, static FG dashboard slab stripped) paired with interactive MIT Garmin G1000H Godot cockpit; inward matte cabin liner; exact 10.65 m 4-blade main rotor and 1.65 m tail rotor (+797 mm XY planar gap).",
+      "texture_provenance": "Exterior geometry and Niagara livery derived from FGUK/FGMEMBERS bell407 (GPL-2.0); upgraded to Forward+ clearcoat PBR (albedo, normal, orm) via fg_ac3d_lib.py in Blender 4.2.23 LTS.",
       "blender_source": {
         "blend": "tools/blender/blend/bell407.blend",
         "script": "tools/blender/build_bell407.py",
+        "scripts": [
+          "tools/blender/build_bell407.py",
+          "tools/blender/fg_ac3d_lib.py"
+        ],
         "blends": [
           "tools/blender/blend/bell407.blend"
         ]
@@ -109,7 +114,7 @@
         "native/models/bell407.glb"
       ],
       "pbr_maps": {
-        "resolution": "2048x1024",
+        "resolution": "2048x2048",
         "channels": [
           "albedo",
           "normal",
@@ -117,19 +122,24 @@
         ]
       },
       "tri_counts": {
-        "native/models/bell407.glb": 20590
+        "native/models/bell407.glb": 26328
       }
     },
     {
       "id": "h135",
       "category": "helicopter",
       "name": "Airbus H135",
-      "reference_url": "https://commons.wikimedia.org/wiki/File:EC-135_SP-HXX_HEMS.JPG",
-      "reference_notes": "Modern smooth-contoured twin-engine HEMS fuselage with steeply raked black nose cone housing pitot/sensor probes, large frameless-look panoramic cockpit canopy, side sliding cabin doors with square and tall rear windows, bright rescue yellow livery with dynamic sweeping red chevrons, dark blue belly stripe, 'HEMS' and 'SP-HXX' markings, black/dark-grey upper Arrius twin-engine cowling with slanted side exhausts, bearingless 4-blade main rotor with red/yellow tip stripes, and iconic shrouded 10-blade Fenestron tail fan with endplate stabilizers and ventral fin.",
-      "texture_provenance": "HEMS livery palette and markings derived from Wikimedia Commons Attribution reference (SP-HXX); composite panel seams, Fenestron shroud detailing, and clearcoat PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "reference_url": "https://sourceforge.net/p/flightgear/fgaddon/HEAD/tree/trunk/Aircraft/ec135/",
+      "license": "GPLv2 (exterior mesh, normal map & ADAC livery derived from FlightGear FGAddon ec135; interactive Godot cockpit MIT)",
+      "reference_notes": "Human-modeled FlightGear EC135/H135 exterior (ec135.ac + rotors/mainrotor.ac, leveled +2.86 deg, ADAC HEMS livery) paired with interactive MIT Helionix glass Godot cockpit; inward matte charcoal cabin liner; shrouded Fenestron tail fan and 4-blade carbon main rotor (+329 mm XY planar gap).",
+      "texture_provenance": "Exterior geometry, normal map, and ADAC HEMS livery derived from FlightGear FGAddon ec135 (GPLv2); upgraded to Forward+ clearcoat PBR (albedo, normal, orm) via fg_ac3d_lib.py in Blender 4.2.23 LTS.",
       "blender_source": {
         "blend": "tools/blender/blend/h135.blend",
         "script": "tools/blender/build_h135.py",
+        "scripts": [
+          "tools/blender/build_h135.py",
+          "tools/blender/fg_ac3d_lib.py"
+        ],
         "blends": [
           "tools/blender/blend/h135.blend"
         ]
@@ -138,7 +148,7 @@
         "native/models/h135.glb"
       ],
       "pbr_maps": {
-        "resolution": "2048x1024",
+        "resolution": "2048x2048",
         "channels": [
           "albedo",
           "normal",
@@ -146,7 +156,7 @@
         ]
       },
       "tri_counts": {
-        "native/models/h135.glb": 24514
+        "native/models/h135.glb": 34406
       }
     },
     {
@@ -245,7 +255,7 @@
       "category": "helicopter",
       "name": "Mil Mi-35M",
       "reference_url": "https://commons.wikimedia.org/wiki/File:Mi-35M_(1).jpg",
-      "reference_notes": "Modernized Hind-E with sculpted beveled fuselage in weathered dark charcoal/slate Russian Aerospace Forces low-visibility tactical finish, red star, yellow bort '54' and 'RF-95591' tailboom markings, shortened cropped stub wings (2 pylons per wing, Ataka racks + B-8V20 rocket pods, no wingtip rails), chin-mounted NPPU-23 twin-barrel GSh-23L 23mm cannon turret, large cylindrical OPS-24N gyro-stabilized EO/FLIR ball, prominent rectangular EVU IR exhaust suppressors aft of twin engine nacelles, fixed non-retractable tricycle landing gear, 5-blade composite main rotor, X-configured 4-blade tail rotor, gunner tub, and rear troop cabin; dedicated modernized dark matte grey/charcoal (#1e2228) cockpit with physically stepped matte anodized-black (#111418, zero turquoise) subpanels, dual MFI-10-6M glass multi-function displays with tactile OSB softkeys & rotary knobs, backup standby gauges, lived-in clutter, and calibrated NVG-compatible emerald-green (#3ee07a) night lighting.",
+      "reference_notes": "Modernized Hind-E with sculpted beveled fuselage in weathered dark charcoal/slate Russian Aerospace Forces low-visibility tactical finish, red star, yellow bort '54' and 'RF-95591' tailboom markings, shortened cropped stub wings (2 pylons per wing, Ataka racks + B-8V20 rocket pods, no wingtip rails), chin-mounted NPPU-23 twin-barrel GSh-23L 23mm cannon turret, large cylindrical OPS-24N gyro-stabilized EO/FLIR ball, prominent rectangular EVU IR exhaust suppressors aft of twin engine nacelles, retractable tricycle landing gear with wheel wells, hinged bay doors (Mi35_GearDoor_Nose/Left/Right), mGear cockpit hitbox, and dynamic MFD gear indicator, 5-blade composite main rotor, extended tailboom (Y=-10.68 m, +248 mm XY rotor clearance) with X-configured 4-blade tail rotor, gunner tub, and rear troop cabin; dedicated modernized dark matte grey/charcoal (#1e2228) cockpit with physically stepped matte anodized-black (#111418, zero turquoise) subpanels, dual MFI-10-6M glass multi-function displays with tactile OSB softkeys & rotary knobs, backup standby gauges, lived-in clutter, and calibrated NVG-compatible emerald-green (#3ee07a) night lighting.",
       "texture_provenance": "Charcoal tactical finish, yellow bort '54', 'RF-95591', and red star markings derived from Wikimedia Commons CC BY-SA 4.0 reference (Mi-35M); weathered panel seams, flush rivets, edge chipping, directional soot, and 4K/2K dark-charcoal/anodized-black glass-cockpit PBR+emission maps synthesized via heli_weathered_tex.py with safe Cycles AO baked onto mi35_exterior_hull, mi35_cockpit_struct, and mi35_cockpit_panels in Blender 4.2.23 LTS pipeline (MIT).",
       "blender_source": {
         "blend": "tools/blender/blend/mi35.blend",
@@ -284,19 +294,24 @@
         ]
       },
       "tri_counts": {
-        "native/models/mi35.glb": 95306
+        "native/models/mi35.glb": 95558
       }
     },
     {
       "id": "ah64",
       "category": "helicopter",
       "name": "Boeing AH-64D Apache Longbow",
-      "reference_url": "https://commons.wikimedia.org/wiki/File:AH-64D_Apache_Longbow.jpg",
-      "reference_notes": "Chiseled multi-chine flat-plate armored attack helicopter in matte CARC Helo Drab olive-brown, stepped flat-pane tandem canopy (CPG forward, raised Pilot aft) with wire-strike cutters, chunky trapezoidal EFAB avionics sponsons with louvered access bays, bulbous nose-mounted M-TADS/PNVS 'Arrowhead' sensor turret, under-chin M230 30mm chain gun, high-mounted twin T700 nacelles with Black Hole IR exhaust suppressors, stub wings carrying M261 19-tube Hydra rocket pods and M299 quad AGM-114 Hellfire racks, AN/APG-78 Longbow mast radome atop 4-blade rotor, 4-blade X-scissor tail rotor, and trailing-arm main gear + tailwheel.",
-      "texture_provenance": "CARC Helo Drab color and US Army stencil cues derived from Wikimedia Commons Public Domain reference (AH-64D); flat-plate rivet rows, louver grilles, and matte CARC PBR maps authored in Blender 4.2 pipeline (MIT).",
+      "reference_url": "https://github.com/FGMEMBERS/AH-64_Apache",
+      "license": "GPL-2.0 (exterior mesh derived from FGUK/FGMEMBERS AH-64_Apache; interactive Godot cockpit MIT)",
+      "reference_notes": "Human-modeled FlightGear AH-64D Apache Longbow exterior (apache3.ac + mainrotor2.ac + tailrotor2.ac + Hellfire/CRV7 stores, static FG cockpit shelf and brackets stripped) paired with interactive MIT tandem NVG Godot cockpit; weathered sun-faded matte CARC Helo Drab PBR; Longbow mast radome with connecting mast shaft; exact 14.63 m 4-blade main rotor and 2.79 m X-scissor tail rotor (+281 mm XY planar gap).",
+      "texture_provenance": "Exterior geometry derived from FGUK/FGMEMBERS AH-64_Apache (GPL-2.0); weathered CARC Helo Drab and hardware PBR maps (albedo, normal, orm) authored via fg_ac3d_lib.py in Blender 4.2.23 LTS.",
       "blender_source": {
         "blend": "tools/blender/blend/ah64.blend",
         "script": "tools/blender/build_ah64.py",
+        "scripts": [
+          "tools/blender/build_ah64.py",
+          "tools/blender/fg_ac3d_lib.py"
+        ],
         "blends": [
           "tools/blender/blend/ah64.blend"
         ]
@@ -305,7 +320,7 @@
         "native/models/ah64.glb"
       ],
       "pbr_maps": {
-        "resolution": "2048x1024",
+        "resolution": "1024x1024",
         "channels": [
           "albedo",
           "normal",
@@ -313,7 +328,7 @@
         ]
       },
       "tri_counts": {
-        "native/models/ah64.glb": 19578
+        "native/models/ah64.glb": 86943
       }
     },
     {
@@ -321,7 +336,7 @@
       "category": "helicopter",
       "name": "Bell AH-1W SuperCobra",
       "reference_url": "https://commons.wikimedia.org/wiki/File:AH-1W_Super_Cobra_assigned_to_HMLA_167.jpg",
-      "reference_notes": "Extremely narrow (~1.0 m wide) flat-sided tandem gunship fuselage in USMC two-tone tactical light/medium ghost grey with low-vis 'MARINES' and '45' markings, angular flat-pane tandem canopy, snub nose housing M65/NTS EO turret and chin M197 20mm 3-barrel Gatling turret, wide-spaced twin T700 turbine nacelles on upper deck with upturned IR exhaust ducts and red/black squadron check marking, stub wings with 19-tube Hydra pods, 2-blade wide-chord teetering main rotor on tall mast, swept tailfin with 2-blade tail rotor, and compact low tubular skids.",
+      "reference_notes": "Extremely narrow (~1.0 m wide) flat-sided tandem gunship fuselage in USMC two-tone tactical light/medium ghost grey with low-vis 'MARINES' and '45' markings, angular flat-pane tandem canopy, snub nose housing M65/NTS EO turret and chin M197 20mm 3-barrel Gatling turret, wide-spaced twin T700 turbine nacelles on upper deck with upturned IR exhaust ducts and red/black squadron check marking, stub wings with 19-tube Hydra pods and quad Hellfire racks, extended tailboom (Y=-9.12 m, +289 mm XY rotor clearance), batch-merged static airframe (59 meshes, 20 materials), 2-blade wide-chord teetering main rotor on tall mast, swept tailfin with 2-blade tail rotor, and compact low tubular skids.",
       "texture_provenance": "USMC ghost grey camouflage and low-vis stencil cues derived from Wikimedia Commons Public Domain reference (HMLA-167 AH-1W); panel seams, rivets, and satin/matte PBR maps authored in Blender 4.2 pipeline (MIT).",
       "blender_source": {
         "blend": "tools/blender/blend/ah1.blend",

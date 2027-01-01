@@ -110,6 +110,10 @@ func _load_glb() -> Node3D:
 			_mi24_wg_base_z = mi24_wiper_gunner.rotation.z
 	elif str(spec.id) == "mi35":
 		mi24_gear_doors.clear()
+		for gd_spec in [["Mi35_GearDoor_Nose", "nose"], ["Mi35_GearDoor_Left", "left"], ["Mi35_GearDoor_Right", "right"]]:
+			var gd_n := _find_node(scene_root, gd_spec[0])
+			if gd_n != null:
+				mi24_gear_doors.append({node = gd_n, base_rot = gd_n.rotation, kind = gd_spec[1]})
 		mi24_turret_yaw = _find_node(scene_root, "Mi35_TurretYaw")
 		if mi24_turret_yaw != null:
 			_mi24_tyaw_base_y = mi24_turret_yaw.rotation.y

@@ -109,7 +109,7 @@ static func _init_db() -> void:
 			system_type = "west_single", cockpit_style = "west_glass", metric = false,
 			model_path = "res://models/bell407.glb",
 			orb_d = 18.0, chase_d = 19.5, model_y = -1.25,
-			cam_seat = Vector3(0.30, 0.56, -1.25), fwd = {y = 0.04, p = -0.10},
+			cam_seat = Vector3(0.30, 0.38, -1.22), fwd = {y = 0.04, p = -0.10},
 			blades = 4, tail_blades = 2, tr_ratio = 6.18, fenestron = false, x_tail = false, retract_gear = false,
 			audio = {f_rot = 27.5, hz = 42.0, dk = 24.0, tr_f = 84.5, piston = false, twin = false, cyls = 0},
 			phy = {
@@ -199,14 +199,14 @@ static func _init_db() -> void:
 			phy = {
 				Om0 = 25.13, R = 8.65, SIG = 0.095, CD0 = 0.0098, MASS = 10800.0,
 				Ix = 72000.0, Iy = 68000.0, Iz = 21000.0, IR = 18000.0,
-				HUB = Vector3(0, 2.38, 0), TRP = Vector3(-0.38, 2.45, 9.95), TAIL = Vector3(0, 0.9, 9.1),
+				HUB = Vector3(0, 2.38, 0), TRP = Vector3(-0.38, 2.45, 10.68), TAIL = Vector3(0, 0.9, 9.8),
 				TH0 = 0.018, THR = 0.25, ST = [0.7, 0.85], DIR = -1.0,
 				TRK = 16500.0, TRB = 0.28, TRG = 0.72, TRC = 580.0, TRA = 11.5, TRP0 = 42000.0,
 				FD = [26.0, 48.0, 2.8], FIN = 15.0, STB = 14.0, DMP = [2800.0, 4600.0, 1400.0],
 				SAS = {wn = [1.0, 1.2, 0.85], A = [0.22, 0.22, 0.16]},
 				KH = 145000.0, b1r = 0.04, kc = [1.2e6, 1.1e5, 4.2e5, 4.2e4],
 				y0 = 1.75, agl0 = 1.75, vyLim = -4.2, cyc = [0.13, 0.11], pick = 3.0, lag = 0.10,
-				cpts = [[0, -1.75, -4.4, "n"], [1.65, -1.75, 0.45, "w"], [-1.65, -1.75, 0.45, "w"], [0, -0.75, 9.8, "t"]],
+				cpts = [[0, -1.75, -4.4, "n"], [1.65, -1.75, 0.45, "w"], [-1.65, -1.75, 0.45, "w"], [0, -0.75, 10.5, "t"]],
 				HQ = {rate = [0.46, 0.62, 0.52], tau = [0.85, 0.68, 0.90], lev = 0.30, tilt = 0.038, torq = 0.22},
 				p_eng = 1650000.0, n_eng = 2
 			}
@@ -217,24 +217,24 @@ static func _init_db() -> void:
 			engine_desc = "2 × Klimov VK-2500 (2 × 2,400 shp)",
 			rotor_desc = "5-blade composite · 17.30 m · CW",
 			tail_desc = "4-blade X-scissor · 3.84 m",
-			mtow_desc = "11,500 kg (25,350 lb)", vne_desc = "167 kt (310 km/h)", gear_desc = "Fixed Tricycle Wheels",
+			mtow_desc = "11,500 kg (25,350 lb)", vne_desc = "167 kt (310 km/h)", gear_desc = "Retractable Tricycle",
 			system_type = "soviet_twin", cockpit_style = "soviet_glass", metric = true,
 			model_path = "res://models/mi35.glb",
 			orb_d = 28.0, chase_d = 29.0, model_y = -1.75,
 			cam_seat = Vector3(0.0, 1.18, -3.45), fwd = {y = 0.0, p = -0.10},
-			blades = 5, tail_blades = 4, tr_ratio = 5.4, fenestron = false, x_tail = true, retract_gear = false,
+			blades = 5, tail_blades = 4, tr_ratio = 5.4, fenestron = false, x_tail = true, retract_gear = true,
 			audio = {f_rot = 20.0, hz = 33.0, dk = 18.0, tr_f = 86.0, piston = false, twin = true, cyls = 0},
 			phy = {
 				Om0 = 25.13, R = 8.65, SIG = 0.098, CD0 = 0.0095, MASS = 11100.0,
 				Ix = 74000.0, Iy = 70000.0, Iz = 22000.0, IR = 18500.0,
-				HUB = Vector3(0, 2.38, 0), TRP = Vector3(-0.38, 2.45, 9.95), TAIL = Vector3(0, 0.9, 9.1),
+				HUB = Vector3(0, 2.38, 0), TRP = Vector3(-0.38, 2.45, 10.68), TAIL = Vector3(0, 0.9, 9.8),
 				TH0 = 0.018, THR = 0.255, ST = [0.7, 0.85], DIR = -1.0,
 				TRK = 18000.0, TRB = 0.28, TRG = 0.72, TRC = 600.0, TRA = 11.5, TRP0 = 44000.0,
 				FD = [25.0, 46.0, 2.9], FIN = 15.0, STB = 14.0, DMP = [2900.0, 4800.0, 1450.0],
 				SAS = {wn = [1.05, 1.25, 0.9], A = [0.24, 0.24, 0.18]},
 				KH = 155000.0, b1r = 0.04, kc = [1.25e6, 1.1e5, 4.2e5, 4.2e4],
 				y0 = 1.75, agl0 = 1.75, vyLim = -4.3, cyc = [0.13, 0.11], pick = 3.0, lag = 0.095,
-				cpts = [[0, -1.75, -4.4, "n"], [1.65, -1.75, 0.45, "w"], [-1.65, -1.75, 0.45, "w"], [0, -0.75, 9.8, "t"]],
+				cpts = [[0, -1.75, -4.4, "n"], [1.65, -1.75, 0.45, "w"], [-1.65, -1.75, 0.45, "w"], [0, -0.75, 10.5, "t"]],
 				HQ = {rate = [0.48, 0.65, 0.56], tau = [0.80, 0.65, 0.85], lev = 0.30, tilt = 0.039, torq = 0.21},
 				p_eng = 1800000.0, n_eng = 2
 			}
@@ -249,7 +249,7 @@ static func _init_db() -> void:
 			system_type = "west_twin", cockpit_style = "us_attack", metric = false,
 			model_path = "res://models/ah64.glb",
 			orb_d = 24.5, chase_d = 25.5, model_y = -1.55,
-			cam_seat = Vector3(0.0, 1.10, -1.85), fwd = {y = 0.0, p = -0.10},
+			cam_seat = Vector3(0.0, 1.18, -1.85), fwd = {y = 0.0, p = -0.10},
 			blades = 4, tail_blades = 4, tr_ratio = 4.86, fenestron = false, x_tail = true, retract_gear = false,
 			audio = {f_rot = 19.3, hz = 34.0, dk = 19.0, tr_f = 94.0, piston = false, twin = true, cyls = 0},
 			phy = {
@@ -283,14 +283,14 @@ static func _init_db() -> void:
 			phy = {
 				Om0 = 32.57, R = 7.315, SIG = 0.072, CD0 = 0.0095, MASS = 6100.0,
 				Ix = 29000.0, Iy = 28000.0, Iz = 7200.0, IR = 7800.0,
-				HUB = Vector3(0, 2.25, 0), TRP = Vector3(0.32, 2.15, 8.35), TAIL = Vector3(0, 0.85, 7.9),
+				HUB = Vector3(0, 2.25, 0), TRP = Vector3(0.32, 2.15, 9.12), TAIL = Vector3(0, 0.85, 8.65),
 				TH0 = 0.015, THR = 0.24, ST = [0.66, 0.82], DIR = 1.0,
 				TRK = 10500.0, TRB = 0.20, TRG = 0.80, TRC = 310.0, TRA = 6.9, TRP0 = 22000.0,
 				FD = [13.5, 24.0, 1.7], FIN = 8.5, STB = 7.8, DMP = [1100.0, 2100.0, 620.0],
 				SAS = {wn = [1.2, 1.4, 1.0], A = [0.24, 0.24, 0.18]},
 				KH = 0.0, b1r = 0.0, kc = [6.5e5, 6.0e4, 2.4e5, 2.4e4],
 				y0 = 1.35, agl0 = 1.34, vyLim = -4.2, cyc = [0.15, 0.13], pick = 2.6, lag = 0.078,
-				cpts = [[1.12, -1.34, -2.05, ""], [-1.12, -1.34, -2.05, ""], [1.12, -1.34, 1.75, ""], [-1.12, -1.34, 1.75, ""], [0, -0.55, 8.55, "t"]],
+				cpts = [[1.12, -1.34, -2.05, ""], [-1.12, -1.34, -2.05, ""], [1.12, -1.34, 1.75, ""], [-1.12, -1.34, 1.75, ""], [0, -0.55, 9.30, "t"]],
 				HQ = {rate = [0.62, 0.86, 0.76], tau = [0.56, 0.45, 0.62], lev = 0.30, tilt = 0.044, torq = 0.22},
 				p_eng = 1260000.0, n_eng = 2
 			}

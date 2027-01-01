@@ -401,6 +401,7 @@ func _register_hitboxes(heli: GlbHeli, anc_f: Node3D, anc_l: Node3D, anc_r: Node
 	if ck_root != null:
 		heli.hit("mcondL",  Vector3(0.026, 0.048, 0.052), -0.345,  0.012, -0.030, ck_root)
 		heli.hit("mcondR",  Vector3(0.026, 0.048, 0.052), -0.305,  0.012, -0.030, ck_root)
+		heli.hit("mGear",   Vector3(0.068, 0.110, 0.088), -0.275,  0.004, -0.575, ck_root)
 		heli.hit("mpbrake", Vector3(0.068, 0.110, 0.088),  0.275,  0.004, -0.575, ck_root)
 		heli.hit("coll",    Vector3(0.048, 0.048, 0.320), -0.220, -0.120, -0.220, ck_root)
 		heli.hit("twist",   Vector3(0.052, 0.052, 0.110), -0.220, -0.120, -0.450, ck_root)

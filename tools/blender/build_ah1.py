@@ -178,12 +178,12 @@ def build(out_path: str, blend_path: str | None = None) -> None:
     mat_top = H.make_pbr_mat("AH1_TopGrey", *tex["top"], cull_back=True, normal_strength=0.55)
     mat_nac = H.make_pbr_mat("AH1_Nacelle", *tex["nac"], cull_back=True, normal_strength=0.55)
     mat_boom = H.make_pbr_mat("AH1_Boom", *tex["boom"], cull_back=True, normal_strength=0.55)
-    mat_panel = H.make_pbr_mat("AH1_Panel", *tex["panel"], cull_back=True, normal_strength=0.50)
+    mat_panel = mat_top  # Share upper ghost-grey PBR to keep material count well below 22
     mat_dark = H.make_pbr_mat("AH1_Dark", *tex["dark"], cull_back=True, normal_strength=0.50)
     mat_steel = H.make_pbr_mat("AH1_Steel", *tex["steel"], cull_back=True, normal_strength=0.50)
     mat_exh = H.make_pbr_mat("AH1_Exhaust", *tex["exh"], cull_back=True, normal_strength=0.50)
     mat_pod = H.make_pbr_mat("AH1_PodOlive", *tex["pod"], cull_back=True, normal_strength=0.55)
-    mat_band = H.make_pbr_mat("AH1_Yellow", *tex["band"], cull_back=True, normal_strength=0.40)
+    mat_band = mat_dark  # Share matte dark hardware PBR
     mat_rotor = H.make_pbr_mat("AH1_Rotor", *tex["rotor"], cull_back=True, normal_strength=0.50)
 
     # Hardware-only accents per R2
@@ -281,29 +281,30 @@ def build(out_path: str, blend_path: str | None = None) -> None:
         H.build_hellfire_rack(f"AH1_Missiles_{sd}", (sd * 1.54, -0.02, 1.16), mat_dark, mat_dark, mat_band, mat_lens, parent=fus)
 
     # 6. FACETED TAPERED TAILBOOM + DRIVESHAFT SPINE + CHAFF BOX + ELEVATORS + SWEPT FIN
+    # Real AH-1W mast-to-tail-rotor separation is 9.05-9.15 m (fixes -480mm main-vs-tail rotor overlap -> +290mm clear!)
     boom_st = [
-        (-8.02, [(0.0, 2.28), (0.11, 2.26), (0.16, 2.08), (0.11, 1.94), (0.0, 1.92)]),
-        (-5.10, [(0.0, 2.38), (0.18, 2.36), (0.27, 2.02), (0.20, 1.70), (0.0, 1.68)]),
+        (-8.78, [(0.0, 2.28), (0.11, 2.26), (0.16, 2.08), (0.11, 1.94), (0.0, 1.92)]),
+        (-5.50, [(0.0, 2.38), (0.18, 2.36), (0.27, 2.02), (0.20, 1.70), (0.0, 1.68)]),
         (-2.25, [(0.0, 2.48), (0.28, 2.46), (0.38, 1.96), (0.30, 1.42), (0.0, 1.38)]),
     ]
     H.loft_faceted("AH1_TailBoom", boom_st, mat=mat_boom, parent=fus, bevel_width=0.008, split_angle=22.0)
     spine_st = [
-        (-7.65, [(0.0, 2.40), (0.07, 2.38), (0.09, 2.26), (0.0, 2.26)]),
+        (-8.42, [(0.0, 2.40), (0.07, 2.38), (0.09, 2.26), (0.0, 2.26)]),
         (-2.35, [(0.0, 2.62), (0.10, 2.60), (0.12, 2.46), (0.0, 2.46)]),
     ]
     H.loft_faceted("AH1_DriveSpine", spine_st, mat=mat_panel, parent=fus, split_angle=22.0)
 
-    H.add_chaff_dispenser("AH1_M130Chaff", loc=(-0.28, -4.45, 2.08), rot=(0, 0, math.pi), mat_box=mat_top, mat_dark=mat_dark, parent=fus)
-    H.add_towelbar_antenna("AH1_HFAnt", y0=-6.40, y1=-3.10, x=0.28, z=2.04, stand_off=0.12, mat=mat_dark, parent=fus)
+    H.add_chaff_dispenser("AH1_M130Chaff", loc=(-0.28, -4.65, 2.08), rot=(0, 0, math.pi), mat_box=mat_top, mat_dark=mat_dark, parent=fus)
+    H.add_towelbar_antenna("AH1_HFAnt", y0=-6.85, y1=-3.25, x=0.28, z=2.04, stand_off=0.12, mat=mat_dark, parent=fus)
 
-    H.add_airfoil_fin("AH1_HStab_R", (0.22, -5.65, 2.04), 0.70, (1.28, -5.95, 2.04), 0.46, thickness=0.10, axis='Z', mat=mat_top, parent=fus)
-    H.add_airfoil_fin("AH1_HStab_L", (-0.22, -5.65, 2.04), 0.70, (-1.28, -5.95, 2.04), 0.46, thickness=0.10, axis='Z', mat=mat_top, parent=fus)
-    H.add_airfoil_fin("AH1_VertFin", (0.0, -7.25, 2.08), 1.20, (0.0, -8.38, 3.85), 0.66, thickness=0.13, axis='X', mat=mat_top, parent=fus)
-    H.add_tube("AH1_TailSkid", [(0.0, -7.45, 1.90), (0.0, -7.85, 1.38), (0.0, -8.08, 1.92)], 0.028, 8, mat=mat_steel, parent=fus)
+    H.add_airfoil_fin("AH1_HStab_R", (0.22, -6.05, 2.04), 0.70, (1.28, -6.35, 2.04), 0.46, thickness=0.10, axis='Z', mat=mat_top, parent=fus)
+    H.add_airfoil_fin("AH1_HStab_L", (-0.22, -6.05, 2.04), 0.70, (-1.28, -6.35, 2.04), 0.46, thickness=0.10, axis='Z', mat=mat_top, parent=fus)
+    H.add_airfoil_fin("AH1_VertFin", (0.0, -7.98, 2.08), 1.24, (0.0, -9.12, 3.85), 0.68, thickness=0.13, axis='X', mat=mat_top, parent=fus)
+    H.add_tube("AH1_TailSkid", [(0.0, -8.20, 1.90), (0.0, -8.62, 1.38), (0.0, -8.84, 1.92)], 0.028, 8, mat=mat_steel, parent=fus)
 
     H.add_wire_cutter("AH1_WSPS_Top", loc=(0.0, 2.22, 2.76), top=True, mat=mat_dark, parent=fus)
     H.add_wire_cutter("AH1_WSPS_Bot", loc=(0.0, 3.45, 0.90), top=False, mat=mat_dark, parent=fus)
-    H.add_wedge("AH1_UHFBlade", 0.020, 0.22, 0.32, taper_x=0.5, taper_z=0.55, loc=(0.0, -4.15, 2.66), rot=(-0.22, 0, 0), mat=mat_dark, parent=fus)
+    H.add_wedge("AH1_UHFBlade", 0.020, 0.22, 0.32, taper_x=0.5, taper_z=0.55, loc=(0.0, -4.35, 2.66), rot=(-0.22, 0, 0), mat=mat_dark, parent=fus)
 
     # 7. COMPACT LOW TUBULAR SKID LANDING GEAR (Z=0 ground contact)
     H.build_skids(
@@ -312,14 +313,14 @@ def build(out_path: str, blend_path: str | None = None) -> None:
         mat_skid=mat_top, mat_step=mat_dark,
     )
 
-    # 8. 2-BLADE WIDE-CHORD MAIN ROTOR (HUB z=3.60) & STARBOARD (+X) 2-BLADE TAIL ROTOR (TRP=(0.32,-8.35,3.50))
+    # 8. 2-BLADE WIDE-CHORD MAIN ROTOR (HUB z=3.60) & STARBOARD (+X) 2-BLADE TAIL ROTOR (TRP=(0.32,-9.12,3.50))
     H.build_main_rotor(
         hub_loc=(0.0, 0.0, 3.60), n_blades=2, radius=7.315, chord=0.82,
         hub_r=0.28, mast_h=0.72, mat_metal=mat_steel, mat_dark=mat_dark,
         mat_blade=mat_rotor, tip_color=(0.90, 0.90, 0.88), stripe_color=(0.82, 0.16, 0.12),
     )
     H.build_tail_rotor(
-        hub_loc=(0.32, -8.35, 3.50), n_blades=2, radius=1.48, chord=0.29,
+        hub_loc=(0.32, -9.12, 3.50), n_blades=2, radius=1.48, chord=0.29,
         mat_metal=mat_steel, mat_dark=mat_dark, mat_blade=mat_rotor,
         stripe_color=(0.82, 0.16, 0.12),
     )
@@ -327,10 +328,56 @@ def build(out_path: str, blend_path: str | None = None) -> None:
     # 9. Light Empties
     H.make_empty("NavLeft", loc=(-1.68, -0.18, 1.62))
     H.make_empty("NavRight", loc=(1.68, -0.18, 1.62))
-    H.make_empty("NavTail", loc=(0.0, -8.50, 3.60))
-    H.make_empty("StrobeTop", loc=(0.0, -8.38, 3.85))
+    H.make_empty("NavTail", loc=(0.0, -9.28, 3.60))
+    H.make_empty("StrobeTop", loc=(0.0, -9.12, 3.85))
     H.make_empty("StrobeBot", loc=(0.0, -1.00, 0.90))
     H.make_empty("LandingLight", loc=(0.0, 4.70, 0.98))
+
+    # Batch-merge ALL static non-rotor, non-glass sub-parts (including louver/weapon/skid children) by material
+    mr_hub = bpy.data.objects.get("MainRotorHub")
+    tr_hub = bpy.data.objects.get("TailRotorHub")
+
+    def _is_under_rotor(obj):
+        p = obj
+        while p is not None:
+            if p == mr_hub or p == tr_hub:
+                return True
+            p = p.parent
+        return False
+
+    # Remap hidden interior placeholder seats/bulkheads onto mat_dark to avoid extra material slots
+    for o in list(bpy.data.objects):
+        if o.type == 'MESH' and any(k in o.name.lower() for k in ("seat", "bulkhead")):
+            o.data.materials.clear()
+            o.data.materials.append(mat_dark)
+
+    groups = {}
+    for o in list(bpy.data.objects):
+        if o.type != 'MESH' or _is_under_rotor(o):
+            continue
+        ln = o.name.lower()
+        if any(k in ln for k in ("glass", "canopy", "window", "seat", "bulkhead", "frame", "mullion", "pillar", "post")):
+            continue
+        if len(o.data.materials) != 1:
+            continue
+        m = o.data.materials[0]
+        if m is None:
+            continue
+        groups.setdefault(m.name, []).append(o)
+    for mname, objs in groups.items():
+        if len(objs) <= 1:
+            continue
+        bpy.ops.object.select_all(action='DESELECT')
+        for o in objs:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = objs[0]
+        bpy.ops.object.join()
+        merged = bpy.context.view_layer.objects.active
+        merged.name = f"AH1_Batch_{mname}"
+        if merged.parent != fus:
+            mw = merged.matrix_world.copy()
+            merged.parent = fus
+            merged.matrix_world = mw
 
     if blend_path is None:
         blend_path = os.path.join(repo_root, "tools", "blender", "blend", "ah1.blend")

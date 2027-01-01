@@ -1632,9 +1632,9 @@ def build(out_path: str, blend_path: str | None = None) -> None:
         H.add_cylinder(f"Mi8_LdgLamp_{lx:.1f}", 0.11, 0.11, 0.08, 16, loc=(lx, 6.32, 0.62), rot=(math.pi / 2 + 0.25, 0, 0), mat=mat_chrome, parent=fus)
         H.add_cylinder(f"Mi8_LdgLens_{lx:.1f}", 0.095, 0.095, 0.02, 16, loc=(lx, 6.36, 0.61), rot=(math.pi / 2 + 0.25, 0, 0), mat=mat_lens, parent=fus)
 
-    # 6. 5-BLADE ARTICULATED MAIN ROTOR (HUB.z = 4.45) & 3-BLADE PORT TAIL ROTOR (TRP = (-0.42, -10.62, 4.60))
+    # 6. 5-BLADE ARTICULATED MAIN ROTOR (HUB at Y=+2.13 m matching real Mi-8 5.63 m nose-to-mast & 12.75 m mast-to-TR -> +134 mm clear!)
     H.build_main_rotor(
-        hub_loc=(0.0, 0.0, 4.45), n_blades=5, radius=10.645, chord=0.53,
+        hub_loc=(0.0, 2.13, 4.45), n_blades=5, radius=10.645, chord=0.53,
         hub_r=0.38, mast_h=0.68, mat_metal=mat_steel, mat_dark=mat_dark,
         mat_blade=mat_rotor, tip_color=(0.90, 0.85, 0.20), stripe_color=(0.82, 0.14, 0.10),
     )

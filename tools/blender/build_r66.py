@@ -473,8 +473,8 @@ def build(out_glb: str, out_blend: str, tex_dir: str) -> None:
     assign_pbr_to_rotor_blades(mat_mrotor, mat_trotor)
 
     # 7. Required Light Empties
-    H.make_empty("NavLeft", loc=(-0.74, 0.95, 1.32))
-    H.make_empty("NavRight", loc=(0.74, 0.95, 1.32))
+    H.make_empty("NavLeft", loc=(-0.80, 0.42, 1.28))
+    H.make_empty("NavRight", loc=(0.80, 0.42, 1.28))
     H.make_empty("NavTail", loc=(0.0, -6.50, 1.75))
     H.make_empty("StrobeTop", loc=(0.0, -6.38, 2.70))
     H.make_empty("StrobeBot", loc=(0.0, -0.35, 0.50))

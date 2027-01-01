@@ -501,31 +501,32 @@ def build_mi24_exterior(mats: dict) -> dict:
     # 3. ASYMMETRIC TAIL BOOM & EMPENNAGE + STUB WINGS + ORDNANCE
     # =========================================================================
     bm_tail = bmesh.new()
+    # Extended -0.73 m aft to match real Mi-24 mast-to-tail-rotor separation (~10.83 m, +217 mm planar rotor clearance)
     boom_st = [
-        (-9.68, [(0.0, 2.68), (0.17, 2.66), (0.25, 2.42), (0.18, 2.20), (0.0, 2.18)]),
-        (-7.80, [(0.0, 2.71), (0.22, 2.69), (0.33, 2.38), (0.24, 2.09), (0.0, 2.07)]),
-        (-5.80, [(0.0, 2.75), (0.29, 2.72), (0.43, 2.34), (0.31, 1.96), (0.0, 1.94)]),
-        (-4.00, [(0.0, 2.79), (0.35, 2.76), (0.51, 2.29), (0.38, 1.80), (0.0, 1.77)]),
+        (-10.41, [(0.0, 2.68), (0.17, 2.66), (0.25, 2.42), (0.18, 2.20), (0.0, 2.18)]),
+        (-8.35, [(0.0, 2.71), (0.22, 2.69), (0.33, 2.38), (0.24, 2.09), (0.0, 2.07)]),
+        (-6.10, [(0.0, 2.75), (0.29, 2.72), (0.43, 2.34), (0.31, 1.96), (0.0, 1.94)]),
+        (-4.10, [(0.0, 2.79), (0.35, 2.76), (0.51, 2.29), (0.38, 1.80), (0.0, 1.77)]),
         (-2.45, [(0.0, 2.82), (0.40, 2.78), (0.58, 2.24), (0.44, 1.66), (0.0, 1.62)]),
     ]
     _bm_add_loft_stations(bm_tail, boom_st, cap_ends=True, bevel_width=0.012, mat_idx=0)
     spine_st = [
-        (-9.20, [(0.0, 2.84), (0.10, 2.82), (0.12, 2.66), (0.0, 2.66)]),
-        (-5.80, [(0.0, 2.92), (0.12, 2.90), (0.14, 2.74), (0.0, 2.74)]),
+        (-9.93, [(0.0, 2.84), (0.10, 2.82), (0.12, 2.66), (0.0, 2.66)]),
+        (-6.10, [(0.0, 2.92), (0.12, 2.90), (0.14, 2.74), (0.0, 2.74)]),
         (-2.55, [(0.0, 3.00), (0.14, 2.98), (0.16, 2.80), (0.0, 2.80)]),
     ]
     _bm_add_loft_stations(bm_tail, spine_st, cap_ends=True, bevel_width=0.008, mat_idx=0)
-    _bm_add_airfoil(bm_tail, (0.0, -8.85, 2.42), 1.38, (0.0, -10.15, 4.48), 0.74, thickness=0.14, axis='X', mat_idx=0)
-    _bm_add_airfoil(bm_tail, (0.28, -7.85, 2.38), 0.88, (1.72, -8.10, 2.38), 0.56, thickness=0.11, axis='Z', mat_idx=0)
-    _bm_add_airfoil(bm_tail, (-0.28, -7.85, 2.38), 0.88, (-1.72, -8.10, 2.38), 0.56, thickness=0.11, axis='Z', mat_idx=0)
+    _bm_add_airfoil(bm_tail, (0.0, -9.58, 2.42), 1.38, (0.0, -10.88, 4.48), 0.74, thickness=0.14, axis='X', mat_idx=0)
+    _bm_add_airfoil(bm_tail, (0.28, -8.35, 2.38), 0.88, (1.72, -8.60, 2.38), 0.56, thickness=0.11, axis='Z', mat_idx=0)
+    _bm_add_airfoil(bm_tail, (-0.28, -8.35, 2.38), 0.88, (-1.72, -8.60, 2.38), 0.56, thickness=0.11, axis='Z', mat_idx=0)
     # ASO-2V chaff dispensers, HF towel-bar antenna, tail skid, 90-deg gearbox fairing
     for sd in (-1.0, 1.0):
         _bm_add_box(bm_tail, 0.14, 0.44, 0.18, loc=(sd * 0.46, -4.15, 2.18), bevel=0.012, mat_idx=0)
         _bm_add_box(bm_tail, 0.025, 0.38, 0.13, loc=(sd * 0.525, -4.15, 2.18), mat_idx=1)
     _bm_add_tube(bm_tail, [(0.40, -7.30, 2.45), (0.54, -7.22, 2.45), (0.54, -3.88, 2.45), (0.40, -3.80, 2.45)], 0.011, 8, mat_idx=1)
-    _bm_add_tube(bm_tail, [(0.0, -8.90, 2.22), (0.0, -9.35, 1.48), (0.0, -9.65, 2.20)], 0.042, 8, mat_idx=2)
-    _bm_add_cyl(bm_tail, 0.13, 0.15, 0.44, 14, loc=(-0.18, -9.95, 4.20), rot=(0, math.pi / 2, 0), mat_idx=1)
-    _bm_add_cyl(bm_tail, 0.045, 0.045, 0.24, 12, loc=(-0.32, -9.95, 4.20), rot=(0, math.pi / 2, 0), mat_idx=2)
+    _bm_add_tube(bm_tail, [(0.0, -9.63, 2.22), (0.0, -10.08, 1.48), (0.0, -10.38, 2.20)], 0.042, 8, mat_idx=2)
+    _bm_add_cyl(bm_tail, 0.13, 0.15, 0.44, 14, loc=(-0.18, -10.68, 4.20), rot=(0, math.pi / 2, 0), mat_idx=1)
+    _bm_add_cyl(bm_tail, 0.045, 0.045, 0.24, 12, loc=(-0.32, -10.68, 4.20), rot=(0, math.pi / 2, 0), mat_idx=2)
 
     # Flush tailboom emblem plates (Red Star aft at y=-6.40, Bort '24' fwd at y=-3.40; mat_idx=0 -> mapped to emblem quadrant)
     for sd in (-1.0, 1.0):
@@ -766,7 +767,7 @@ def build_mi24_exterior(mats: dict) -> dict:
     _bm_to_obj("Mi24_MainBlades", bm_blades, mat_rotor, parent=mr_hub, split_angle=42.0)
 
     # 3-Blade Port Tail Rotor
-    tr_loc = (-0.38, -9.95, 4.20)
+    tr_loc = (-0.38, -10.68, 4.20)
     tr_hub = H.make_empty("TailRotorHub", loc=tr_loc)
     bm_tr = bmesh.new()
     _bm_add_cyl(bm_tr, 0.085, 0.095, 0.16, 16, rot=(0, math.pi / 2, 0), mat_idx=0)
@@ -887,8 +888,8 @@ def build_mi24_exterior(mats: dict) -> dict:
     # =========================================================================
     H.make_empty("NavLeft", loc=(-3.34, -0.18, 1.88))
     H.make_empty("NavRight", loc=(3.34, -0.18, 1.88))
-    H.make_empty("NavTail", loc=(0.0, -10.35, 3.60))
-    H.make_empty("StrobeTop", loc=(0.0, -10.10, 4.48))
+    H.make_empty("NavTail", loc=(0.0, -11.08, 3.60))
+    H.make_empty("StrobeTop", loc=(0.0, -10.83, 4.48))
     H.make_empty("StrobeBot", loc=(0.0, -1.00, 0.86))
     H.make_empty("LandingLight", loc=(-0.57, 5.24, 1.23))
 

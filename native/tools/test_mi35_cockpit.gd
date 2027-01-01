@@ -26,7 +26,8 @@ const MAX_GLB_BYTES := 35 * 1024 * 1024
 const REQ_EXT_NODES := [
 	"Fuselage", "MainRotorHub", "TailRotorHub",
 	"Mi35_TurretYaw", "Mi35_TurretPitch", "Mi35_TurretBarrels",
-	"Mi35_FixedGearStruts", "Mi35_FixedGearWheels",
+	"GearNose", "GearLeft", "GearRight",
+	"Mi35_GearDoor_Nose", "Mi35_GearDoor_Left", "Mi35_GearDoor_Right",
 	"Mi35_GunnerCockpit", "Mi35_ArmoredChair_Gunner", "Mi35_TroopCabin",
 	"NavLeft", "NavRight", "NavTail", "StrobeTop", "StrobeBot", "LandingLight",
 ]
@@ -442,11 +443,11 @@ func _test_catalog_picking_and_mfd_cycling() -> void:
 	heli.redraw_panels()
 
 	var ctrl := Catalog.build(sim)
-	chk(not ctrl.has("mGear"), "Catalog.build('mi35').has('mGear') == false (fixed gear)")
+	chk(ctrl.has("mGear"), "Catalog.build('mi35').has('mGear') == true (retractable gear)")
 	chk(ctrl.has("mMfdL") and ctrl.has("mMfdR"), "Catalog.build('mi35') includes mMfdL and mMfdR")
 
 	var hmap := _hit_map(heli)
-	chk(not hmap.has("mGear"), "Mi35 hits exclude mGear")
+	chk(hmap.has("mGear"), "Mi35 hits include mGear")
 	chk(hmap.has("mMfdL") and hmap.has("mMfdR"), "Mi35 hits include mMfdL and mMfdR")
 
 	# Every interactive control in Catalog.build(sim) (has .a, plus cyc/coll/twist/ped) must exist & be pickable

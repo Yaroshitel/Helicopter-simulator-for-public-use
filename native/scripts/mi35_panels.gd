@@ -535,8 +535,9 @@ class Mi35PanelBase extends Gauges:
 		_draw_txt(Vector2(inner.position.x + 10.0, inner.position.y + 18.0), "ОПС-24Н  ТПВ  ШИРОК", 11, C_NVG, HORIZONTAL_ALIGNMENT_LEFT)
 		_draw_txt(Vector2(inner.end.x - 10.0, inner.position.y + 18.0), "ЛД ГОТОВ", 11, C_AMBER, HORIZONTAL_ALIGNMENT_RIGHT)
 		_draw_txt(Vector2(inner.position.x + 10.0, inner.end.y - 8.0), "НППУ-23: 450   Б-8В20: 40   АТАКА: 8", 11, C_NVG, HORIZONTAL_ALIGNMENT_LEFT)
-		var g_txt := "СТОЯН ТОРМ" if bool(S.get("pbrake", false)) else "ШАССИ УП.Н"
-		_draw_txt(Vector2(inner.end.x - 10.0, inner.end.y - 26.0), g_txt, 10, C_CYAN, HORIZONTAL_ALIGNMENT_RIGHT)
+		var gear_up: bool = sim != null and sim.agl > 6.0 and not sim.touch
+		var g_txt := "ШАССИ УБР" if gear_up else ("СТОЯН ТОРМ" if bool(S.get("pbrake", false)) else "ШАССИ ВЫП")
+		_draw_txt(Vector2(inner.end.x - 10.0, inner.end.y - 26.0), g_txt, 10, C_AMBER if gear_up else C_CYAN, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 # ==============================================================================

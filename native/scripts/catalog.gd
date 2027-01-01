@@ -227,9 +227,13 @@ static func _tailor_mi24_tooltips(out: Dictionary, sim: Sim) -> void:
 
 static func _tailor_mi35_tooltips(out: Dictionary, sim: Sim) -> void:
 	_tailor_mi24_tooltips(out, sim)
-	out.erase("mGear")
 	out.erase("mGear_sw")
 	out.erase("mpR")
+	out.mGear = {
+		n = "LANDING GEAR (ШАССИ — УБРАНО / ВЫПУЩЕНО)",
+		d = "Retractable tricycle landing gear indicator & lever on the Mi-35M front knee panel. Retracts automatically with wheel-well bay doors above 6 m AGL.",
+		g = func(): return "RETRACTED (УБРАНО)" if sim.agl > 6.0 and not sim.touch else "DOWN & LOCKED (ВЫПУЩЕНО)"
+	}
 	out.mMfdL = {
 		n = "MFI-10-6M MFD — LEFT (МФИ-Л)",
 		d = "Left 10-inch NVG-compatible glass Multi-Function Display. Click (or right-click) to cycle pages: PFD/ADI (КПП), HSI/NAV (НПП), VK-2500 Engine/Systems (ДВИГ), OPS-24N EO/FLIR & Weapons (ВООР)."

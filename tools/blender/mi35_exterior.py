@@ -467,33 +467,34 @@ def build_mi35_exterior(mats: dict) -> dict:
 
     # =========================================================================
     # 3. TAILBOOM, EMPENNAGE, EMBLEM PLATES + CROPPED STUB WINGS (B-8V20 + ATAKA)
+    # Extended -0.73m aft so mast (Y=+0.15) to X-tail rotor (Y=-10.68) = 10.83m -> +241mm clear of R_main+R_tail!
     # =========================================================================
     bm_tail = bmesh.new()
     boom_st = [
-        (-9.68, [(0.0, 2.68), (0.17, 2.66), (0.25, 2.42), (0.18, 2.20), (0.0, 2.18)]),
-        (-7.80, [(0.0, 2.71), (0.22, 2.69), (0.33, 2.38), (0.24, 2.09), (0.0, 2.07)]),
-        (-5.80, [(0.0, 2.75), (0.29, 2.72), (0.43, 2.34), (0.31, 1.96), (0.0, 1.94)]),
-        (-4.00, [(0.0, 2.79), (0.35, 2.76), (0.51, 2.29), (0.38, 1.80), (0.0, 1.77)]),
-        (-2.45, [(0.0, 2.82), (0.40, 2.78), (0.58, 2.24), (0.44, 1.66), (0.0, 1.62)]),
+        (-10.42, [(0.0, 2.68), (0.17, 2.66), (0.25, 2.42), (0.18, 2.20), (0.0, 2.18)]),
+        (-8.30,  [(0.0, 2.71), (0.22, 2.69), (0.33, 2.38), (0.24, 2.09), (0.0, 2.07)]),
+        (-6.10,  [(0.0, 2.75), (0.29, 2.72), (0.43, 2.34), (0.31, 1.96), (0.0, 1.94)]),
+        (-4.15,  [(0.0, 2.79), (0.35, 2.76), (0.51, 2.29), (0.38, 1.80), (0.0, 1.77)]),
+        (-2.45,  [(0.0, 2.82), (0.40, 2.78), (0.58, 2.24), (0.44, 1.66), (0.0, 1.62)]),
     ]
     _bm_add_loft_stations(bm_tail, boom_st, cap_ends=True, bevel_width=0.012, mat_idx=0)
     spine_st = [
-        (-9.20, [(0.0, 2.84), (0.10, 2.82), (0.12, 2.66), (0.0, 2.66)]),
-        (-5.80, [(0.0, 2.92), (0.12, 2.90), (0.14, 2.74), (0.0, 2.74)]),
+        (-9.94, [(0.0, 2.84), (0.10, 2.82), (0.12, 2.66), (0.0, 2.66)]),
+        (-6.10, [(0.0, 2.92), (0.12, 2.90), (0.14, 2.74), (0.0, 2.74)]),
         (-2.55, [(0.0, 3.00), (0.14, 2.98), (0.16, 2.80), (0.0, 2.80)]),
     ]
     _bm_add_loft_stations(bm_tail, spine_st, cap_ends=True, bevel_width=0.008, mat_idx=0)
-    _bm_add_airfoil(bm_tail, (0.0, -8.85, 2.42), 1.38, (0.0, -10.15, 4.48), 0.74, thickness=0.14, axis='X', mat_idx=0)
-    _bm_add_airfoil(bm_tail, (0.28, -7.85, 2.38), 0.88, (1.72, -8.10, 2.38), 0.56, thickness=0.11, axis='Z', mat_idx=0)
-    _bm_add_airfoil(bm_tail, (-0.28, -7.85, 2.38), 0.88, (-1.72, -8.10, 2.38), 0.56, thickness=0.11, axis='Z', mat_idx=0)
+    _bm_add_airfoil(bm_tail, (0.0, -9.58, 2.42), 1.38, (0.0, -10.88, 4.48), 0.74, thickness=0.14, axis='X', mat_idx=0)
+    _bm_add_airfoil(bm_tail, (0.28, -8.35, 2.38), 0.88, (1.72, -8.60, 2.38), 0.56, thickness=0.11, axis='Z', mat_idx=0)
+    _bm_add_airfoil(bm_tail, (-0.28, -8.35, 2.38), 0.88, (-1.72, -8.60, 2.38), 0.56, thickness=0.11, axis='Z', mat_idx=0)
 
     for sd in (-1.0, 1.0):
         _bm_add_box(bm_tail, 0.14, 0.44, 0.18, loc=(sd * 0.46, -4.15, 2.18), bevel=0.012, mat_idx=0)
         _bm_add_box(bm_tail, 0.025, 0.38, 0.13, loc=(sd * 0.525, -4.15, 2.18), mat_idx=1)
-    _bm_add_tube(bm_tail, [(0.40, -7.30, 2.45), (0.54, -7.22, 2.45), (0.54, -3.88, 2.45), (0.40, -3.80, 2.45)], 0.011, 8, mat_idx=1)
-    _bm_add_tube(bm_tail, [(0.0, -8.90, 2.22), (0.0, -9.35, 1.48), (0.0, -9.65, 2.20)], 0.042, 8, mat_idx=2)
-    _bm_add_cyl(bm_tail, 0.13, 0.15, 0.44, 14, loc=(-0.18, -9.95, 4.20), rot=(0, math.pi / 2, 0), mat_idx=1)
-    _bm_add_cyl(bm_tail, 0.045, 0.045, 0.24, 12, loc=(-0.32, -9.95, 4.20), rot=(0, math.pi / 2, 0), mat_idx=2)
+    _bm_add_tube(bm_tail, [(0.40, -7.80, 2.45), (0.54, -7.72, 2.45), (0.54, -3.88, 2.45), (0.40, -3.80, 2.45)], 0.011, 8, mat_idx=1)
+    _bm_add_tube(bm_tail, [(0.0, -9.62, 2.22), (0.0, -10.08, 1.48), (0.0, -10.38, 2.20)], 0.042, 8, mat_idx=2)
+    _bm_add_cyl(bm_tail, 0.13, 0.15, 0.44, 14, loc=(-0.18, -10.68, 4.20), rot=(0, math.pi / 2, 0), mat_idx=1)
+    _bm_add_cyl(bm_tail, 0.045, 0.045, 0.24, 12, loc=(-0.32, -10.68, 4.20), rot=(0, math.pi / 2, 0), mat_idx=2)
 
     # Flush tailboom & forward-flank emblem plates (Red Star aft, RF-95591 mid-boom, Yellow Bort '54' fwd hull)
     for sd in (-1.0, 1.0):
@@ -614,36 +615,56 @@ def build_mi35_exterior(mats: dict) -> dict:
     _bm_to_obj("Mi35_TurretBarrels", bm_tb, [mat_steel, mat_dark], parent=tpitch, loc=(0.0, 0.20, -0.02))
 
     # =========================================================================
-    # 5. FIXED NON-RETRACTABLE HEAVY TRICYCLE LANDING GEAR (Z=0 GROUND CONTACT!)
+    # 5. RETRACTABLE TRICYCLE LANDING GEAR + HINGED BAY DOORS (Z=0 GROUND CONTACT!)
     # =========================================================================
-    gear = H.make_empty("LandingGear")
-    bm_gear_s = bmesh.new()
-    bm_gear_w = bmesh.new()
-
-    # Fixed Nose Gear (twin wheels r=0.25 at z=0.25 -> Z=0 contact!)
-    _bm_add_tube(bm_gear_s, [(0.0, 4.45, 1.02), (0.0, 4.45, 0.52)], 0.072, 14, mat_idx=0)
-    _bm_add_tube(bm_gear_s, [(0.0, 4.45, 0.56), (0.0, 4.45, 0.25)], 0.048, 14, mat_idx=1)
-    _bm_add_tube(bm_gear_s, [(0.0, 4.95, 0.96), (0.0, 4.45, 0.44)], 0.042, 10, mat_idx=2)
-    _bm_add_tube(bm_gear_s, [(0.0, 4.45, 0.62), (0.0, 4.30, 0.44), (0.0, 4.45, 0.34)], 0.016, 8, mat_idx=2)
-    _bm_add_tube(bm_gear_s, [(-0.18, 4.45, 0.25), (0.18, 4.45, 0.25)], 0.034, 10, mat_idx=1)
-    for dx in (-0.16, 0.16):
-        _bm_add_cyl(bm_gear_w, 0.25, 0.25, 0.11, 24, loc=(dx, 4.45, 0.25), rot=(0, math.pi / 2, 0), bevel_ends=0.020, mat_idx=0)
-        _bm_add_cyl(bm_gear_w, 0.140, 0.140, 0.13, 18, loc=(dx, 4.45, 0.25), rot=(0, math.pi / 2, 0), mat_idx=1)
-        _bm_add_cyl(bm_gear_w, 0.068, 0.068, 0.15, 12, loc=(dx, 4.45, 0.25), rot=(0, math.pi / 2, 0), mat_idx=2)
-
-    # Fixed Main Gear (wheels r=0.39 at z=0.39 -> Z=0 contact!)
+    # Recessed dark wheel-well bay liners + hinged gear bay doors in OPEN (gear-down) pose
+    bm_wells = bmesh.new()
+    _bm_add_box(bm_wells, 0.42, 0.72, 0.24, loc=(0.0, 4.55, 0.96), bevel=0.012, mat_idx=0)
     for sd in (-1.0, 1.0):
-        _bm_add_tube(bm_gear_s, [(sd * 0.96, -0.45, 1.18), (sd * 1.32, -0.45, 0.72)], 0.078, 14, mat_idx=0)
-        _bm_add_tube(bm_gear_s, [(sd * 1.28, -0.45, 0.78), (sd * 1.56, -0.45, 0.39)], 0.052, 14, mat_idx=1)
-        _bm_add_tube(bm_gear_s, [(sd * 0.96, 0.18, 0.96), (sd * 1.54, -0.45, 0.39)], 0.048, 10, mat_idx=2)
-        _bm_add_tube(bm_gear_s, [(sd * 0.96, -1.08, 0.96), (sd * 1.54, -0.45, 0.39)], 0.048, 10, mat_idx=2)
-        _bm_add_tube(bm_gear_s, [(sd * 1.26, -0.45, 0.74), (sd * 1.26, -0.62, 0.56), (sd * 1.44, -0.45, 0.48)], 0.016, 8, mat_idx=2)
-        _bm_add_cyl(bm_gear_w, 0.39, 0.39, 0.22, 28, loc=(sd * 1.66, -0.45, 0.39), rot=(0, math.pi / 2, 0), bevel_ends=0.028, mat_idx=0)
-        _bm_add_cyl(bm_gear_w, 0.215, 0.215, 0.25, 18, loc=(sd * 1.66, -0.45, 0.39), rot=(0, math.pi / 2, 0), mat_idx=1)
-        _bm_add_cyl(bm_gear_w, 0.110, 0.110, 0.28, 14, loc=(sd * 1.66, -0.45, 0.39), rot=(0, math.pi / 2, 0), mat_idx=2)
+        _bm_add_box(bm_wells, 0.38, 0.76, 0.30, loc=(sd * 1.12, -0.45, 1.06), bevel=0.014, mat_idx=0)
+    _bm_to_obj("Mi35_WheelWells", bm_wells, mat_dark, parent=fus)
 
-    _bm_to_obj("Mi35_FixedGearStruts", bm_gear_s, [mat_trim, mat_steel, mat_dark], parent=gear)
-    _bm_to_obj("Mi35_FixedGearWheels", bm_gear_w, [mat_tire, mat_steel, mat_dark], parent=gear)
+    bm_gdn = bmesh.new()
+    _bm_add_box(bm_gdn, 0.38, 0.60, 0.025, loc=(0.0, -0.30, -0.14), rot=(1.38, 0.0, 0.0), bevel=0.005, mat_idx=0)
+    gdn_obj = _bm_to_obj("Mi35_GearDoor_Nose", bm_gdn, mat_hull, parent=fus, loc=(0.0, 4.95, 0.90))
+    _assign_uv_rect_by_filter(gdn_obj, 0.74, 0.02, 0.82, 0.24)
+
+    for tag, sd, u_span in (("Mi35_GearDoor_Left", -1.0, (0.83, 0.90)), ("Mi35_GearDoor_Right", 1.0, (0.91, 0.98))):
+        bm_gd = bmesh.new()
+        _bm_add_box(bm_gd, 0.025, 0.64, 0.36, loc=(0.0, 0.0, -0.18), rot=(0.0, sd * 0.15, 0.0), bevel=0.006, mat_idx=0)
+        gd_obj = _bm_to_obj(tag, bm_gd, mat_hull, parent=fus, loc=(sd * 1.35, -0.45, 0.98))
+        _assign_uv_rect_by_filter(gd_obj, u_span[0], 0.02, u_span[1], 0.24)
+
+    # Retractable Nose Gear (loc (0, 4.45, 0.94), twin wheels r=0.25 at z=-0.69 -> Z=0.00 contact!)
+    gear_nose = H.make_empty("GearNose", loc=(0.0, 4.45, 0.94))
+    bm_gn_s = bmesh.new()
+    _bm_add_tube(bm_gn_s, [(0.0, 0.0, 0.0), (0.0, 0.0, -0.42)], 0.066, 14, mat_idx=0)
+    _bm_add_tube(bm_gn_s, [(0.0, 0.0, -0.36), (0.0, 0.0, -0.69)], 0.045, 14, mat_idx=1)
+    _bm_add_tube(bm_gn_s, [(0.0, 0.0, -0.34), (0.0, -0.16, -0.50), (0.0, 0.0, -0.58)], 0.016, 8, mat_idx=2)
+    _bm_add_tube(bm_gn_s, [(-0.18, 0.0, -0.69), (0.18, 0.0, -0.69)], 0.034, 10, mat_idx=1)
+    _bm_to_obj("Mi35_NoseStrut", bm_gn_s, [mat_trim, mat_steel, mat_dark], parent=gear_nose)
+    bm_gn_w = bmesh.new()
+    for dx in (-0.16, 0.16):
+        _bm_add_cyl(bm_gn_w, 0.25, 0.25, 0.10, 24, loc=(dx, 0.0, -0.69), rot=(0, math.pi / 2, 0), bevel_ends=0.020, mat_idx=0)
+        _bm_add_cyl(bm_gn_w, 0.140, 0.140, 0.12, 18, loc=(dx, 0.0, -0.69), rot=(0, math.pi / 2, 0), mat_idx=1)
+        _bm_add_cyl(bm_gn_w, 0.068, 0.068, 0.14, 12, loc=(dx, 0.0, -0.69), rot=(0, math.pi / 2, 0), mat_idx=2)
+    _bm_to_obj("Mi35_NoseWheels", bm_gn_w, [mat_tire, mat_steel, mat_dark], parent=gear_nose)
+
+    # Retractable Main Left & Right Gear (loc (±1.12, -0.45, 1.15), wheels r=0.39 at z=-0.76 -> Z=0.00 contact!)
+    for tag, sd in (("GearLeft", -1.0), ("GearRight", 1.0)):
+        gl = H.make_empty(tag, loc=(sd * 1.12, -0.45, 1.15))
+        bm_gs = bmesh.new()
+        _bm_add_tube(bm_gs, [(0.0, 0.0, 0.0), (sd * 0.26, 0.0, -0.46)], 0.070, 14, mat_idx=0)
+        _bm_add_tube(bm_gs, [(sd * 0.22, 0.0, -0.38), (sd * 0.46, 0.0, -0.76)], 0.048, 14, mat_idx=1)
+        _bm_add_tube(bm_gs, [(0.0, 0.36, -0.10), (sd * 0.44, 0.0, -0.76)], 0.042, 10, mat_idx=2)
+        _bm_add_tube(bm_gs, [(sd * 0.20, 0.0, -0.35), (sd * 0.20, -0.18, -0.52), (sd * 0.38, 0.0, -0.64)], 0.016, 8, mat_idx=2)
+        _bm_to_obj(tag + "_Strut", bm_gs, [mat_trim, mat_steel, mat_dark], parent=gl)
+
+        bm_gw = bmesh.new()
+        _bm_add_cyl(bm_gw, 0.39, 0.39, 0.20, 28, loc=(sd * 0.54, 0.0, -0.76), rot=(0, math.pi / 2, 0), bevel_ends=0.026, mat_idx=0)
+        _bm_add_cyl(bm_gw, 0.215, 0.215, 0.24, 18, loc=(sd * 0.54, 0.0, -0.76), rot=(0, math.pi / 2, 0), mat_idx=1)
+        _bm_add_cyl(bm_gw, 0.110, 0.110, 0.27, 14, loc=(sd * 0.54, 0.0, -0.76), rot=(0, math.pi / 2, 0), mat_idx=2)
+        _bm_to_obj(tag + "_Wheel", bm_gw, [mat_tire, mat_steel, mat_dark], parent=gl)
 
     # =========================================================================
     # 6. 5-BLADE COMPOSITE SWEPT-TIP MAIN ROTOR & 4-BLADE X-SCISSOR TAIL ROTOR
@@ -732,8 +753,8 @@ def build_mi35_exterior(mats: dict) -> dict:
     _bm_to_obj("Mi35_MainHubCore", bm_mhub, [mat_steel, mat_dark, mat_hull], parent=mr_hub)
     _bm_to_obj("Mi35_MainBlades", bm_blades, mat_rotor, parent=mr_hub, split_angle=42.0)
 
-    # 4-Blade X-Scissor Port Tail Rotor (Mi-35M hallmark!)
-    tr_loc = (-0.38, -9.95, 4.20)
+    # 4-Blade X-Scissor Port Tail Rotor (Mi-35M hallmark, +241mm clear of 5-blade main rotor!)
+    tr_loc = (-0.38, -10.68, 4.20)
     tr_hub = H.make_empty("TailRotorHub", loc=tr_loc)
     bm_tr = bmesh.new()
     _bm_add_cyl(bm_tr, 0.085, 0.095, 0.16, 16, rot=(0, math.pi / 2, 0), mat_idx=0)
